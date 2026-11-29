@@ -2,6 +2,9 @@
 (function () {
   "use strict";
   const E = Core.esc, COL = ["#f43f5e", "#38bdf8", "#facc15", "#34d399", "#c084fc", "#fb923c", "#f472b6", "#a3e635"];
+  // couleur choisie pour chaque joueur sur la courbe (mémorisée par nom, valable pour toutes les parties)
+  const PCK = "sm_pcol", pcols = () => { try { return JSON.parse(localStorage.getItem(PCK)) || {}; } catch (e) { return {}; } };
+  const pcol = (nm, i) => { const c = pcols()[Core.norm(nm)]; return /^#[0-9a-f]{6}$/i.test(c || "") ? c : COL[i % 8]; };
   // ---------- thème clair / sombre / auto ----------
   const look = () => { try { return localStorage.getItem("sm_look") || "auto"; } catch (e) { return "auto"; } };
   const applyLook = () => { const l = look(), c = l === "clair" || (l === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
@@ -18,10 +21,13 @@
     const all = cum.flat(), mn = Math.min(0, ...all), mx = Math.max(1, ...all), len = p.manches.length;
     const X = k => L + (W - L - 8) * k / len, Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn || 1));
     const grid = [0, .5, 1].map(f => { const v = mn + (mx - mn) * f; return `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".15"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="currentColor" opacity=".7">${Math.round(v)}</text>`; }).join("");
-    const lines = cum.map((c, i) => `<polyline fill="none" stroke="${COL[i % 8]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${c.map((v, k) => X(k) + "," + Y(v)).join(" ")}"/><circle cx="${X(len)}" cy="${Y(c[len])}" r="3.5" fill="${COL[i % 8]}"/>`).join("");
-    const leg = p.joueurs.map((nm, i) => `<span style="display:inline-flex;align-items:center;gap:5px;margin:2px 10px 2px 0"><i style="width:10px;height:10px;border-radius:50%;background:${COL[i % 8]}"></i><small>${E(nm)}</small></span>`).join("");
-    return `<section class="card"><h2>📈 Évolution des scores</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe des scores par manche" style="color:var(--soft)">${grid}${lines}<text x="${L}" y="${H - 5}" font-size="9" fill="currentColor" opacity=".7">manche 0</text><text x="${W - 8}" y="${H - 5}" text-anchor="end" font-size="9" fill="currentColor" opacity=".7">manche ${len}</text></svg><div>${leg}</div></section>`;
+    const lines = cum.map((c, i) => `<polyline fill="none" stroke="${pcol(p.joueurs[i], i)}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${c.map((v, k) => X(k) + "," + Y(v)).join(" ")}"/><circle cx="${X(len)}" cy="${Y(c[len])}" r="3.5" fill="${pcol(p.joueurs[i], i)}"/>`).join("");
+    const leg = p.joueurs.map((nm, i) => `<label class="cpk" title="Changer la couleur"><input type="color" class="pc" data-n="${E(nm)}" value="${pcol(nm, i)}" aria-label="Couleur de ${E(nm)}"><small>${E(nm)}</small></label>`).join("");
+    return `<section class="card" id="sm-chart"><h2>📈 Évolution des scores</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe des scores par manche" style="color:var(--soft)">${grid}${lines}<text x="${L}" y="${H - 5}" font-size="9" fill="currentColor" opacity=".7">manche 0</text><text x="${W - 8}" y="${H - 5}" text-anchor="end" font-size="9" fill="currentColor" opacity=".7">manche ${len}</text></svg><div>${leg}</div><small class="hint">🎨 Touche un rond pour changer la couleur d'un joueur.</small> <button class="btn" data-a="pcreset">↩️ Couleurs par défaut</button></section>`;
   };
+  // changement de couleur : on ne redessine que la courbe (la saisie en cours n'est pas perdue)
+  const refreshChart = () => { const el = document.getElementById("sm-chart"); if (!el) return; const p = /fin/.test(location.hash) ? S.last : S.cur; if (p) el.outerHTML = chart(p); };
+  document.addEventListener("change", e => { const t = e.target; if (!t.classList || !t.classList.contains("pc")) return; const o = pcols(); o[Core.norm(t.dataset.n)] = t.value; try { localStorage.setItem(PCK, JSON.stringify(o)); } catch (x) {} refreshChart(); });
   const partie0 = PAGES.partie, fin0 = PAGES.fin, outils0 = PAGES.outils;
   PAGES.partie = function () { return partie0.apply(this, arguments) + chart(S.cur); };
   PAGES.fin = function () { const h = fin0.apply(this, arguments);
@@ -59,10 +65,10 @@
   PAGES.outils = function () { const l = look();
     return outils0.apply(this, arguments) + `<section class="card tools"><h2>🎨 Apparence</h2><div class="chp">${[["auto", "🌓 Auto"], ["sombre", "🌙 Sombre"], ["clair", "☀️ Clair"]].map(x => `<button class="btn ${l === x[0] ? "on" : ""}" data-a="look" data-v="${x[0]}">${x[1]}</button>`).join("")}</div></section>
       <section class="card tools"><h2>📤 Mes données</h2><p>Toutes tes parties dans un tableur (Excel, Google Sheets).</p><button class="btn main" data-a="csv">📊 Exporter en CSV</button></section>`; };
-  Object.assign(ACTIONS, { look: v => { try { localStorage.setItem("sm_look", v); } catch (e) {} applyLook(); document.querySelectorAll('[data-a="look"]').forEach(b => b.classList.toggle("on", b.dataset.v === v)); }, csv, shareimg: shareImg });
+  Object.assign(ACTIONS, { pcreset: () => { try { localStorage.removeItem(PCK); } catch (e) {} refreshChart(); FX.toast("🎨 Couleurs par défaut"); }, look: v => { try { localStorage.setItem("sm_look", v); } catch (e) {} applyLook(); document.querySelectorAll('[data-a="look"]').forEach(b => b.classList.toggle("on", b.dataset.v === v)); }, csv, shareimg: shareImg });
   // bouton ☀️/🌙 toujours visible dans l'en-tête + numéro de version réel
   const hd = document.querySelector("header");
   if (hd && !document.getElementById("lookbtn")) { const b = document.createElement("button"); b.id = "lookbtn"; b.type = "button"; b.setAttribute("aria-label", "Basculer thème clair / sombre");
     b.onclick = () => ACTIONS.look(document.body.dataset.look === "clair" ? "sombre" : "clair"); hd.appendChild(b); applyLook(); }
-  document.querySelectorAll("[data-ver]").forEach(e => { e.textContent = "v2.8.5"; });
+  document.querySelectorAll("[data-ver]").forEach(e => { e.textContent = "v2.9.4"; });
 })();

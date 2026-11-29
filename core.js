@@ -59,7 +59,7 @@ const Core = {
   norm: s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(),
   uid: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
 
-  hist: null, histT: 0, PK: "sm_parties", PQ: "sm_parties_pending", server: null,
+  hist: null, histT: 0, SH: "sm_parties_shared", SHH: "sm_shared_hidden", PK: "sm_parties", PQ: "sm_parties_pending", server: null,
   // Historique : copie locale (localStorage) toujours tenue à jour ; le serveur (facultatif) est utilisé s'il répond.
   _lp() { try { const d = JSON.parse(localStorage.getItem(Core.PK)); return Array.isArray(d) ? d : []; } catch (e) { return []; } },
   _sp(a) { try { localStorage.setItem(Core.PK, JSON.stringify(a)); return true; } catch (e) { return false; } },
@@ -70,6 +70,18 @@ const Core = {
     const c = new AbortController(), to = setTimeout(() => c.abort(), 5000);
     try { const r = await fetch(url, { ...opt, signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(to); }
   },
+  // Parties partagées : celles d'un autre compte qui m'a désigné (data.comptes contient mon identifiant). Lecture seule, jamais recopiées dans MES parties.
+  _shared() { try { const d = JSON.parse(localStorage.getItem(Core.SH)); return Array.isArray(d) ? d : []; } catch (e) { return []; } },
+  _hidden() { try { const d = JSON.parse(localStorage.getItem(Core.SHH)); return Array.isArray(d) ? d : []; } catch (e) { return []; } },
+  _withShared(loc) { const ids = new Set(loc.map(x => x.id)), hid = new Set(Core._hidden()); return [...loc, ...Core._shared().filter(x => !ids.has(x.id) && !hid.has(x.id))]; },
+  async _pullShared() {
+    try {
+      const uid = Cloud.session().uid;
+      const rows = await Cloud.rest("GET", "parties?select=data&order=updated_at.desc&limit=2000&owner=neq." + uid + "&" + encodeURIComponent("data->comptes") + "=cs." + encodeURIComponent(JSON.stringify([uid])));
+      const seen = new Set(), ok = (rows || []).map(r => r.data).filter(p => p && p.id && Array.isArray(p.joueurs) && Array.isArray(p.manches) && !seen.has(p.id) && seen.add(p.id)).map(p => ({ ...p, partage: p.par || "un autre compte" }));
+      localStorage.setItem(Core.SH, JSON.stringify(ok));
+    } catch (e) { /* hors ligne : on garde la dernière copie */ }
+  },
   async list() {
     let loc = Core._lp();
     try {
@@ -78,8 +90,9 @@ const Core = {
       const d = await Core._json(Core.API);
       if (!Array.isArray(d)) throw new Error("pas de serveur");
       Core.server = true; const keep = new Set(Core._pq()); loc = [...loc.filter(x => keep.has(x.id) && !d.some(y => y.id === x.id)), ...d]; Core._sp(loc);
+      if (typeof Cloud !== "undefined" && Cloud.active()) await Core._pullShared(); else { try { localStorage.removeItem(Core.SH); } catch (e2) {} }
     } catch (e) { Core.server = false; }
-    Core.hist = loc; Core.histT = Date.now(); if (typeof Cloud !== "undefined") Cloud.pushProfile(); return loc;
+    Core.hist = Core._withShared(loc); Core.histT = Date.now(); if (typeof Cloud !== "undefined") Cloud.pushProfile(); return Core.hist;
   },
   async save(p) {
     const loc = [p, ...Core._lp().filter(x => x.id !== p.id)];
@@ -90,8 +103,8 @@ const Core = {
     if (typeof Cloud !== "undefined") Cloud.pushProfile();
     return true;
   },
-  async removeAll() { Core._sp([]); Core._spq([]); Core.hist = []; try { await Core._json(Core.API, { method: "DELETE", headers: { "X-Confirm": "tout-supprimer" } }); } catch (e) {} },
-  async remove(id) { Core._sp(Core._lp().filter(x => x.id !== id)); Core._spq(Core._pq().filter(x => x !== id)); if (Core.hist) Core.hist = Core.hist.filter(x => x.id !== id); try { await Core._json(Core.API + "/" + encodeURIComponent(id), { method: "DELETE" }); } catch (e) {} },
+  async removeAll() { try { localStorage.setItem(Core.SHH, JSON.stringify(Core._shared().map(x => x.id))); } catch (e) {} Core._sp([]); Core._spq([]); Core.hist = []; try { await Core._json(Core.API, { method: "DELETE", headers: { "X-Confirm": "tout-supprimer" } }); } catch (e) {} },
+  async remove(id) { if (Core._shared().some(x => x.id === id)) { try { localStorage.setItem(Core.SHH, JSON.stringify([...new Set([...Core._hidden(), id])])); } catch (e) {} } Core._sp(Core._lp().filter(x => x.id !== id)); Core._spq(Core._pq().filter(x => x !== id)); if (Core.hist) Core.hist = Core.hist.filter(x => x.id !== id); try { await Core._json(Core.API + "/" + encodeURIComponent(id), { method: "DELETE" }); } catch (e) {} },
 
   // une partie en cours PAR MODE (Cartes / Autres jeux) : on ne voit jamais celle de l'autre mode
   _cur(m) { return Core.KEY + "_" + m; },

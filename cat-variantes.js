@@ -2,7 +2,7 @@
 (function () {
   const T = n => ({ target: n });
   const V = {
-    belote: [["Partie en 501", "Partie courte : la première équipe à 501 points gagne.", T(501)], ["Belote coinchée", "Après la prise, un adversaire peut « coincher » : points de la manche ×2 ; le preneur peut « surcoincher » (×4)."]],
+    belote: [["Partie en 501", "Partie courte : la première équipe à 501 points gagne.", T(501)], ["Belote coinchée", "Après la prise, un adversaire peut « coincher » : points de la manche ×2 ; le preneur peut « surcoincher » (×4).", { mult: 2 }]],
     coinche: [["Sans atout / Tout atout", "On peut annoncer « sans atout » ou « tout atout » au lieu d'une couleur."], ["Capot", "Annonce de capot (tous les plis) : 250 points si réussi."]],
     tarot: [["Tarot à 5 (roi appelé)", "Le preneur appelle un roi : son détenteur devient son partenaire secret."], ["Poignées et chelem", "Annonces facultatives : poignée (simple 20, double 30, triple 40) et chelem (tous les plis)."]],
     skyjo: [["Partie courte", "On s'arrête dès qu'un joueur atteint 50 points.", { target: 50, low: true }], ["Partie longue", "On joue jusqu'à 150 points.", { target: 150, low: true }]],

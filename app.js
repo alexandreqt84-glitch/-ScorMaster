@@ -48,9 +48,27 @@ function normalizeGame(g) {
     date: m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).toISOString() : new Date(Number(g.id) || Date.now()).toISOString() };
 }
 
-const S = { hist: [], _cur: { cartes: Core.current("cartes"), autres: Core.current("autres") }, get cur() { return this._cur[Core.mode()] || null; }, set cur(v) { this._cur[Core.mode()] = v; }, last: null, pick: null, np: 2, names: [], q: "", filter: "tout", edit: null, focus: 0, pf: "tout", vi: 0, run: null, res: null, stops: [], lim: "auto", limv: "", per: "tout", sort: "pg", goal: null, rh: null, page: null };
+const S = { hist: [], _cur: { cartes: Core.current("cartes"), autres: Core.current("autres") }, get cur() { return this._cur[Core.mode()] || null; }, set cur(v) { this._cur[Core.mode()] = v; }, last: null, pick: null, np: 2, names: [], q: "", filter: "tout", edit: null, focus: 0, pf: "tout", vi: 0, vs: [], vx: "", acc: [], run: null, res: null, stops: [], lim: "auto", limv: "", per: "tout", sort: "pg", goal: null, rh: null, page: null };
 
 const limiteAuto = (g, vv, np) => { const f = window.LIM && window.LIM[g.id]; return f === undefined ? 0 : Math.max(0, typeof f === "function" ? f({ v: vv ? vv[0] : "", np }) : f); };
+// variantes CUMULABLES : on additionne les règles cochées (nom « A + B », effets fusionnés) ; comptes liés : un joueur peut être rattaché à un autre compte
+const picked = g => (S.vs || []).map(k => g && g.variants && g.variants[k - 1]).filter(Boolean);
+const combo = g => { const a = picked(g); return a.length ? [a.map(v => v[0]).join(" + "), a.map(v => v[1]).join(" "), Object.assign({}, ...a.map(v => v[2] || {}))] : null; };
+// Objectif AUTOMATIQUE : part de l'objectif de base (ou du dernier objectif imposé par une règle cochée), puis applique les effets cumulés des règles :
+// { mult: 2 } = points ×2 (donc objectif ×2), { add: 50 } = objectif +50. Arrondi « propre » seulement quand un effet a été appliqué.
+const autoGoal = (g, vl) => {
+  let base = g.target || 0, lab = "";
+  vl.forEach(v => { const e = v[2] || {}; if (e.target) { base = e.target; lab = v[0]; } });
+  let r = base, steps = [];
+  vl.forEach(v => { const e = v[2] || {}; if (e.mult) { r *= e.mult; steps.push("×" + String(e.mult).replace(".", ",") + " (" + v[0] + ")"); } if (e.add) { r += e.add; steps.push((e.add > 0 ? "+" : "") + e.add + " (" + v[0] + ")"); } });
+  if (steps.length && base) r = r >= 100 ? Math.round(r / 10) * 10 : r >= 25 ? Math.round(r / 5) * 5 : Math.round(r);
+  return { goal: base ? Math.max(1, r) : 0, base, steps, lab };
+};
+// Colonne « total de la manche » : somme des points de tous les joueurs sur une manche (arrondi pour éviter 0.1+0.2)
+const rowTot = m => Math.round(m.reduce((a, b) => a + (Number(b) || 0), 0) * 100) / 100;
+// succès débloqués d'un joueur, sous forme lisible pour les fichiers de sauvegarde (recalculés depuis ses parties : ils reviennent tout seuls après un import des parties)
+const succesList = (parties, nom) => { try { return unlockedOf(parties, nom).map(([emoji, n, desc]) => ({ emoji, nom: n, desc })); } catch (e) { return []; } };
+const linked = names => { if (typeof Cloud === "undefined" || !Cloud.active()) return []; const r = []; names.forEach((n, i) => { const u = S.acc[i], o = u && (Cloud.board || []).find(p => p.user_id === u); if (o && Core.norm(o.pseudo) === Core.norm(n) && !r.includes(u)) r.push(u); }); return r; };
 const usuelAuto = (g, vv) => { const f = window.USUEL && window.USUEL[g.id]; return f === undefined ? 0 : Math.max(0, typeof f === "function" ? f({ v: vv ? vv[0] : "" }) : f); };
 const nbJoueurs = g => g.min === g.max ? g.min + " joueurs" : g.min + "–" + g.max + " joueurs";
 const label = g => g.teams ? "équipe" : "joueur";
@@ -123,7 +141,11 @@ const favBtn = g => g.id.startsWith("libre") ? "" : `<button class="star ${Core.
 const frequent = () => { const c = {}; S.hist.forEach(p => p.joueurs.forEach(n => { n = n.trim(); if (n) c[n] = (c[n] || 0) + 1; })); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(x => x[0]); };
 function setupHtml() {
   const g = S.pick; if (!g) return "";
-  const vv = S.vi && g.variants ? g.variants[S.vi - 1] : null, goals = [...new Set([vv && vv[2] && vv[2].target, g.target, ...(g.targets || [])].filter(Boolean))];
+  const vl = picked(g), vv = combo(g), ag = autoGoal(g, vl), manual = S.goalAuto === false && S.goal !== null && S.goal !== undefined, curGoal = manual ? S.goal : ag.goal,
+    goals = [...new Set([ag.goal, curGoal, ...vl.map(v => v[2] && v[2].target), g.target, ...(g.targets || [])].filter(Boolean))];
+  const meU = typeof Cloud !== "undefined" && Cloud.active() ? Cloud.session().uid : null, accs = meU ? (Cloud.board || []).filter(p => p.user_id !== meU && p.pseudo).sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr")) : [];
+  const accSel = i => accs.length ? `<select class="ac" data-i="${i}" aria-label="Compte lié au joueur ${i + 1}"><option value="">👤 Sans compte lié</option>${accs.map(p => `<option value="${p.user_id}" ${S.acc[i] === p.user_id ? "selected" : ""}>${E(p.avatar || "🎲")} ${E(p.pseudo)}</option>`).join("")}</select>` : "";
+  const accHint = accs.length ? `<p class="empty"><small>🔗 Lie un joueur à son compte : la partie comptera aussi pour lui (stats, classement, profil).</small></p>` : meU && !Cloud.board ? `<p class="empty"><small>Chargement des comptes…</small></p>` : "";
   const part = (t, a) => a && a.length ? `<details><summary>${t}</summary>${a.map(x => `<p>${E(x)}</p>`).join("")}</details>` : "";
   if (g.solo) return `<div class="detail"><h3>${g.emoji} ${E(g.name)} ${favBtn(g)}</h3><small>${g.cat} · jeu solo · jouable ici</small>
       ${part("📖 But et déroulement", g.rules)}${part("🧮 Comptage des points", g.scoring)}${part("🏁 Fin de partie", g.winner)}</div>
@@ -131,14 +153,16 @@ function setupHtml() {
   const opts = []; for (let n = Math.max(1, g.min); n <= g.max; n++) opts.push(`<option value="${n}" ${n === S.np ? "selected" : ""}>${n} ${label(g)}${n > 1 ? "s" : ""}</option>`);
   return `<div class="detail"><h3>${g.emoji} ${E(g.name)} ${favBtn(g)}</h3><small>${g.id.startsWith("libre") ? "Règles libres" : g.cat + " · " + nbJoueurs(g)}</small>
       ${part("📖 But et déroulement", g.rules)}${part("🧮 Comptage des points", g.scoring)}${part("🏁 Fin de partie", g.winner)}</div>
-    ${g.variants ? `<label for="vr">🧩 Variante</label><select id="vr"><option value="0">Règles classiques</option>${g.variants.map((x, k) => `<option value="${k + 1}" ${S.vi === k + 1 ? "selected" : ""}>${E(x[0])}</option>`).join("")}</select>${vv ? `<p class="alert">🧩 <b>${E(vv[0])}</b> : ${E(vv[1])}</p>` : ""}` : ""}
+    ${g.variants ? `<label>🧩 Variantes et règles supplémentaires <small>(tu peux en cumuler plusieurs)</small></label><div class="vchk">${g.variants.map((x, k) => `<label class="vck"><input type="checkbox" class="vc" value="${k + 1}" ${S.vs.includes(k + 1) ? "checked" : ""}><span><b>${E(x[0])}</b><small>${E(x[1])}</small></span></label>`).join("")}</div>` : ""}
+    <label for="vx">➕ Autre règle <small>(facultatif)</small></label><input id="vx" maxlength="80" placeholder="➕ Autre règle à ajouter (facultatif)" value="${E(S.vx)}">
     <label for="np">Nombre de ${label(g)}s</label><select id="np" data-a="np">${opts.join("")}</select>
-    ${Array.from({ length: S.np }, (_, i) => `<input class="nm" list="known" placeholder="Nom du ${label(g)} ${i + 1}" value="${E(S.names[i] || "")}">`).join("")}
+    ${accHint}${Array.from({ length: S.np }, (_, i) => `<input class="nm" list="known" placeholder="Nom du ${label(g)} ${i + 1}" value="${E(S.names[i] || "")}">${accSel(i)}`).join("")}
     ${(fq => fq.length ? `<div class="chips recentp"><small>Récents :</small>${fq.map(n => `<button data-a="nm" data-v="${E(n)}">${E(n)}</button>`).join("")}</div>` : "")(frequent().filter(n => !S.names.map(Core.norm).includes(Core.norm(n))).slice(0, 6))}
     <datalist id="known">${known().map(k => `<option value="${E(k)}">`).join("")}</datalist>
     ${g.play ? `<button class="btn main" data-a="launch">▶️ Jouer maintenant</button><p class="empty"><small>${g.min < 2 ? "1 joueur = contre l'IA (si le jeu en a une). " : ""}Le téléphone passe de main en main.</small></p>` : ""}
     ${limiteHtml(g, vv)}
-    <label for="goal">🎯 Objectif (comptage manuel)</label><select id="goal">${goals.map(t => `<option value="${t}" ${S.goal === t ? "selected" : ""}>${t} points</option>`).join("")}<option value="" ${S.goal === 0 ? "selected" : ""}>Sans objectif</option></select>
+    <label for="goal">🎯 Objectif (comptage manuel)</label><select id="goal">${goals.map(t => `<option value="${t}" ${curGoal === t ? "selected" : ""}>${t} points${!manual && t === ag.goal && ag.steps.length ? " (auto)" : ""}</option>`).join("")}<option value="" ${curGoal === 0 ? "selected" : ""}>Sans objectif</option></select>
+    ${!manual && ag.goal && (ag.steps.length || (ag.base !== (g.target || 0))) ? `<p class="empty"><small>🎯 Objectif réglé automatiquement : <b>${ag.goal} points</b>${ag.lab ? " (base " + ag.base + " — " + E(ag.lab) + ")" : " (base " + ag.base + ")"}${ag.steps.length ? " " + E(ag.steps.join(" ")) : ""}. Tu peux le changer à la main.</small></p>` : ""}
     <button class="btn ${g.play ? "" : "main"}" data-a="create">${g.play ? "📝 Compter les points à la main" : "Créer la partie"}</button>`;
 }
 
@@ -232,10 +256,10 @@ function joueurView(nom, avatarHtmlStr, parties, board, info) {
       <div class="row"><span>Meilleure série</span><b>🔥 ${st.meilleureSerie} victoire${st.meilleureSerie > 1 ? "s" : ""}</b></div></section>` : ""}
     <section class="card"><h2>📜 Toutes ses parties (${fin.length})</h2>${chips()}
       ${shown.slice(0, max).map(p => { const r = resultOf(p, nom); return `<details class="gdet"><summary><i class="d ${r.res === "S" ? "E" : r.res}">${RES[r.res][2]}</i><span class="who"><b>${p.emoji || ""} ${E(p.jeu)}</b><small>${dateFr(p.date)}${p.joueurs.length > 1 ? " · vs " + E(p.joueurs.filter((_, j) => j !== r.i).slice(0, 3).join(", ")) : " · solo"}</small></span><em>${r.n > 1 ? "#" + r.rang + " · " : ""}${r.score}</em></summary>
-        <div class="scroll"><table class="tbl"><thead><tr><th>#</th>${p.joueurs.map((n, j) => `<th class="${j === r.i ? "lead" : ""}">${j === r.i ? E(n) : plink(n)}</th>`).join("")}</tr></thead>
-        <tbody>${p.manches.map((m, q) => `<tr><th>${q + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody>
-        <tfoot><tr><th>Σ</th>${Core.totals(p).map((v, j) => `<td class="${j === r.i ? "lead" : ""}">${v}</td>`).join("")}</tr></tfoot></table></div>
-        ${p.variante ? `<small>🧩 ${E(p.variante)}</small>` : ""}</details>`; }).join("") || `<p class="empty"><small>Aucune partie dans ce mode.</small></p>`}
+        <div class="scroll"><table class="tbl"><thead><tr><th>#</th>${p.joueurs.map((n, j) => `<th class="${j === r.i ? "lead" : ""}">${j === r.i ? E(n) : plink(n)}</th>`).join("")}<th class="rt" title="Total de la manche">Σ manche</th></tr></thead>
+        <tbody>${p.manches.map((m, q) => `<tr><th>${q + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}<td class="rt">${rowTot(m)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><th>Σ</th>${Core.totals(p).map((v, j) => `<td class="${j === r.i ? "lead" : ""}">${v}</td>`).join("")}<td class="rt">${rowTot(Core.totals(p))}</td></tr></tfoot></table></div>
+        ${p.variante ? `<small>🧩 ${E(p.variante)}</small>` : ""}${p.partage ? `<small>🔗 Partie de ${E(p.partage)}</small>` : ""}</details>`; }).join("") || `<p class="empty"><small>Aucune partie dans ce mode.</small></p>`}
       ${shown.length > max ? `<button class="btn" data-a="more">Voir plus (${shown.length - max} restantes)</button>` : ""}</section>`;
 }
 const gameOf = name => ALL.find(x => x.name === name);
@@ -438,10 +462,10 @@ const PAGES = {
       <p>${MODES[p.mode || "cartes"].emoji} ${MODES[p.mode || "cartes"].nom}${p.variante ? " · 🧩 " + E(p.variante) : ""}${p.target ? " · objectif " + p.target + " pts" : ""}${p.limite ? " · 📏 max " + p.limite + " pts par manche" : ""}${p.low ? " · le plus petit score gagne" : ""}</p>
       ${Core.targetReached(p) ? `<div class="alert">🎯 Objectif atteint : tu peux terminer la partie.</div>` : ""}</section>
     <section class="card"><h2>📋 Tableau des scores</h2><div class="scroll"><table class="tbl">
-      <thead><tr><th>#</th>${p.joueurs.map(n => `<th>${E(n)}</th>`).join("")}</tr></thead>
-      <tbody>${p.manches.map((m, r) => `<tr data-a="edit" data-v="${r}" class="${ed === r ? "on" : ""}"><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")
+      <thead><tr><th>#</th>${p.joueurs.map(n => `<th>${E(n)}</th>`).join("")}<th class="rt" title="Total de la manche">Σ manche</th></tr></thead>
+      <tbody>${p.manches.map((m, r) => `<tr data-a="edit" data-v="${r}" class="${ed === r ? "on" : ""}"><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}<td class="rt">${rowTot(m)}</td></tr>`).join("")
         || `<tr><td colspan="${p.joueurs.length + 1}"><small>Aucune manche</small></td></tr>`}</tbody>
-      <tfoot><tr><th>Σ</th>${t.map((v, i) => `<td class="${lead.includes(i) ? "lead" : ""}">${v}</td>`).join("")}</tr></tfoot></table></div>
+      <tfoot><tr><th>Σ</th>${t.map((v, i) => `<td class="${lead.includes(i) ? "lead" : ""}">${v}</td>`).join("")}<td class="rt">${rowTot(t)}</td></tr></tfoot></table></div>
       <small>Touche une manche pour la modifier.</small></section>
     <section class="card"><h2>${ed !== null ? "✏️ Modifier la manche " + (ed + 1) : "➕ Nouvelle manche"}</h2>
       ${(o => o ? `<p class="alert">🎯 <b>Objectif de la manche ${ed !== null ? ed + 1 : p.manches.length + 1}</b> : ${E(o)}</p>` : "")(objectifDe(p, ed !== null ? ed + 1 : p.manches.length + 1))}
@@ -473,10 +497,10 @@ const PAGES = {
   historique: () => {
     const list = histFiltered();
     return `${backPlus}<section class="card"><h1>📜 Historique ${MODES[Core.mode()].emoji}</h1><p>Parties du mode <b>${MODES[Core.mode()].nom}</b>. Change de mode avec le sélecteur en haut.</p></section>` + (list.map(p => `<section class="card"><details>
-      <summary>${p.emoji} ${E(p.jeu)} <small>· ${dateFr(p.date)} · 🏆 ${E(Core.ranking(p)[0].nom)}</small></summary>
-      <div class="scroll"><table class="tbl"><thead><tr><th>#</th>${p.joueurs.map(n => `<th>${E(n)}</th>`).join("")}</tr></thead>
-      <tbody>${p.manches.map((m, r) => `<tr><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody>
-      <tfoot><tr><th>Σ</th>${Core.totals(p).map(v => `<td>${v}</td>`).join("")}</tr></tfoot></table></div>
+      <summary>${p.emoji} ${E(p.jeu)} <small>· ${dateFr(p.date)} · 🏆 ${E(Core.ranking(p)[0].nom)}${p.partage ? " · 🔗 de " + E(p.partage) : ""}</small></summary>
+      <div class="scroll"><table class="tbl"><thead><tr><th>#</th>${p.joueurs.map(n => `<th>${E(n)}</th>`).join("")}<th class="rt" title="Total de la manche">Σ manche</th></tr></thead>
+      <tbody>${p.manches.map((m, r) => `<tr><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}<td class="rt">${rowTot(m)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><th>Σ</th>${Core.totals(p).map(v => `<td>${v}</td>`).join("")}<td class="rt">${rowTot(Core.totals(p))}</td></tr></tfoot></table></div>
       <button class="btn danger" data-a="rm" data-v="${p.id}">🗑️ Supprimer</button></details></section>`).join("")
       || `<section class="card empty"><p>Aucune partie terminée.</p></section>`);
   },
@@ -526,6 +550,7 @@ const PAGES = {
     if (sub === "donnees") return `${backP}<section class="card"><h1>💾 Mes données</h1><p>Garde une copie de tes parties dans un fichier, ou restaure une sauvegarde (les anciennes sauvegardes sont acceptées).</p>
       <div class="row"><span>Parties enregistrées</span><b>${done}</b></div>
       <button class="btn main" data-a="export">📤 Exporter mes parties</button>
+      ${typeof Cloud !== "undefined" && Cloud.active() ? `<button class="btn" data-a="exportall">🗄️ Exporter TOUT (tous les comptes + succès)</button><p class="empty"><small>Un seul fichier : parties et profils de tous les comptes, avec les succès débloqués de chacun. Lecture seule, rien n'est modifié.</small></p>` : ""}
       <label for="importFile" class="btn">📥 Importer une sauvegarde</label><input id="importFile" type="file" accept=".json,application/json" hidden></section>
       <section class="card danger"><h2>⚠️ Zone dangereuse</h2><p>La suppression de l'historique est définitive. Pense à exporter avant.</p><button class="btn danger" data-a="wipe">🗑️ Supprimer toutes les parties</button></section>`;
     if (sub === "apropos") return `${backP}<section class="card"><h1>📱 À propos</h1>
@@ -595,7 +620,7 @@ function startPlay() {
   try { window.PLAY[g.id](ctx); } catch (err) { box.innerHTML = `<p class="empty">Ce jeu a rencontré une erreur : ${E(err.message)}</p>`; console.error(err); }
 }
 function endPlay(g, r) {
-  S.res = { ...r, g, names: r.names || S.run.names, saved: false, newBest: false };
+  S.res = { ...r, g, names: r.names || S.run.names, comptes: S.run.comptes || [], saved: false, newBest: false };
   if (g.solo && r.scores && r.win) {
     const old = Core.best(g.id), v = r.scores[0];
     if (old === null || ((r.low ?? g.low) ? v < Number(old) : v > Number(old))) { Core.setBest(g.id, v); S.res.newBest = true; }
@@ -614,7 +639,7 @@ function drawEnd() {
   if (r.win || r.newBest) FX.confetti(90);
 }
 window.addEventListener("hashchange", () => { if (location.hash !== S.rh) draw(); });
-const readNames = () => [...document.querySelectorAll(".nm")].map(i => i.value);
+const readNames = () => { const x = document.querySelector("#vx"); if (x) S.vx = x.value; if (document.querySelector(".nm")) S.acc = [...document.querySelectorAll(".ac")].map(e => e.value); return [...document.querySelectorAll(".nm")].map(i => i.value); };
 const objectifDe = (p, n) => { const g = [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])].find(x => x.name === p.jeu), f = g && window.OBJ && window.OBJ[g.id]; return f ? f(n, { np: p.joueurs.length, v: p.variante || "" }) : ""; };
 const refreshSetup = () => { $("#picker").innerHTML = pickerHtml(); $("#setup").innerHTML = setupHtml(); };
 const scores = () => [...document.querySelectorAll(".sc")].map(i => Number(i.value) || 0);
@@ -643,28 +668,31 @@ const ACTIONS = {
     if (["", "jeux", "nouvelle"].includes(page)) draw(); else location.hash = "#/";
   },
   pick: v => {
-    S.vi = 0; S.lim = "auto"; S.limv = "";
+    S.vi = 0; S.vs = []; S.vx = ""; S.acc = []; S.lim = "auto"; S.limv = "";
     S.pick = findGame(v); S.np = Math.min(S.pick.max, Math.max(S.pick.min, S.pick.dp || 2)); S.names = [Core.me().nom];
-    S.pick.mode = S.pick.mode || Core.mode(); S.goal = null;
+    S.pick.mode = S.pick.mode || Core.mode(); S.goal = null; S.goalAuto = true;
     const sv = Core.setup(v);
     if (sv) {
-      if (sv.vi >= 0 && sv.vi <= (S.pick.variants ? S.pick.variants.length : 0)) S.vi = sv.vi;
+      const nv = S.pick.variants ? S.pick.variants.length : 0;
+      if (Array.isArray(sv.vs)) S.vs = sv.vs.filter(k => k >= 1 && k <= nv); else if (sv.vi >= 1 && sv.vi <= nv) S.vs = [sv.vi];
       if (sv.np >= S.pick.min && sv.np <= S.pick.max) S.np = sv.np;
       if (["auto", "0", "custom"].includes(sv.lim)) { S.lim = sv.lim; S.limv = sv.limv || ""; }
-      if (typeof sv.goal === "number") S.goal = sv.goal;
+      if (typeof sv.goal === "number") { S.goal = sv.goal; S.goalAuto = sv.goal === autoGoal(S.pick, picked(S.pick)).goal; }
     }
     refreshSetup();
+    if (typeof Cloud !== "undefined" && Cloud.active() && (!Cloud.board || Date.now() - Cloud.boardT > 60000)) Cloud.loadBoard().then(() => { if (S.pick && $("#setup")) { S.names = readNames(); refreshSetup(); } });
     $("#setup").scrollIntoView({ behavior: "smooth", block: "start" });
   },
-  np: () => { S.names = readNames(); S.np = Number($("#np").value); S.goal = Number(($("#goal") || {}).value) || S.goal; $("#setup").innerHTML = setupHtml(); },
+  np: () => { S.names = readNames(); S.np = Number($("#np").value); if (S.goalAuto === false) S.goal = Number(($("#goal") || {}).value) || S.goal; $("#setup").innerHTML = setupHtml(); },
   create: () => {
     const g = S.pick, names = readNames().map((s, i) => s.trim() || `${label(g)[0].toUpperCase() + label(g).slice(1)} ${i + 1}`);
-    const vv = S.vi && g.variants ? g.variants[S.vi - 1] : null;
+    const vl = picked(g), vv = combo(g), vx = (S.vx || "").trim();
     let limite = S.lim === "custom" ? Math.floor(Number($("#limv") && $("#limv").value)) : S.lim === "0" ? 0 : limiteAuto(g, vv, names.length);
     if (!(limite >= 0)) return alert("Entre un nombre de points valide pour la limite par manche, ou choisis une autre option.");
     S.cur = Core.create({ ...g, low: vv && vv[2] && vv[2].low !== undefined ? vv[2].low : g.low, mode: g.mode || Core.mode() }, names, Number($("#goal").value) || 0, limite, S.lim === "auto" ? usuelAuto(g, vv) : 0);
-    if (vv) S.cur.variante = vv[0];
-    S.edit = null; save(); Core.setSetup(g.id, { vi: S.vi, np: S.np, lim: S.lim, limv: S.limv, goal: Number($("#goal").value) || 0 }); location.hash = "#/partie";
+    const vn = [...vl.map(v => v[0]), ...(vx ? [vx] : [])].join(" + "); if (vn) S.cur.variante = vn;
+    const cu = linked(names); if (cu.length) { S.cur.comptes = cu; S.cur.par = Cloud.pseudo(); }
+    S.edit = null; save(); Core.setSetup(g.id, { vs: S.vs, vi: S.vs[0] || 0, np: S.np, lim: S.lim, limv: S.limv, goal: Number($("#goal").value) || 0 }); location.hash = "#/partie";
   },
   play: v => {
     const g = findGame(v); Core.setMode(g.mode); S.pick = null; location.hash = "#/nouvelle";
@@ -674,13 +702,13 @@ const ACTIONS = {
   launch: () => {
     const g = S.pick; if (!g || !g.play) return; Core.setMode(g.mode || "autres");
     const names = g.solo ? [Core.me().nom || "Moi"] : readNames().map((s, i) => s.trim() || `${label(g)[0].toUpperCase() + label(g).slice(1)} ${i + 1}`);
-    const was = location.hash === "#/jouer"; S.run = { id: g.id, names }; S.res = null; location.hash = "#/jouer"; if (was) draw();
+    const was = location.hash === "#/jouer"; S.run = { id: g.id, names, comptes: linked(names) }; S.res = null; location.hash = "#/jouer"; if (was) draw();
   },
   replay: () => { S.res = null; draw(); },
   saveplay: async () => {
     const r = S.res; if (!r || r.saved || !r.scores) return;
     const okS = await Core.save({ id: Core.uid(), mode: "autres", jeu: r.g.name, emoji: r.g.emoji, low: !!(r.low ?? r.g.low), target: 0, joueurs: r.names, manches: [r.scores],
-      quick: [], date: new Date().toISOString(), fini: true, solo: r.names.length < 2 });
+      quick: [], date: new Date().toISOString(), fini: true, solo: r.names.length < 2, ...(r.comptes && r.comptes.length ? { comptes: r.comptes, par: Cloud.pseudo() } : {}) });
     if (!okS) return alert("❌ Échec de l'enregistrement : le stockage du téléphone est plein ou bloqué. La partie n'est PAS sauvegardée.");
     r.saved = true; drawEnd(); FX.toast("✅ Enregistré dans l'historique");
   },
@@ -740,8 +768,30 @@ const ACTIONS = {
   avatar: v => { Core.setMe({ nom: $("#meName").value.trim(), emoji: v, photo: null }); draw(); },
   rmphoto: () => { Core.setMe({ ...Core.me(), nom: $("#meName").value.trim(), photo: null }); draw(); },
   saveme: () => { Core.setMe({ ...Core.me(), nom: $("#meName").value.trim() }); location.hash = "#/profil"; },
+  exportall: async () => {
+    if (typeof Cloud === "undefined" || !Cloud.active()) return alert("Connecte-toi à ton compte pour exporter les données de tous les comptes.");
+    const btn = document.querySelector('[data-a="exportall"]'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = "⏳ Export en cours…"; }
+    try {
+      const { profils, parties } = await Cloud.exportAll(), uniq = rows => { const seen = new Set(); return rows.filter(r => r.data && r.data.id && Array.isArray(r.data.joueurs) && Array.isArray(r.data.manches) && !seen.has(r.owner + "/" + r.data.id) && seen.add(r.owner + "/" + r.data.id)); };
+      const rows = uniq(parties);
+      const comptes = profils.map(pr => {
+        const nom = (pr.stats && pr.stats.nom) || pr.pseudo, k = Core.norm(nom), seen = new Set();
+        const sien = rows.filter(r => r.owner === pr.user_id || r.data.joueurs.some(n => Core.norm(n) === k)).map(r => r.data).filter(p => !seen.has(p.id) && seen.add(p.id));
+        const succes = succesList(sien.map(p => normalizeGame(p) || p), nom);
+        return { user_id: pr.user_id, pseudo: pr.pseudo, nom, avatar: pr.avatar, stats: pr.stats, parties: sien.length, nb_succes: succes.length, succes };
+      });
+      const data = { app: "scoremaster", type: "export-complet", version: Core.VERSION, exportedAt: new Date().toISOString(), par: Cloud.pseudo(),
+        comptes, parties: rows.map(r => ({ owner: r.owner, id: r.id, updated_at: r.updated_at, data: r.data })),
+        // pour pouvoir réimporter ce fichier avec « Importer une sauvegarde » : mes parties, mon profil, mes réglages et mes succès
+        games: S.hist, profile: Core.me(), settings: Core._load(), succes: succesList(S.hist, Core.me().nom) };
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      a.download = `scoremaster-TOUT-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      FX.toast(`✅ ${comptes.length} compte(s), ${rows.length} partie(s) exportés`);
+    } catch (err) { console.error(err); alert("Export impossible (hors ligne ?) : " + (err.message || err)); }
+    if (btn) { btn.disabled = false; btn.textContent = txt; }
+  },
   export: () => {
-    const data = { version: Core.VERSION, exportedAt: new Date().toISOString(), games: S.hist, profile: Core.me(), settings: Core._load() };
+    const data = { version: Core.VERSION, exportedAt: new Date().toISOString(), games: S.hist, profile: Core.me(), settings: Core._load(), succes: succesList(S.hist, Core.me().nom) };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = `scoremaster-${new Date().toISOString().slice(0, 10)}.json`;
@@ -758,10 +808,11 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.id === "goal") { S.goal = Number(t.value) || 0; return; }
+  if (t.id === "goal") { S.goal = Number(t.value) || 0; S.goalAuto = false; $("#setup").innerHTML = setupHtml(); return; }
   if (t.id === "np") return ACTIONS.np();
   if (t.id === "lim") { S.names = readNames(); S.lim = t.value; $("#setup").innerHTML = setupHtml(); return; }
-  if (t.id === "vr") { S.names = readNames(); S.vi = Number(t.value); S.goal = null; $("#setup").innerHTML = setupHtml(); return; }
+  if (t.classList.contains("vc")) { S.names = readNames(); S.vs = [...document.querySelectorAll(".vc:checked")].map(x => Number(x.value)); S.goal = null; S.goalAuto = true; $("#setup").innerHTML = setupHtml(); return; }
+  if (t.classList.contains("ac")) { S.names = readNames(); const o = (Cloud.board || []).find(p => p.user_id === t.value); if (o) S.names[Number(t.dataset.i)] = o.pseudo; $("#setup").innerHTML = setupHtml(); return; }
   if (t.id === "photoFile" && t.files[0]) {
     try {
       const photo = await photoToAvatar(t.files[0]);

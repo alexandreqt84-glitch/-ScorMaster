@@ -36,7 +36,7 @@ const Cloud = {
   },
   // ----- compte -----
   _wipeLocal() {
-    ["sm_parties", "sm_parties_pending", Core.SK, Core.SK + "_d", "sm_current_cartes", "sm_current_autres", Core.KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    ["sm_parties", "sm_parties_pending", Core.SK, Core.SK + "_d", "sm_current_cartes", "sm_current_autres", Core.KEY, Core.SH, Core.SHH].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
     Core.store = null; Core.dirty = {}; Core.hist = null; Core.histT = 0;
   },
   async _after(d, pseudo) {
@@ -124,6 +124,13 @@ const Cloud = {
       c.parties = (rows || []).map(r => r.data).filter(p => p && p.id && Array.isArray(p.joueurs) && Array.isArray(p.manches) && !seen.has(p.id) && seen.add(p.id)); c.err = "";
     } catch (e) { c.err = "Parties des autres comptes indisponibles (hors ligne ?)."; }
     c.busy = false;
+  },
+  // export complet (lecture seule) : tous les profils + toutes les parties de tous les comptes (lisibles par les joueurs connectés), lues par pages de 1000
+  async exportAll() {
+    const page = async q => { let out = [], off = 0; for (;;) { const rows = (await Cloud.rest("GET", q + "&limit=1000&offset=" + off)) || []; out = out.concat(rows); if (rows.length < 1000) return out; off += 1000; } };
+    const profils = await page("profiles?select=user_id,pseudo,avatar,stats,updated_at&order=user_id");
+    const parties = await page("parties?select=owner,id,data,updated_at&order=owner,id");
+    return { profils, parties };
   },
   async loadBoard() {
     Cloud.boardT = Date.now();
