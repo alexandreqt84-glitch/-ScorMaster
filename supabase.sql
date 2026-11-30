@@ -1,4 +1,4 @@
--- ScoreMaster : tables des comptes joueurs. À coller dans Supabase > SQL Editor > Run (peut être relancé sans risque, même si les tables existent déjà).
+-- ScoreMaster : tables des comptes joueurs. À coller dans Supabase > SQL Editor > Run.
 
 create table if not exists public.parties (
   owner uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -19,13 +19,6 @@ create table if not exists public.profiles (
   stats jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
-
--- ACCÈS À L'API : depuis 2026, Supabase n'expose plus automatiquement les nouvelles tables de « public » (erreur 42501 « permission denied for table »).
--- Il faut donc donner le droit d'accès explicitement. Les policies ci-dessous (RLS) restent là pour que chacun ne voie / ne modifie que ce qu'il a le droit.
--- L'appli n'utilise que des joueurs CONNECTÉS (authenticated) : on ne donne RIEN à « anon » (visiteurs non connectés).
-grant usage on schema public to authenticated, service_role;
-grant select, insert, update, delete on table public.parties, public.reglages, public.profiles to authenticated, service_role;
-revoke all on table public.parties, public.reglages, public.profiles from anon;
 
 alter table public.parties  enable row level security;
 alter table public.reglages enable row level security;
