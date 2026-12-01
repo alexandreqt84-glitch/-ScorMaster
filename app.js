@@ -68,7 +68,10 @@ const autoGoal = (g, vl) => {
 const rowTot = m => Math.round(m.reduce((a, b) => a + (Number(b) || 0), 0) * 100) / 100;
 // succès débloqués d'un joueur, sous forme lisible pour les fichiers de sauvegarde (recalculés depuis ses parties : ils reviennent tout seuls après un import des parties)
 const succesList = (parties, nom) => { try { return unlockedOf(parties, nom).map(([emoji, n, desc]) => ({ emoji, nom: n, desc })); } catch (e) { return []; } };
-const linked = names => { if (typeof Cloud === "undefined" || !Cloud.active()) return []; const r = []; names.forEach((n, i) => { const u = S.acc[i], o = u && (Cloud.board || []).find(p => p.user_id === u); if (o && Core.norm(o.pseudo) === Core.norm(n) && !r.includes(u)) r.push(u); }); return r; };
+// Un joueur est lié à un compte simplement en écrivant son pseudo (sans tenir compte des majuscules/accents) : la partie compte aussi pour lui.
+const accOf = n => { if (typeof Cloud === "undefined" || !Cloud.active() || !n || !n.trim()) return null; const me = Cloud.session().uid; return (Cloud.board || []).find(p => p.user_id !== me && p.pseudo && Core.norm(p.pseudo) === Core.norm(n)) || null; };
+const linked = names => { const r = []; names.forEach(n => { const o = accOf(n); if (o && !r.includes(o.user_id)) r.push(o.user_id); }); return r; };
+const lkText = n => { const o = accOf(n); return o ? `🔗 ${E(o.avatar || "🎲")} compte de <b>${E(o.pseudo)}</b> : la partie comptera aussi pour lui` : ""; };
 const usuelAuto = (g, vv) => { const f = window.USUEL && window.USUEL[g.id]; return f === undefined ? 0 : Math.max(0, typeof f === "function" ? f({ v: vv ? vv[0] : "" }) : f); };
 const nbJoueurs = g => g.min === g.max ? g.min + " joueurs" : g.min + "–" + g.max + " joueurs";
 const label = g => g.teams ? "équipe" : "joueur";
@@ -116,7 +119,7 @@ function defiHtml(byPg) {
 const inMode = (p, m = Core.mode()) => (p.mode === "autres" ? "autres" : "cartes") === m;
 const histMode = (m = Core.mode()) => S.hist.filter(p => inMode(p, m));
 const histFiltered = () => histMode().filter(p => p.fini);
-const known = () => [...new Set(S.hist.flatMap(p => p.joueurs.map(n => n.trim())).filter(Boolean))];
+const known = () => [...new Set([...S.hist.flatMap(p => p.joueurs.map(n => n.trim())), ...(typeof Cloud !== "undefined" && Cloud.active() ? (Cloud.board || []).map(p => p.pseudo) : [])].filter(Boolean))];
 
 // ---------- accueil : sélecteur de jeu ----------
 function pickerHtml() {
@@ -144,8 +147,7 @@ function setupHtml() {
   const vl = picked(g), vv = combo(g), ag = autoGoal(g, vl), manual = S.goalAuto === false && S.goal !== null && S.goal !== undefined, curGoal = manual ? S.goal : ag.goal,
     goals = [...new Set([ag.goal, curGoal, ...vl.map(v => v[2] && v[2].target), g.target, ...(g.targets || [])].filter(Boolean))];
   const meU = typeof Cloud !== "undefined" && Cloud.active() ? Cloud.session().uid : null, accs = meU ? (Cloud.board || []).filter(p => p.user_id !== meU && p.pseudo).sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr")) : [];
-  const accSel = i => accs.length ? `<select class="ac" data-i="${i}" aria-label="Compte lié au joueur ${i + 1}"><option value="">👤 Sans compte lié</option>${accs.map(p => `<option value="${p.user_id}" ${S.acc[i] === p.user_id ? "selected" : ""}>${E(p.avatar || "🎲")} ${E(p.pseudo)}</option>`).join("")}</select>` : "";
-  const accHint = accs.length ? `<p class="empty"><small>🔗 Lie un joueur à son compte : la partie comptera aussi pour lui (stats, classement, profil).</small></p>` : meU && !Cloud.board ? `<p class="empty"><small>Chargement des comptes…</small></p>` : "";
+    const accHint = accs.length ? `<p class="empty"><small>🔗 Écris simplement le pseudo d'un joueur qui a un compte : la partie comptera aussi pour lui (stats, classement, profil).</small></p>` : meU && !Cloud.board ? `<p class="empty"><small>Chargement des comptes…</small></p>` : "";
   const part = (t, a) => a && a.length ? `<details><summary>${t}</summary>${a.map(x => `<p>${E(x)}</p>`).join("")}</details>` : "";
   if (g.solo) return `<div class="detail"><h3>${g.emoji} ${E(g.name)} ${favBtn(g)}</h3><small>${g.cat} · jeu solo · jouable ici</small>
       ${part("📖 But et déroulement", g.rules)}${part("🧮 Comptage des points", g.scoring)}${part("🏁 Fin de partie", g.winner)}</div>
@@ -156,7 +158,7 @@ function setupHtml() {
     ${g.variants ? `<label>🧩 Variantes et règles supplémentaires <small>(tu peux en cumuler plusieurs)</small></label><div class="vchk">${g.variants.map((x, k) => `<label class="vck"><input type="checkbox" class="vc" value="${k + 1}" ${S.vs.includes(k + 1) ? "checked" : ""}><span><b>${E(x[0])}</b><small>${E(x[1])}</small></span></label>`).join("")}</div>` : ""}
     <label for="vx">➕ Autre règle <small>(facultatif)</small></label><input id="vx" maxlength="80" placeholder="➕ Autre règle à ajouter (facultatif)" value="${E(S.vx)}">
     <label for="np">Nombre de ${label(g)}s</label><select id="np" data-a="np">${opts.join("")}</select>
-    ${accHint}${Array.from({ length: S.np }, (_, i) => `<input class="nm" list="known" placeholder="Nom du ${label(g)} ${i + 1}" value="${E(S.names[i] || "")}">${accSel(i)}`).join("")}
+    ${accHint}${(kn => Array.from({ length: S.np }, (_, i) => `<div class="nmrow"><input class="nm" list="known" placeholder="Nom du ${label(g)} ${i + 1}" value="${E(S.names[i] || "")}">${kn.length ? `<select class="pk" aria-label="Choisir un joueur déjà enregistré"><option value="">👤 Choisir</option>${kn.map(k => `<option value="${E(k)}">${E(k)}</option>`).join("")}</select>` : ""}</div><small class="lk" data-i="${i}">${lkText(S.names[i])}</small>`).join(""))(known())}
     ${(fq => fq.length ? `<div class="chips recentp"><small>Récents :</small>${fq.map(n => `<button data-a="nm" data-v="${E(n)}">${E(n)}</button>`).join("")}</div>` : "")(frequent().filter(n => !S.names.map(Core.norm).includes(Core.norm(n))).slice(0, 6))}
     <datalist id="known">${known().map(k => `<option value="${E(k)}">`).join("")}</datalist>
     ${g.play ? `<button class="btn main" data-a="launch">▶️ Jouer maintenant</button><p class="empty"><small>${g.min < 2 ? "1 joueur = contre l'IA (si le jeu en a une). " : ""}Le téléphone passe de main en main.</small></p>` : ""}
@@ -228,7 +230,7 @@ function resultOf(p, nom) {
 function succesCard(st, rang, parties, nom) {
   const bs = Core.badges(st, rang, Core.extras(parties, nom)), got = bs.filter(b => b[3]).length;
   return `<section class="card"><h2>🏆 Ses succès</h2><p><b>${got}</b> sur ${bs.length}</p><div class="bar big"><i style="width:${Math.round(100 * got / bs.length)}%"></i></div>
-    ${Core.ACH_CATS.map(([k, e, t]) => { const l = bs.filter(x => x[5] === k), g = l.filter(x => x[3]).length; return `<details class="sdet"><summary><span>${e} ${t}</span><b>${g}/${l.length}</b></summary><div class="badges">${l.map(([e2, n, d, ok]) => `<span class="bdg ${ok ? "" : "off"}" title="${E(d)}">${e2} ${n}</span>`).join("")}</div></details>`; }).join("")}</section>`;
+    ${Core.ACH_CATS.map(([k, e, t]) => { const l = bs.filter(x => x[5] === k), g = l.filter(x => x[3]).length; return `<details class="sdet"><summary><span>${e} ${t}</span><b>${g}/${l.length}</b></summary><div class="badges">${l.map(([e2, n, d, ok, pr2, c6, rar]) => `<span class="bdg rar${rar || 0} ${ok ? "" : "off"}" title="${E(d)}">${e2} ${n}</span>`).join("")}</div></details>`; }).join("")}</section>`;
 }
 function joueurView(nom, avatarHtmlStr, parties, board, info) {
   const k = Core.norm(nom), fin = parties.filter(p => p.fini && p.joueurs.some(n => Core.norm(n) === k)).sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -273,7 +275,7 @@ const PAGES = {
     const recent = histFiltered().slice(0, 3), h = new Date().getHours(), hi = h < 6 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
     const jours = me.nom ? Core.jours(histMode(), me.nom) : 0, dj = jeuDuJour(m);
     return `<section class="card hero"><div class="hello"><span class="av big2">${avatarHtml(me)}</span><div><h1>${hi}${me.nom ? " " + E(me.nom) : ""} 👋</h1>
-        <small>${st ? st.niveau.emoji + " " + st.niveau.nom + " · " + st.pg + " ⭐" + (rang >= 0 ? " · #" + (rang + 1) + (rang === 0 ? " 👑" : "") : "") : me.nom ? "Joue ta première partie !" : "Crée ton profil pour suivre tes stats"}</small></div></div>
+        <small>${st ? st.niveau.emoji + " " + st.niveau.nom + (typeof Aventure !== "undefined" ? Aventure.tag(me.nom) : "") + " · " + st.pg + " ⭐" + (rang >= 0 ? " · #" + (rang + 1) + (rang === 0 ? " 👑" : "") : "") : me.nom ? "Joue ta première partie !" : "Crée ton profil pour suivre tes stats"}</small></div></div>
       ${jours >= 2 ? `<div class="flame">🔥 <b>${jours}</b> jours de jeu d'affilée</div>` : ""}
       <a class="btn main" href="#/nouvelle">🎮 Nouvelle partie</a>
       <div class="row2"><button class="btn" data-a="surprise">🎲 Surprise-moi</button><a class="btn" href="${me.nom ? "#/classement" : "#/profil"}">${me.nom ? (rang === 0 ? "👑 Mon trône" : "⚔️ Classement") : "👤 Mon profil"}</a></div></section>
@@ -389,7 +391,7 @@ const PAGES = {
     if (Date.now() - Cloud.boardT > 15000) Cloud.loadBoard().then(() => { if (S.page === "general" && !typing()) draw(); });
     const me = Cloud.session().uid, rows = (Cloud.board || []).filter(p => p.stats && p.stats[mode]).sort((a, b) => b.stats[mode].pg - a.stats[mode].pg);
     return `${backPlus}<section class="card"><h1>🌍 Classement général ${MODES[mode].emoji}</h1><p><small>Tous les joueurs ayant un compte · mode ${MODES[mode].nom}. Touche un joueur pour voir son profil et toutes ses parties.</small></p><div class="row2"><a class="btn" href="#/parjeu">🎮 Par jeu</a><a class="btn" href="#/joueurs">👥 Joueurs</a></div>
-      <div class="list">${rows.map((p, k) => { const s = p.stats[mode]; return `<a class="row plrow ${p.user_id === me ? "me" : ""}" href="${p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id}"><span>${["🥇", "🥈", "🥉"][k] || k + 1 + "."} ${E(p.avatar || "🎲")} <b>${E(p.pseudo)}</b>${p.user_id === me ? " (toi)" : ""}<br><small>${s.niveau ? s.niveau.emoji + " " + s.niveau.nom + " · " : ""}${s.jouees} partie(s) · ${s.victoires} 🏆</small></span><b>${s.pg} ⭐ ›</b></a>`; }).join("") || `<p class="empty">${Cloud.boardT && !Cloud.board ? (Cloud.boardErr || "Chargement…") : "Personne n'est encore classé : termine une partie !"}</p>`}</div>
+      <div class="list">${rows.map((p, k) => { const s = p.stats[mode]; return `<a class="row plrow ${p.user_id === me ? "me" : ""}" href="${p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id}"><span>${["🥇", "🥈", "🥉"][k] || k + 1 + "."} ${E(p.avatar || "🎲")} <b>${E(p.pseudo)}</b>${p.user_id === me ? " (toi)" : ""}<br><small>${p.stats.lvl ? "🎮 Niv. " + p.stats.lvl + " · " : ""}${s.niveau ? s.niveau.emoji + " " + s.niveau.nom + " · " : ""}${s.jouees} partie(s) · ${s.victoires} 🏆</small></span><b>${s.pg} ⭐ ›</b></a>`; }).join("") || `<p class="empty">${Cloud.boardT && !Cloud.board ? (Cloud.boardErr || "Chargement…") : "Personne n'est encore classé : termine une partie !"}</p>`}</div>
       ${Cloud.boardErr && Cloud.board ? `<small>${E(Cloud.boardErr)}</small>` : ""}</section>`;
   },
 
@@ -410,7 +412,7 @@ const PAGES = {
     const me = Core.me(), all = Core.stats(S.hist), rang = all.findIndex(x => Core.norm(x.nom) === Core.norm(me.nom)), st = all[rang];
     if (!st) return `${backPlus}<section class="card empty"><h1>🏆 Succès</h1><p>${me.nom ? "Termine une partie sous le nom <b>" + E(me.nom) + "</b> pour débloquer tes premiers succès." : "Crée ton profil pour débloquer des succès."}</p><a class="btn main" href="${me.nom ? "#/nouvelle" : "#/profil"}">${me.nom ? "🎮 Jouer maintenant" : "👤 Créer mon profil"}</a></section>`;
     const bs = Core.badges(st, rang, Core.extras(S.hist, me.nom)), got = bs.filter(x => x[3]).length, cat = location.hash.split("/")[2];
-    const card = ([e, n, d, ok, pr]) => `<div class="a ${ok ? "ok" : ""}"><span>${e}</span><b>${n}</b><small>${d}</small>${ok ? `<small class="gain">✔ Débloqué</small>` : `<div class="bar"><i style="width:${Math.min(100, Math.round(100 * pr[0] / pr[1]))}%"></i></div><small>${pr[0]} / ${pr[1]}</small>`}</div>`;
+    const card = ([e, n, d, ok, pr, c6, rar]) => `<div class="a ${ok ? "ok" : ""} rar${rar || 0}"><span>${e}</span><b>${n}</b><small>${d}</small><small class="rtag" style="--rc:${typeof Aventure !== "undefined" ? Aventure.RAR[rar || 0][1] : "#9aa3b2"}">${typeof Aventure !== "undefined" ? Aventure.RAR[rar || 0][0] + " · +" + Aventure.XPA[rar || 0] + " XP" : ""}</small>${ok ? `<small class="gain">✔ Débloqué</small>` : `<div class="bar"><i style="width:${Math.min(100, Math.round(100 * pr[0] / pr[1]))}%"></i></div><small>${pr[0]} / ${pr[1]}</small>`}</div>`;
     const c = Core.ACH_CATS.find(x => x[0] === cat);
     if (c) { const l = bs.filter(x => x[5] === cat), g = l.filter(x => x[3]).length;
       return `<a class="back" href="#/succes">← Succès</a><section class="card"><h1>${c[1]} ${c[2]}</h1><p><b>${g}</b> sur ${l.length} débloqué${g > 1 ? "s" : ""}</p><div class="bar big"><i style="width:${Math.round(100 * g / l.length)}%"></i></div></section><div class="ach">${l.map(card).join("")}</div>`; }
@@ -425,11 +427,16 @@ const PAGES = {
     const sub = decodeURIComponent(location.hash.slice(2).split("/")[1] || ""), V = Core.VERSION;
     const P = {
       gloire: ["⭐", "Comment fonctionne la gloire ?", `<p>+2 par partie jouée.</p><p>Victoire : +8, plus +2 par adversaire (maximum 8).</p><p>Égalité en tête : la moitié d'une victoire. 2e place à 3 joueurs ou plus : +1 par joueur.</p><p>Série de victoires : +2 de plus à chaque victoire d'affilée (maximum +10).</p>`],
-      niveaux: ["🎖️", "Les niveaux", Core.LEVELS.map(l => `<div class="row"><span>${l[2]} ${l[1]}</span><b>${l[0]} ⭐</b></div>`).join("")],
+      niveaux: ["🎖️", "Rangs de Gloire", `<p>Tes points de gloire ⭐ font monter ton rang. ${Core.LEVELS.length} rangs à conquérir !</p>` + Core.LEVELS.map((l, k) => `<div class="row"><span>${l[2]} <b>${l[1]}</b><small>${l[3] || ""}</small></span><b>${l[0]} ⭐</b></div>`).join("")],
+      grades: ["🧬", "Grades d'Aventure", `<p>Chaque niveau d'Aventure demande plus d'XP que le précédent (jusqu'au niveau 150). Environ tous les 2 à 5 niveaux, tu gagnes un nouveau grade : ceintures, dan, métiers du jeu… puis, après le niveau 99, les Prestiges !</p>` + (window.AV_GRADES || []).map(g => `<div class="row"><span>${g[2]} <b>${g[1]}</b><small>${g[3]}</small></span><b>niv. ${g[0]}</b></div>`).join("")],
       limites: ["📏", "Limites de points par manche", `<p>Au début d'une partie, la limite se règle toute seule d'après les règles du jeu (ou à la main).</p><p>Au-dessus de la limite, la manche est refusée : c'est surtout une protection contre les fautes de frappe.</p><p>Un « score inhabituel » demande seulement une confirmation.</p><p>Les jeux sans plafond dans leurs règles n'ont pas de limite automatique : tu peux en fixer une à la main.</p>`],
       succes: ["🏆", "Les succès", `<p>${Core.badges({ jeux: {}, vic: {}, pg: 0, jouees: 0, victoires: 0, meilleureSerie: 0, multi: 0 }, -1, {}).length} succès à débloquer, rangés par catégorie (menu Plus › Succès).</p><p>À la fin d'une partie, les succès débloqués s'affichent sur l'écran de fin.</p><p>Tu peux aussi voir les succès des autres joueurs sur leur profil.</p>`],
-      astuces: ["🧭", "Astuces", `<p>⭐ sur un jeu = favori, il passe en tête de liste.</p><p>Les noms récents se remplissent d'un appui.</p><p>« Annuler la dernière manche » corrige une faute de saisie.</p><p>Touche une manche du tableau pour la modifier.</p><p>Les boutons − et + changent le score de 1.</p>`],
-      nouveautes: ["🆕", "Nouveautés de la " + V, `<p>Notification des succès débloqués en fin de partie.</p><p>Succès visibles sur le profil des autres joueurs.</p><p>Limites de points par manche pour les jeux populaires ajoutés.</p><p>Aide et Jeux et règles découpés en sous-pages.</p><p>Recherche d'un jeu par son nom dans Jeux et règles.</p><p>Avant : classement par jeu, profils des joueurs, 40 jeux populaires, variantes, succès par catégorie.</p>`]
+      aventure: ["🧬", "L'Aventure : niveaux, XP et quêtes", `<p>Chaque partie rapporte de l'XP : partie terminée +10, manche +3, victoire +25, podium +10, nouveau jeu +15, jour de jeu +10 (plus un bonus de série).</p><p>3 quêtes par jour (+20 XP chacune, +30 si tu les fais toutes) et 1 quête de la semaine (+100 XP). Elles sont les mêmes sur tous les appareils.</p><p>Les succès ont une rareté : commun, rare, épique, légendaire. Plus ils sont rares, plus ils donnent d'XP.</p><p>Tout est recalculé depuis tes parties : si tu les réimportes, ton niveau revient.</p><p>Retrouve-les sur l'accueil et dans Plus › L'Aventure.</p>`],
+      joueurs: ["👥", "Noms des joueurs et comptes", `<p>À la création d'une partie, écris le nom du joueur à la main, ou choisis-le dans la liste 👤 s'il est déjà enregistré (parties précédentes ou comptes).</p><p>Si le nom écrit est le pseudo d'un joueur qui a un compte, la partie compte aussi pour lui : stats, classement et profil.</p><p>Après avoir créé ton compte, Plus › Mon compte › « Retrouver mes parties » récupère les parties où ton nom apparaît.</p>`],
+      regles: ["🧩", "Règles supplémentaires", `<p>Sur un jeu qui a des variantes, coche toutes celles que tu veux : elles se cumulent.</p><p>Le champ « Autre règle » ajoute une règle libre au nom de la partie.</p><p>L'objectif de points se règle tout seul selon les règles cochées. Tu peux le changer à la main.</p>`],
+      soiree: ["🎉", "Soirées et outils", `<p>« Que jouer ce soir ? » propose des jeux selon le nombre de joueurs, l'ambiance, la durée et le type de jeu.</p><p>Outils de soirée : équipes au hasard, tournoi à élimination directe (sauvegardé), gage au hasard.</p><p>Jeux coopératifs : on te demande à la fin si l'équipe a gagné ou perdu.</p><p>Mode TV, minuteur et donneur sont dans la page de la partie.</p>`],
+      astuces: ["🧭", "Astuces", `<p>⭐ sur un jeu = favori, il passe en tête de liste.</p><p>Les noms récents se remplissent d'un appui.</p><p>Dans le tableau, la colonne Σ manche donne le total de chaque manche.</p><p>Les couleurs des courbes se changent en touchant la pastille du joueur.</p><p>« Annuler la dernière manche » corrige une faute de saisie.</p><p>Touche une manche du tableau pour la modifier.</p><p>Les boutons − et + changent le score de 1.</p>`],
+      nouveautes: ["🆕", "Nouveautés de la v" + V, `<p>Site réorganisé : Plus = 5 rubriques (Jouer, Jeux et parties, Mes résultats, Entre amis, Application), chacune avec sa page et des descriptions.</p><p>Recherche d'une page dans Plus, bouton retour vers la bonne rubrique, raccourcis sur l'accueil.</p><p>Noms des joueurs : écris-les à la main ou choisis un joueur déjà enregistré dans la liste 👤.</p><p>Le champ « joueurs de chaque équipe » a été retiré de la création de partie.</p><p>Liaison automatique avec les comptes quand le nom écrit est un pseudo existant.</p><p>Plus de rangs de Gloire (51, des ligues Bronze à Diamant aux titres de Grand Maître), plus de grades d'Aventure (ceintures et dan) et des Prestiges jusqu'au niveau 150.</p><p>Titres équipables : chaque rang, grade et succès donne un titre à porter à côté de ton nom (Plus › Mes résultats › Titres).</p><p>L'Aventure : niveaux, XP, quêtes et plus de 80 succès avec raretés.</p><p>Règles supplémentaires cumulables et objectif de points automatique.</p><p>Plus de 330 jeux, outils de soirée, tournoi, mode TV, Elo par jeu.</p><p>Export de toutes les données et récupération de ses parties après création du compte.</p>`]
     };
     if (P[sub]) { const [e, t, h] = P[sub]; return `<a class="back" href="#/aide">← Aide</a><section class="card"><h1>${e} ${t}</h1>${h}</section>`; }
     return `${backPlus}<section class="card"><h1>💡 Aide et nouveautés</h1><p>ScoreMaster v${V}</p></section>
@@ -516,10 +523,10 @@ const PAGES = {
     return `${back}<section class="card"><h1>🏅 Classement ${MODES[mode].emoji}</h1>${chipRow(PERS, "per", S.per)}
       <div class="kpis"><div><b>${list.length}</b><small>parties</small></div><div><b>${st.length}</b><small>joueurs</small></div></div></section>
     ${king ? `<section class="card throne"><div class="crownbig">👑</div><h2>${S.per === "7" ? "Roi de la semaine" : S.per === "30" ? "Roi du mois" : "Roi de la colline"}</h2>
-        <div class="kingline"><div><b>${plink(king.nom)}</b><small>${king.niveau.emoji} ${king.niveau.nom} · ${king.pg} ⭐</small></div></div>
+        <div class="kingline"><div><b>${plink(king.nom)}</b><small>${king.niveau.emoji} ${king.niveau.nom}${typeof Aventure !== "undefined" ? Aventure.tag(king.nom) : ""} · ${king.pg} ⭐</small></div></div>
         <div class="podium">${pod}</div></section>` : ""}
     <section class="card"><h2>Tous les joueurs</h2>${chipRow(SORTS, "sort", S.sort)}<div class="list">${st.map((s, k) => `<a class="pl lnk ${k === 0 ? "king" : ""}" href="${pHref(s.nom)}">
-        <span class="pos">${["🥇", "🥈", "🥉"][k] || k + 1}</span>${face(s.nom)}<span class="who"><b>${E(s.nom)}${byPg[0] === s ? " 👑" : ""}</b><small>${s.niveau.emoji} ${s.niveau.nom}</small></span><em>${val(s)}</em></a>`).join("")
+        <span class="pos">${["🥇", "🥈", "🥉"][k] || k + 1}</span>${face(s.nom)}<span class="who"><b>${E(s.nom)}${byPg[0] === s ? " 👑" : ""}</b><small>${s.niveau.emoji} ${s.niveau.nom}${typeof Aventure !== "undefined" ? Aventure.tag(s.nom) : ""}</small></span><em>${val(s)}</em></a>`).join("")
         || `<p class="empty">Termine une partie pour voir le classement.</p>`}</div></section>
     <section class="card nav"><a href="#/classement/defi"><i>⚔️</i><span>Ton défi<small>Où tu en es face au roi</small></span><u>›</u></a><a href="#/parjeu"><i>🎮</i><span>Classement par jeu</span><u>›</u></a><a href="#/joueurs"><i>👥</i><span>Tous les profils</span><u>›</u></a></section>`;
   },
@@ -567,7 +574,7 @@ const PAGES = {
 };
 
 // ---------- routage ----------
-const NEED = ["", "nouvelle", "jeux", "historique", "classement", "profil", "parametres", "fin", "stats", "succes", "general", "joueur", "joueurs", "jeu", "parjeu"];
+const NEED = ["", "aventure", "compte", "nouvelle", "jeux", "historique", "classement", "profil", "parametres", "fin", "stats", "succes", "general", "joueur", "joueurs", "jeu", "parjeu"];
 const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
 let rendering = null, redo = false;
 // Un seul rendu à la fois : si on change de page pendant un rendu, on refait un seul rendu final (plus de page périmée qui écrase la bonne).
@@ -585,7 +592,7 @@ async function render() {
   const lg = document.querySelector(".logo>span"); if (lg) lg.textContent = MODES[mode].emoji;
   const tg = document.querySelector(".tag .mtag"); if (tg) tg.textContent = MODES[mode].emoji + " " + MODES[mode].nom;
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = mode === "autres" ? "#040a16" : "#12060b";
-  const tab = { "": "", partie: "", jouer: "nouvelle", fin: "classement", jeux: "plus", historique: "plus", stats: "plus", succes: "plus", parametres: "plus", aide: "plus", compte: "plus", general: "classement", joueur: "classement", joueurs: "classement", jeu: "classement", parjeu: "classement" }[page] ?? page;
+  const tab = { "": "", partie: "", jouer: "nouvelle", fin: "classement", jeux: "plus", historique: "plus", stats: "plus", succes: "plus", parametres: "plus", aide: "plus", compte: "plus", general: "classement", joueur: "classement", joueurs: "classement", jeu: "classement", parjeu: "classement" }[page] ?? (window.TABMAP && window.TABMAP[page]) ?? page;
   document.querySelectorAll("#tabs a").forEach(t => t.classList.toggle("on", t.dataset.p === tab));
   document.body.dataset.theme = { classement: "or", fin: "or", succes: "or", profil: "emeraude", historique: "braise", stats: "emeraude", parametres: "acier", aide: "acier", plus: "acier", compte: "acier", general: "or", joueur: "emeraude", joueurs: "or", jeu: "or", parjeu: "or" }[page] || "";
   const needs = NEED.includes(page);
@@ -806,13 +813,15 @@ document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]");
   if (el && el.tagName !== "SELECT" && ACTIONS[el.dataset.a]) ACTIONS[el.dataset.a](el.dataset.v);
 });
+// en écrivant un nom : la ligne « 🔗 compte de … » apparaît dès que le pseudo existe
+document.addEventListener("input", e => { const t = e.target; if (t.classList && t.classList.contains("nm")) { const l = [...document.querySelectorAll(".nm")].indexOf(t), el = document.querySelector('.lk[data-i="' + l + '"]'); if (el) el.innerHTML = lkText(t.value); } });
 document.addEventListener("change", async e => {
   const t = e.target;
   if (t.id === "goal") { S.goal = Number(t.value) || 0; S.goalAuto = false; $("#setup").innerHTML = setupHtml(); return; }
   if (t.id === "np") return ACTIONS.np();
+  if (t.classList.contains("pk")) { const inp = t.parentNode.querySelector(".nm"); if (t.value && inp) { inp.value = t.value; S.names = readNames(); refreshSetup(); } return; }
   if (t.id === "lim") { S.names = readNames(); S.lim = t.value; $("#setup").innerHTML = setupHtml(); return; }
   if (t.classList.contains("vc")) { S.names = readNames(); S.vs = [...document.querySelectorAll(".vc:checked")].map(x => Number(x.value)); S.goal = null; S.goalAuto = true; $("#setup").innerHTML = setupHtml(); return; }
-  if (t.classList.contains("ac")) { S.names = readNames(); const o = (Cloud.board || []).find(p => p.user_id === t.value); if (o) S.names[Number(t.dataset.i)] = o.pseudo; $("#setup").innerHTML = setupHtml(); return; }
   if (t.id === "photoFile" && t.files[0]) {
     try {
       const photo = await photoToAvatar(t.files[0]);

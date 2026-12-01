@@ -88,6 +88,8 @@ const Cloud = {
   _mine() {
     const me = Core.me(), nom = me.nom || Cloud.pseudo(), k = Core.norm(nom), out = { nom };
     ["cartes", "autres"].forEach(m => { const r = Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k); if (r) out[m] = { pg: r.pg, jouees: r.jouees, victoires: r.victoires, defaites: r.defaites, egalites: r.egalites, taux: r.taux, serie: r.serie, niveau: r.niveau }; });
+    try { const p = window.Aventure && Aventure.profile(Core.hist || [], nom); if (p) out.lvl = p.level.n; } catch (e) { }
+    try { const t = window.Titres && Titres.pub(); if (t) out.titre = t; } catch (e) { }   // titre équipé, seulement s'il est vraiment gagné
     return out;
   },
   pushProfile(now) {

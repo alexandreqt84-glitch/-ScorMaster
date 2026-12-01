@@ -25,26 +25,6 @@
   const medals = k => ["🥇", "🥈", "🥉"][k] || (k + 1) + ".";
   const gameOf = p => (typeof ALL !== "undefined" && ALL.find(g => g.id === p.gid || g.name === p.jeu)) || null;
   const sheetTotal = () => [...document.querySelectorAll(".fc")].reduce((s, i) => s + Math.trunc((Number(i.value) || 0) * Number(i.dataset.m)), 0);
-  S.mb = S.mb || [];
-
-  // ---------- création : joueurs de chaque équipe ----------
-  const setup0 = setupHtml;
-  setupHtml = function () {
-    let h = setup0(); const g = S.pick;
-    if (!g || !g.teams || g.solo || S.np < 2) return h;
-    const box = `<div class="alert">👥 <b>Facultatif</b> : écris les joueurs de chaque équipe (séparés par une virgule) pour que les stats et la gloire reviennent à chacun.</div>` +
-      Array.from({ length: S.np }, (_, i) => `<input class="mb" placeholder="Joueurs de l'équipe ${i + 1} (ex. Marc, Léa)" value="${E(S.mb[i] || "")}">`).join("");
-    const k = h.indexOf('<datalist id="known">'); return k < 0 ? h : h.slice(0, k) + box + h.slice(k);
-  };
-  const create0 = ACTIONS.create;
-  ACTIONS.create = function (...a) {
-    const mb = [...document.querySelectorAll(".mb")].map(i => i.value), before = S.cur && S.cur.id;
-    create0.apply(this, a);
-    if (S.cur && S.cur.id !== before) {
-      if (mb.some(v => v.trim())) { S.cur.membres = mb.map(v => v.split(/\s*(?:,|&|\+|\/|;|\bet\b)\s*/).map(s => s.trim()).filter(Boolean)); save(); }
-      S.mb = [];
-    }
-  };
 
   // ---------- page de partie ----------
   const partie0 = PAGES.partie;
@@ -95,7 +75,6 @@
   });
   document.addEventListener("input", e => {
     if (e.target.classList.contains("fc")) { const t = $q("#ft"); if (t) t.textContent = sheetTotal(); }
-    if (e.target.classList.contains("mb")) S.mb = [...document.querySelectorAll(".mb")].map(i => i.value);
   });
   function tick() {
     const el = $q("#tmv");
