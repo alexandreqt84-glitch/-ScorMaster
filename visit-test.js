@@ -1,0 +1,27 @@
+const { spawn } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
+const root = process.argv[2]; let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log((c ? "OK   " : "FAIL ") + n + (c ? "" : " -> " + x)); };
+const req = (m, p, h = {}, body) => new Promise(r => { const q = http.request({ host: "127.0.0.1", port: 3111, method: m, path: p, headers: h }, res => { let d = ""; res.on("data", c => d += c); res.on("end", () => r({ s: res.statusCode, b: d })); }); if (body) q.write(body); q.end(); });
+const J = { "Content-Type": "application/json" }, T = { "X-Admin-Token": "un-long-secret-123" };
+(async () => {
+  const dd = fs.mkdtempSync(path.join(os.tmpdir(), "sm-"));
+  const c = spawn("node", [path.join(root, "server/server.js")], { env: { ...process.env, PORT: 3111, DATA_DIR: dd, ADMIN_TOKEN: "un-long-secret-123" } });
+  await new Promise(r => c.stdout.on("data", d => /prêt/.test(d) && r()));
+  let r = await req("POST", "/api/visit", { ...J, "User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/120" }, JSON.stringify({ vid: "vtest12345678", pseudo: "Léo<b>" }));
+  ok("visite enregistrée", r.s === 200 && JSON.parse(r.b).banned === null, r.b);
+  await req("POST", "/api/visit", J, JSON.stringify({ vid: "vautre1234567" }));
+  r = await req("GET", "/api/admin/visitors"); ok("liste sans jeton = 403", r.s === 403, r.s);
+  r = await req("GET", "/api/admin/visitors", { ...T, "X-Visitor": "vadmin1234567" }); const L = JSON.parse(r.b);
+  ok("liste avec jeton : 2 visiteurs", r.s === 200 && L.visitors.length === 2, r.b);
+  const v = L.visitors.find(x => x.vid === "vtest12345678"); ok("appareil détecté, pseudo nettoyé", v && v.dev === "Android · Chrome" && !/[<>]/.test(v.pseudo), JSON.stringify(v));
+  r = await req("POST", "/api/admin/ban", { ...J, ...T, "X-Visitor": "vadmin1234567" }, JSON.stringify({ vid: "vtest12345678", reason: "triche" })); ok("ban par identifiant", r.s === 200, r.b);
+  r = await req("POST", "/api/parties", { ...J, "X-Visitor": "vtest12345678" }, JSON.stringify({ id: "a" })); ok("banni : écriture refusée (403 banni)", r.s === 403 && /banni/.test(r.b), r.b);
+  r = await req("GET", "/api/parties", { "X-Visitor": "vtest12345678" }); ok("banni : lecture refusée", r.s === 403, r.s);
+  r = await req("GET", "/api/parties", { "X-Visitor": "vautre1234567" }); ok("autre visiteur : OK (même IP, ban par id seulement)", r.s === 200, r.s);
+  r = await req("POST", "/api/visit", J, JSON.stringify({ vid: "vtest12345678" })); ok("le banni voit son motif", JSON.parse(r.b).banned.reason === "triche", r.b);
+  r = await req("POST", "/api/admin/ban", { ...J, ...T, "X-Visitor": "vautre1234567" }, JSON.stringify({ vid: "vautre1234567" })); ok("on ne peut pas se bannir soi-même", r.s === 400, r.b);
+  r = await req("POST", "/api/admin/unban", { ...J, ...T }, JSON.stringify({ key: "vtest12345678" })); ok("déban", r.s === 200 && JSON.parse(r.b).bans.length === 0, r.b);
+  r = await req("GET", "/api/parties", { "X-Visitor": "vtest12345678" }); ok("après déban : accès rétabli", r.s === 200, r.s);
+  r = await req("POST", "/api/admin/forget", { ...J, ...T }, JSON.stringify({ vid: "vtest12345678" })); r = await req("GET", "/api/admin/visitors", T); ok("oublier un visiteur", JSON.parse(r.b).visitors.length === 1, r.b);
+  r = await req("POST", "/api/admin/ban", { ...J, ...T, Origin: "https://evil.example" }, JSON.stringify({ vid: "vautre1234567" })); ok("admin depuis un autre site = 403", r.s === 403, r.s);
+  c.kill(); console.log(bad ? bad + " échec(s)" : "tous OK"); process.exit(bad ? 1 : 0);
+})();

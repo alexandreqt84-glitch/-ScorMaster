@@ -1,0 +1,64 @@
+const { spawn } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
+const root = process.argv[2];
+const results = []; const ok = (n, c, extra) => { results.push(c); console.log((c ? "OK   " : "FAIL ") + n + (c ? "" : "  -> " + extra)); };
+const req = (port, method, p, { headers = {}, body } = {}) => new Promise(r => { const q = http.request({ host: "127.0.0.1", port, method, path: p, headers }, res => { let d = ""; res.on("data", c => d += c); res.on("end", () => r({ s: res.statusCode, h: res.headers, b: d })); }); q.on("error", e => r({ s: 0, b: String(e) })); if (body) q.write(body); q.end(); });
+const start = (port, env) => new Promise(r => { const dd = fs.mkdtempSync(path.join(os.tmpdir(), "sm-")); const c = spawn("node", [path.join(root, "server/server.js")], { env: { ...process.env, PORT: port, DATA_DIR: dd, ...env } }); c.stdout.on("data", d => { if (/prêt/.test(d)) r({ c, dd }); }); c.stderr.on("data", d => console.log("ERR", String(d))); });
+const J = { "Content-Type": "application/json" };
+(async () => {
+  // ---- sans mot de passe, avec jeton
+  let { c, dd } = await start(3101, { ADMIN_TOKEN: "un-long-secret-123" });
+  let r = await req(3101, "GET", "/"); ok("page d'accueil servie", r.s === 200 && /html/i.test(r.h["content-type"]), r.s);
+  ok("en-têtes de sécurité", r.h["x-content-type-options"] === "nosniff" && r.h["x-frame-options"] === "DENY" && /frame-ancestors 'none'/.test(r.h["content-security-policy"]));
+  r = await req(3101, "GET", "/%2e%2e/server.js"); ok("traversal %2e%2e refusé", r.s === 404 || r.s === 400, r.s);
+  r = await req(3101, "GET", "/../server.js"); ok("traversal ../ refusé", r.s !== 200 || !/createServer/.test(r.b), r.s);
+  fs.mkdirSync(path.join(root, "server/public-evil"), { recursive: true }); fs.writeFileSync(path.join(root, "server/public-evil/secret.txt"), "SECRET");
+  r = await req(3101, "GET", "/../public-evil/secret.txt"); ok("sibling public-evil inaccessible", !/SECRET/.test(r.b), r.b);
+  r = await req(3101, "GET", "/%E0%A4%A"); ok("URL mal encodée : pas de plantage (400)", r.s === 400, r.s);
+  r = await req(3101, "DELETE", "/api/parties/%E0%A4%A", { headers: { "X-Confirm": "x" } }); ok("DELETE id mal encodé : 400 sans plantage", r.s === 400, r.s);
+  r = await req(3101, "GET", "/api/parties"); ok("serveur toujours vivant après les URLs piégées", r.s === 200, r.s);
+  fs.writeFileSync(path.join(root, "server/public/test.sql"), "select 1"); fs.writeFileSync(path.join(root, "server/public/LISEZ-MOI-X.txt"), "x");
+  r = await req(3101, "GET", "/test.sql"); ok(".sql jamais servi", r.s === 404, r.s);
+  r = await req(3101, "GET", "/LISEZ-MOI-X.txt"); ok("LISEZ-MOI* jamais servi", r.s === 404, r.s);
+  fs.unlinkSync(path.join(root, "server/public/test.sql")); fs.unlinkSync(path.join(root, "server/public/LISEZ-MOI-X.txt"));
+  r = await req(3101, "GET", "/api/inconnu"); ok("/api inconnu = 404 JSON", r.s === 404 && /json/.test(r.h["content-type"]), r.s);
+  r = await req(3101, "GET", "/icone-absente.png"); ok("icône absente = 404", r.s === 404, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id: "a1" }) }); ok("POST text/plain refusé (415)", r.s === 415, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: { ...J, Origin: "https://evil.example" }, body: JSON.stringify({ id: "a1" }) }); ok("POST depuis un autre site refusé (403)", r.s === 403, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: { ...J, "Sec-Fetch-Site": "cross-site" }, body: JSON.stringify({ id: "a1" }) }); ok("Sec-Fetch-Site cross-site refusé", r.s === 403, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: { ...J, Origin: "http://127.0.0.1:3101" }, body: JSON.stringify({ id: "a1", jeu: "<img src=x onerror=alert(1)>", joueurs: ['A"B', "ok"], manches: [[1, 2]] }) }); ok("POST même origine accepté", r.s === 200, r.s + r.b);
+  r = await req(3101, "GET", "/api/parties"); const p = JSON.parse(r.b)[0]; ok("HTML neutralisé dans la partie", p && !/[<>"]/.test(p.jeu + p.joueurs.join("")) && p.joueurs[1] === "ok", r.b);
+  r = await req(3101, "POST", "/api/parties", { headers: J, body: JSON.stringify({ id: "../../x" }) }); ok("id invalide refusé", r.s === 400, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: J, body: "[1,2" }); ok("JSON cassé = 400", r.s === 400, r.s);
+  r = await req(3101, "POST", "/api/parties", { headers: J, body: "x".repeat(1.2e6) }); ok("corps trop gros = 413", r.s === 413, r.s);
+  r = await req(3101, "POST", "/api/settings", { headers: J, body: JSON.stringify({ entries: { profile: { v: { nom: "Z", photo: 'x"><script>' }, t: 5 }, "__proto__": { v: 1, t: 9 } } }) }); ok("réglages acceptés", r.s === 200, r.s);
+  r = await req(3101, "GET", "/api/settings"); const s = JSON.parse(r.b).entries; ok("photo de profil nettoyée, __proto__ ignoré", s.profile && !/[<>]/.test(s.profile.v.photo) && !s.profile.v.photo.includes('"') && !Object.prototype.hasOwnProperty.call(s, "__proto__"), r.b);
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer" } }); ok("suppression totale sans jeton = 403", r.s === 403, r.s);
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "faux" } }); ok("mauvais jeton = 403", r.s === 403, r.s);
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Admin-Token": "un-long-secret-123" } }); ok("sans X-Confirm = 403", r.s === 403, r.s);
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "un-long-secret-123", Origin: "https://evil.example" } }); ok("bon jeton mais autre site = 403", r.s === 403, r.s);
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "un-long-secret-123" } }); ok("bon jeton = 200", r.s === 200, r.s);
+  ok("copie de sécurité créée avant la suppression", fs.readdirSync(dd).some(f => /^parties\.backup-/.test(f)), fs.readdirSync(dd).join());
+  r = await req(3101, "GET", "/api/parties"); ok("0 partie après suppression", r.b === "[]", r.b);
+  // blocage après échecs
+  for (let i = 0; i < 8; i++) await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "faux" + i } });
+  r = await req(3101, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "un-long-secret-123" } }); ok("après 8 échecs : bloqué (429) même avec le bon jeton", r.s === 429, r.s);
+  c.kill();
+  // ---- jeton trop court / absent
+  ({ c, dd } = await start(3102, { ADMIN_TOKEN: "court" }));
+  r = await req(3102, "DELETE", "/api/parties", { headers: { "X-Confirm": "tout-supprimer", "X-Admin-Token": "court" } }); ok("jeton < 12 caractères = suppression désactivée", r.s === 403, r.s);
+  c.kill();
+  // ---- mot de passe du site
+  ({ c, dd } = await start(3103, { ACCESS_PASSWORD: "mot-de-passe-site" }));
+  const basic = pw => ({ Authorization: "Basic " + Buffer.from("x:" + pw).toString("base64") });
+  r = await req(3103, "GET", "/"); ok("page sans mot de passe = 401 + WWW-Authenticate", r.s === 401 && /Basic/.test(r.h["www-authenticate"] || ""), r.s);
+  r = await req(3103, "GET", "/api/parties"); ok("API sans mot de passe = 401", r.s === 401, r.s);
+  r = await req(3103, "GET", "/api/parties", { headers: basic("mot-de-passe-site") }); ok("API avec bon mot de passe = 200", r.s === 200, r.s);
+  r = await req(3103, "GET", "/manifest.json"); ok("manifest accessible sans mot de passe (PWA)", r.s === 200 || r.s === 404, r.s);
+  r = await req(3103, "GET", "/sw.js"); ok("sw.js protégé", r.s === 401, r.s);
+  r = await req(3103, "POST", "/api/parties", { headers: { ...J, ...basic("mot-de-passe-site") }, body: JSON.stringify({ id: "z" }) }); ok("POST avec mot de passe = 200", r.s === 200, r.s);
+  for (let i = 0; i < 8; i++) await req(3103, "GET", "/api/parties", { headers: basic("faux" + i) });
+  r = await req(3103, "GET", "/api/parties", { headers: basic("mot-de-passe-site") }); ok("après 8 mauvais mots de passe : 429", r.s === 429, r.s);
+  c.kill();
+  fs.rmSync(path.join(root, "server/public-evil"), { recursive: true, force: true });
+  console.log("\n" + results.filter(Boolean).length + "/" + results.length + " OK"); process.exit(results.every(Boolean) ? 0 : 1);
+})();
