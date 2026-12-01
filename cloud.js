@@ -161,6 +161,17 @@ const Cloud = {
     const parties = await page("parties?select=owner,id,data,updated_at&order=owner,id");
     return { profils, parties };
   },
+  // toutes les parties de tous les comptes (lisibles par les joueurs connectés) : sert au « Classement » commun à tous
+  sh: { t: 0, parties: [], busy: false },
+  async loadShared() {
+    if (Cloud.sh.busy) return; Cloud.sh.busy = true; Cloud.sh.t = Date.now();
+    try {
+      let out = [], off = 0;
+      for (;;) { const rows = (await Cloud.rest("GET", "parties?select=data&order=updated_at.desc&limit=1000&offset=" + off)) || []; out = out.concat(rows); if (rows.length < 1000 || off >= 4000) break; off += 1000; }
+      const seen = new Set(); Cloud.sh.parties = out.map(r => r.data).filter(p => p && p.id && Array.isArray(p.joueurs) && Array.isArray(p.manches) && !seen.has(p.id) && seen.add(p.id));
+    } catch (e) { }
+    Cloud.sh.busy = false;
+  },
   async loadBoard() {
     Cloud.boardT = Date.now();
     try { Cloud.board = await Cloud.rest("GET", "profiles?select=user_id,pseudo,avatar,stats,updated_at&limit=500"); Cloud.boardErr = ""; }

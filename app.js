@@ -519,7 +519,13 @@ const PAGES = {
 
   classement: () => {
     const mode = Core.mode(), days = S.per === "tout" ? 0 : Number(S.per);
-    const byPg = Core.stats(S.hist, mode, days), st = [...byPg].sort(SORT[S.sort]), list = histFiltered().filter(inPer);
+    // avec un compte : parties de TOUS les comptes (même classement pour tout le monde) ; sinon seulement celles de ce téléphone
+    let pool = S.hist;
+    if (typeof Cloud !== "undefined" && Cloud.active()) {
+      if (Date.now() - Cloud.sh.t > 20000) Cloud.loadShared().then(() => { if (S.page === "classement" && !typing()) draw(); });
+      const seen = new Set(), all = [...S.hist, ...Cloud.sh.parties]; pool = all.filter(p => p && p.id && !seen.has(p.id) && seen.add(p.id));
+    }
+    const byPg = Core.stats(pool, mode, days), st = [...byPg].sort(SORT[S.sort]), list = pool.filter(p => p.fini && inMode(p, mode) && inPer(p));
     if (location.hash.split("/")[2] === "defi") return `<a class="back" href="#/classement">← Classement</a><section class="card"><h1>⚔️ Ton défi</h1>${defiHtml(byPg)}</section>
       <section class="card"><h2>⭐ Comment gagner de la gloire ?</h2><p>+2 par partie jouée.</p><p>Victoire : +8, plus +2 par adversaire.</p><p>Série de victoires : bonus à chaque victoire d'affilée.</p></section>`;
     const games = {}; list.forEach(p => games[p.jeu] = (games[p.jeu] || 0) + 1);
