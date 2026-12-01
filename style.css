@@ -640,3 +640,40 @@ select.ac{width:100%;margin:-4px 0 10px;font-size:.9rem}
 .ttlb{width:auto;padding:8px 12px;font-size:13px}.ttleq{color:#34d399;font-size:13px;white-space:nowrap}.ttllock{opacity:.6}
 .ttlrow .btn,.ttlrow .ttlb{width:auto!important;flex:none;margin:0;padding:9px 14px;font-size:13px;white-space:nowrap;display:inline-block}
 .ttlrow .ttlt b{overflow-wrap:anywhere}
+
+/* ---- v2.15.0 : cadres d'avatar selon la ligue, vitrine, éditeur admin ---- */
+.av.fr-bronze{box-shadow:0 0 0 3px #b45309}.av.fr-argent{box-shadow:0 0 0 3px #cbd5e1}
+.av.fr-or{box-shadow:0 0 0 3px #facc15,0 0 10px rgba(250,204,21,.55)}.av.fr-platine{box-shadow:0 0 0 3px #67e8f9,0 0 10px rgba(103,232,249,.55)}
+.av.fr-emeraude{box-shadow:0 0 0 3px #34d399,0 0 12px rgba(52,211,153,.6)}.av.fr-diamant{box-shadow:0 0 0 3px #60a5fa,0 0 14px rgba(96,165,250,.7)}
+.av.fr-maitre{box-shadow:0 0 0 3px #a855f7,0 0 16px rgba(168,85,247,.7)}.av.fr-apex{box-shadow:0 0 0 3px #f43f5e,0 0 18px rgba(244,63,94,.8)}
+.av.fr-divin{animation:frdiv 3s linear infinite}.av.fr-ultime{box-shadow:0 0 0 3px #fde047,0 0 22px #fde047,0 0 40px rgba(253,224,71,.6);animation:frult 2s ease-in-out infinite alternate}
+@keyframes frdiv{0%,100%{box-shadow:0 0 0 3px #f43f5e,0 0 18px #f43f5e}33%{box-shadow:0 0 0 3px #facc15,0 0 18px #facc15}66%{box-shadow:0 0 0 3px #38bdf8,0 0 18px #38bdf8}}
+@keyframes frult{from{box-shadow:0 0 0 3px #fde047,0 0 14px #fde047}to{box-shadow:0 0 0 3px #fff7ae,0 0 34px #fde047,0 0 54px rgba(253,224,71,.7)}}
+@media (prefers-reduced-motion:reduce){.av.fr-divin,.av.fr-ultime{animation:none}}
+.nmc.fr-bronze{color:#b45309}.nmc.fr-argent{color:#7c8aa0}.nmc.fr-or{color:#b8860b}.nmc.fr-platine{color:#0e9bb3}.nmc.fr-emeraude{color:#059669}.nmc.fr-diamant{color:#2563eb}.nmc.fr-maitre{color:#9333ea}.nmc.fr-apex{color:#e11d48}.nmc.fr-divin{color:#d97706}.nmc.fr-ultime{color:#ca8a04}
+.vpins{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.vpin{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;border:1px solid var(--rc);background:rgba(255,255,255,.05)}.vpin span{font-size:20px}
+.newttl{border:1px solid #f59e0b}
+.admgrid{width:100%;border-collapse:collapse;margin-bottom:10px}.admgrid th,.admgrid td{padding:3px}
+.admgrid input{width:100%;min-width:68px;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.admgrid .btn{width:auto;padding:6px 10px;margin:0}.admtot td{font-weight:700;text-align:center}
+.admlab{display:block;margin:12px 0}.admlab input{display:block;margin-top:6px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+
+/* ---- v2.15.1 : cadres d'avatar selon le NIVEAU d'Aventure (anneau extérieur, 10 paliers : Niv. 5, 10, 20, 30, 45, 60, 80, 100, 125, 150) ---- */
+.av.lv-1{outline:2px solid #94a3b8;outline-offset:3px}.av.lv-2{outline:2px solid #4ade80;outline-offset:3px}
+.av.lv-3{outline:2px solid #38bdf8;outline-offset:3px}.av.lv-4{outline:2px dashed #a78bfa;outline-offset:3px}
+.av.lv-5{outline:2px double #f472b6;outline-offset:3px}.av.lv-6{outline:3px double #fb923c;outline-offset:3px}
+.av.lv-7{outline:3px solid #f43f5e;outline-offset:3px}.av.lv-8{outline:3px double #facc15;outline-offset:3px}
+.av.lv-9{outline:3px solid #e879f9;outline-offset:3px;animation:lvpulse 2.4s ease-in-out infinite alternate}
+.av.lv-10{outline:4px double #fff7ae;outline-offset:3px;animation:lvpulse 1.6s ease-in-out infinite alternate}
+@keyframes lvpulse{from{outline-color:#e879f9}to{outline-color:#fde047}}
+@media (prefers-reduced-motion:reduce){.av.lv-9,.av.lv-10{animation:none}}
+.av.mini[class*="lv-"]{outline-width:2px}
+
+/* ---- v2.16.0 : mode admin découpé (bonus au choix, joueurs, export, sécurité) ---- */
+.admlab select{display:block;margin-top:6px;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.admlab select option{color:#111}
+.admlab input[type=number]{width:100%;box-sizing:border-box}
+section.card .btn+.btn{margin-top:8px}
+
+/* ---- v2.17.0 : bannissements ---- */
+#banBar{margin:0;padding:10px 14px;background:#7f1d1d;color:#fff;font-size:13px;line-height:1.4;text-align:center}
