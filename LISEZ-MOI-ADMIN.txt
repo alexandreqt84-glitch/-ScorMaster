@@ -1,0 +1,45 @@
+ScoreMaster — MODE ADMIN (v2.12.0) — réservé à toi
+
+CE QUE C'EST
+ Un mode caché, activable / désactivable, qui te donne :
+  - TOUS les succès (affichés comme débloqués, marqués 🛠 en pointillés pour les distinguer des vrais)
+  - TOUS les titres équipables (jamais montrés aux autres, disparaissent quand le mode est désactivé)
+  - le niveau Aventure 99, le rang de Gloire maximal (le titre seulement), les quêtes du jour et de la semaine accomplies
+  - la possibilité de MODIFIER tes parties (joueurs, scores, manches, date) et tes réglages / records / profil
+ Chaque bonus a son interrupteur. Chaque modification garde l'ancienne version : bouton ↩️ « Annuler la dernière modification ».
+
+POURQUOI ÇA NE CHANGE RIEN POUR LES AUTRES (et n'abîme pas la vision)
+ - Les bonus sont un HABILLAGE de l'affichage, appliqué pendant le dessin des pages, et seulement pour TON nom.
+   Rien n'est écrit dans tes parties. Rien n'est envoyé au cloud ni au NAS : profil public, classement général,
+   exports et sauvegardes restent calculés avec tes VRAIES données. Les profils des autres joueurs ne sont jamais habillés.
+ - L'écran de fin de partie n'est jamais habillé (gain d'XP réel), ni les écrans de jeu.
+ - L'autorisation et l'interrupteur restent sur CET appareil (localStorage « sm_admin_v1 »), jamais synchronisés.
+ - Les modifications ne touchent que TES parties (celles d'un autre compte, 🔒, ne sont jamais modifiées).
+   Attention : si tu utilises le NAS sans comptes, ses données sont communes à tous ceux qui l'utilisent ; une modification s'y voit aussi
+   (l'appli l'indique sur la page).
+
+COMMENT Y ACCÉDER
+ - Aucun menu ne le montre. Touche 7 fois de suite la version (v2.12.0, en haut) ou ouvre l'adresse  ...#/admin
+ - Entre ton code. Ensuite une petite pastille « 🛠 ADMIN » apparaît en haut (gris « 🛠 off » quand c'est désactivé) : elle ouvre la page admin.
+ - Page admin : interrupteur général (désactiver / réactiver sans retaper le code), interrupteurs des bonus, Mes parties, Réglages et records,
+   Annuler, et « Verrouiller sur cet appareil » (oublie le code ici).
+ - 5 mauvais codes de suite : blocage temporaire (1 min, puis de plus en plus long).
+
+TON CODE
+ - Il n'est dans AUCUN fichier : admin-config.js ne contient que son empreinte (SHA-256 répété 20 000 fois + sel).
+ - Changer le code :   node outils/code-admin.js "mon nouveau code"      (8 caractères minimum)
+   ou en générer un :  node outils/code-admin.js --aleatoire
+   Vérifier :          node outils/code-admin.js --verifier "code"
+   Puis renvoie server/public/admin-config.js sur GitHub / le NAS. Changer le code DÉCONNECTE le mode admin de tous les appareils.
+ - Pour le lier en plus à ton compte (cloud) : node outils/code-admin.js --pseudo tonpseudo
+   Alors le mode ne s'active que connecté avec ce compte. Retirer : --pseudo ""
+
+LIMITES (honnêtement)
+ - L'appli est faite de fichiers que ton navigateur télécharge : on ne peut pas la rendre « incassable ». Quelqu'un qui modifierait sa PROPRE copie
+   pourrait se donner des bonus à l'écran chez lui, mais il ne peut rien changer chez les autres : les données des autres comptes sont protégées par Supabase,
+   et rien de « bonus » n'est jamais envoyé.
+ - Ne donne pas ton code. Si tu penses qu'il a fuité : change-le avec l'outil ci-dessus.
+
+FICHIERS : admin.js (nouveau), admin-config.js (nouveau), outils/code-admin.js (nouveau), index.html, sw.js (2.12.0-pwa49), core.js, extras3.js, extras15.js
+ (3 retouches : cache du profil séparé en mode admin, niveau 99 d'affichage, quêtes affichées faites), style.css.
+ Renvoyer tous ces fichiers, puis rouvrir l'appli 2 fois.

@@ -32,3 +32,275 @@ SESSION SUIVANTE : idée 1 faite -> server/public/cat-variantes-pop.js (variante
 
 Fichiers modifiés/ajoutés dans cette session : app.js, cloud.js, style.css, sw.js, index.html, supabase.sql,
  cat-populaires.js (nouveau), cat-populaires2.js (nouveau), LISEZ-MOI*.txt, REPRISE.txt.
+
+
+=== SESSION 3 (en cours) : demande = (a) plus de SUCCÈS, (b) paramètres et autres pages plus fluides (moins d'infos par page, découpées en sous-pages),
+    (c) envoyer le zip + l'arrêt précis avant la fin des crédits. ===
+PLAN / ÉTAT (cocher au fur et à mesure) :
+ [x] 1. core.js : badges() étendu (~38 succès, par catégorie) + Core.extras(parties, nom)
+ [x] 2. app.js : page #/succes = liste de catégories ; #/succes/<cat> = détail ; « prochains à débloquer » en haut
+ [x] 3. app.js : #/parametres = menu ; sous-pages #/parametres/prefs | sauvegarde | donnees | apropos
+ [x] 4. app.js : #/profil allégé (édition + résumé) ; stats complètes dans #/profil/stats ; menu Plus regroupé
+ [x] 5. style.css (lignes de menu .nav, chevrons) ; sw.js VERSION 1.3.0-pwa6 ; test syntaxe ; zip final
+
+ARRÊT PRÉCIS (session 3) : tout le plan ci-dessus est FAIT, sauf un essai à l'écran sur téléphone (je n'ai pu tester que la syntaxe et le calcul des succès avec de fausses parties).
+ Fichiers touchés : core.js (badges 39 + extras + ACH_CATS), app.js (succes, parametres, plus, profil), style.css (.nav), sw.js (1.3.0-pwa6), cat-variantes-pop.js (session précédente).
+ Prochaines idées (rien d'obligatoire) : sous-pages pour #/aide et #/jeux (liste longue) ; notification « succès débloqué » à la fin d'une partie (comparer badges avant/après dans l'action de fin, app.js ~ S.last = S.cur) ;
+ succès aussi sur le profil des autres joueurs ; limites de points par manche des nouveaux jeux (cat-limites.js).
+ Rappels : renvoyer sur GitHub app.js, core.js, style.css, sw.js, cat-variantes-pop.js, index.html, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 4 (terminée) : demande = les 4 « prochaines idées » de la session 3 ===
+ [x] 1. Notification « succès débloqué » en fin de partie : app.js (unlockedOf + action end : compare les succès avant/après, toast + carte sur #/fin).
+ [x] 2. Succès sur le profil des autres joueurs : app.js (succesCard dans joueurView ; detailStats utilise maintenant les parties du joueur affiché, plus S.hist).
+ [x] 3. Limites de points par manche des jeux populaires : cat-limites.js (seulement les jeux dont les règles bornent le score : Flip 7 = 171 [web], Trio, Hanabi, The Mind, Whist, Papayoo, jeux à 1 point...).
+        Volontairement SANS limite (score non borné ou règles variables) : Brass, Quacks, Châteaux de Bourgogne, Wingspan, 7 Wonders Duel, Cascadia, Sagrada, Patchwork, King of Tokyo, Small World, Rikiki, Bridge, Cambio, Five Crowns, Sushi Go!, Backgammon, Mario Party, Rocket League, Beer-pong.
+ [x] 4. Sous-pages : #/aide (menu) + #/aide/<gloire|niveaux|limites|succes|astuces|nouveautes) ; #/jeux (liste des catégories) + #/jeux/<catégorie>.
+ sw.js VERSION 1.3.0-pwa7 ; style.css (.newbdg, .sdet) ; test de syntaxe + calcul des succès OK (pas d'essai à l'écran sur téléphone).
+ Fichiers touchés : app.js, cat-limites.js, style.css, sw.js, REPRISE.txt.
+ Rappels : renvoyer ces fichiers sur GitHub, rouvrir l'appli 2 fois.
+ Idées restantes : vérifier avec les règles officielles les limites des jeux laissés sans plafond ; succès d'un autre joueur calculés sur ses parties lisibles seulement (stats publiques du cloud) ; recherche dans la liste des jeux.
+
+
+=== SESSION 5 (terminée) : demande = « reprends à REPRISE.txt » (idées restantes de la session 4) ===
+ [x] Recherche dans la liste des jeux : #/jeux a un champ « Chercher un jeu… » (nom ou catégorie, sans accents) ; app.js (jeux : gameDetail, jeuxSearchHtml ; écouteur input #qj), style.css (#jcats[hidden]).
+ sw.js VERSION 1.3.0-pwa8 ; test de syntaxe OK (pas d'essai à l'écran sur téléphone).
+ Fichiers touchés : app.js, style.css, sw.js, REPRISE.txt.
+ NON fait (nécessitent règles officielles / serveur) : limites des jeux laissés sans plafond ; succès d'un autre joueur via stats publiques du cloud.
+ Rappels : renvoyer ces fichiers sur GitHub, rouvrir l'appli 2 fois.
+
+=== SESSION 6 (terminée) : demande = « améliore les pages comme Plus, trop d'informations, c'est moche » ===
+ [x] Classement : en-tête réduit (période + 2 chiffres), liste des joueurs épurée (ligne cliquable vers le profil, plus de détails dépliés),
+     « Ton défi » -> sous-page #/classement/defi ; menu en bas (défi, par jeu, tous les profils).
+ [x] Profil : #/profil = avatar + nom + niveau + 3 chiffres + menu ; formulaire d'édition -> #/profil/modifier ; enregistrement revient sur #/profil.
+ [x] Accueil : carte « Haut du classement » retirée (doublon du Classement). Avatar sans emoji = 🎲 (au lieu de « undefined »).
+ sw.js VERSION 1.3.0-pwa9 ; style.css (.pl.lnk, .prof). Vérifié par captures d'écran au format téléphone (Playwright, fausses parties).
+ Fichiers touchés : app.js, style.css, sw.js, REPRISE.txt.
+ Idées : même découpage pour #/jeu/<id>, #/joueur/..., #/general, #/stats (pages encore denses, non revues), #/partie.
+ Rappels : renvoyer ces fichiers sur GitHub, rouvrir l'appli 2 fois.
+
+
+=== SESSION 7 (terminée) : demande = « fais tout ce que tu as proposé » (analyse des 113 jeux) ===
+ [x] Coop, équipes avec joueurs, feuilles de score, compléter 162, donneur, minuteur, mode TV, Elo par jeu, bilan de l'année,
+     catégorie en double, protection du DELETE serveur. Détail : début de LISEZ-MOI.txt. Fichiers : extras.js (nouveau), core.js, app.js,
+     server.js, cat-populaires2.js, index.html, sw.js (1.3.0-pwa10), style.css.
+ NON fait (à reprendre) : tableau de score partagé en direct (lien/QR, demande un serveur temps réel) ; saisie à la voix ou par photo ;
+   ligues / saisons / tournois à tableau / handicap ; nouveaux jeux jouables (Blackjack, Échecs, Dames, bataille navale, défi du jour) ;
+   assistants de manche pour Tarot, Cribbage, Skyjo (règle du double) ; découper app.js (88 Ko) ; simuler les 96 jeux restants.
+ Rappels : renvoyer tous les fichiers modifiés sur GitHub, rouvrir l'appli 2 fois.
+
+=== SESSION 8 (terminée) : +35 jeux familiaux dans cat-famille.js (voir LISEZ-MOI.txt). Vérifier les règles avec les boîtes de jeu. ===
+
+=== SESSION 9 (terminée) : demande = « Plus mieux trié et moins de lag » ===
+ [x] extras12.js : PAGES.plus reconstruit depuis une liste de 5 groupes (accordéon <details>), remplace les 9 ajouts en chaîne des extras*.js.
+ style.css (.pgrp), index.html, sw.js (2.5.0-pwa28), extras3.js (numéro de version). Syntaxe OK ; pas d'essai à l'écran.
+
+=== SESSION 10 (terminée) : demande = « rajoute des jeux entre potes et en famille » ===
+ [x] cat-ajouts.js : 35 jeux (12 C + 23 A). Aucun id ni nom en double (vérifié par script). index.html, sw.js (2.6.0-pwa29), extras3.js (n° de version).
+ Pas d'essai à l'écran. Idées : variantes (cat-variantes.js) et limites de manche (cat-limites.js) pour ces jeux.
+
+=== SESSION 11 (terminée) : demande = « trucs pour les soirées, catégories dans Que jouer ce soir, plus de jeux partout » ===
+ [x] cat-ajouts2.js : +75 jeux, catégories ajoutées : Enfants, Soirée entre potes, Quiz. Champs facultatifs par jeu : amb (fun|tete|fam|coop|air|apero|enfants) et dur (1|2|3).
+ [x] extras13.js : remplace PAGES.cesoir (filtre catégorie, ambiances Enfants/Potes) ; PAGES.soirees enrichi (Préparer une soirée, Palmarès, Distinctions).
+ index.html, sw.js (2.7.0-pwa30), extras3.js (n° de version). Testé dans un navigateur (Playwright, fausses parties) : aucune erreur.
+ Encore peu fournies : Combinaisons (2), Draft (2), Cartes (3). Idées : variantes (cat-variantes.js) et limites de manche (cat-limites.js) pour les nouveaux jeux.
+
+=== SESSION 12 (terminée) : demande = 2e vague de jeux + outils de soirée (tournoi, équipes au hasard, gages) + filtres dans « Que jouer ce soir ? » ===
+ [x] cat-ajouts3.js : +69 jeux (258 -> 327). Aucun id ni nom en double, aucun min/max/dp incohérent (vérifié par script).
+ [x] extras14.js : page #/soireeoutils (Plus > Entre amis > Outils de soirée) : équipes au hasard, tournoi à élimination directe (qualifiés d'office), gage au hasard (25 gages).
+ [x] extras13.js : filtre « Type de jeu » dans « Que jouer ce soir ? ».
+ index.html, sw.js (2.8.0-pwa31), extras12.js (menu), extras3.js (n° de version), LISEZ-MOI.txt. Syntaxe vérifiée ; pas d'essai à l'écran sur téléphone.
+ Idées : variantes (cat-variantes.js) et limites de manche (cat-limites.js) pour les nouveaux jeux ; tournoi sauvegardé entre deux ouvertures ; gages personnalisables.
+
+=== SESSION 12 (suite, terminée) : v2.8.1 ===
+ [x] cat-variantes-3.js (nouveau, branché index.html + sw.js) : variantes de 14 jeux de cat-ajouts3.js.
+ [x] cat-limites.js : plafonds pour 19 jeux à 1 point par manche/victoire (+ Écarté 3, Motus 2).
+ [x] extras14.js : tournoi sauvegardé (localStorage sm_tournoi). Testé en Node de 3 à 9 joueurs : un champion à chaque fois.
+ sw.js 2.8.1-pwa32. Pas d'essai à l'écran sur téléphone.
+ Idées : gages personnalisables ; variantes/limites des autres jeux de cat-ajouts3.js ; équipes enregistrées dans une partie.
+
+=== SESSION 12 (correctif) : v2.8.2 — chiffres collés dans Plus : style .pgrp injecté par extras12.js (#pgrp-css). Cause probable : style.css ancien en cache sur le téléphone. Pas d'essai à l'écran.
+
+=== SESSION 12 (v2.8.3) : Plus = sections visibles (extras12.js, classes .plg/.plt, style #pgrp-css). L'accordéon .pgrp de style.css n'est plus utilisé. Pas d'essai à l'écran.
+
+=== SESSION 12 (v2.8.4) : Plus = accordéon remis (extras12.js), mise en page injectée (#pgrp-css). Les sections fixes de la v2.8.3 sont abandonnées. Pas d'essai à l'écran.
+
+=== SESSION 12 (v2.8.5) : comptes = Supabase, config.js vide dans le zip. extras14.js : Cloud.cfg complété par localStorage sm_cloud_cfg + formulaire dans PAGES.compte (actions clsave/clclear). Testé en Node, pas sur Supabase réel (pas d'accès réseau ni de clés).
+
+=== SESSION 13 (v2.8.6) : PWABuilder / APK (erreurs « liens des icônes » et « types d'icônes ») ===
+ [x] server.js : un fichier manquant avec extension (.png, .js...) renvoie maintenant 404 au lieu de index.html (cause probable des erreurs PWABuilder :
+     une icône absente du site en ligne répondait « 200 text/html »). Types .ico .jpg .webp .txt ajoutés.
+ [x] manifest.json : icône SVG retirée (les 3 PNG suffisent), orientation, description corrigée, 3 captures (screenshots/*.jpg, 1080x1920, prises avec Playwright).
+ [x] sw.js 2.8.6-pwa37 : l'installation ne plante plus si un fichier manque (allSettled). extras3.js : v2.8.6.
+ Testé en local (Node + Chromium) : manifest/icônes 200 image/png, icône absente 404, service worker « activated », aucune erreur console.
+ A FAIRE par l'utilisateur : envoyer sur le site en ligne TOUT le dossier public, y compris icons/ ET screenshots/ ; ouvrir <site>/icons/icon-192.png (doit afficher le dé) ;
+   relancer le test sur pwabuilder.com. Ensuite Package for stores > Android. Pour le Play Store : assetlinks.json dans /.well-known/ (fourni par PWABuilder).
+
+=== SESSION 14 (v2.9.0) : comptes liés à la création d'une partie + règles supplémentaires cumulables ===
+ [x] app.js : sous chaque nom de joueur, un menu « 🔗 compte » (liste = joueurs du classement, via Cloud.board). Choisir un compte remplit le nom avec son pseudo.
+     La partie enregistre p.comptes (identifiants des comptes liés) et p.par (pseudo du créateur). Le lien est ignoré si le nom a été modifié à la main.
+     Aussi pour les jeux jouables (S.run.comptes -> saveplay).
+ [x] core.js : Core.list() récupère en plus les parties d'AUTRES comptes qui désignent mon compte (requête data->comptes=cs.[uid], lecture seule) ; stockées à part
+     (localStorage sm_parties_shared, jamais recopiées dans mes parties) et ajoutées à Core.hist -> elles comptent dans mes stats, mon profil et le classement général.
+     Étiquette « 🔗 de <pseudo> » dans l'historique. « Supprimer » = masquer chez moi (sm_shared_hidden). cloud.js : _wipeLocal nettoie ces clés.
+ [x] Règles supplémentaires cumulables : cases à cocher à la place du menu « Variante » (S.vs = indices cochés ; nom = « A + B » ; objectifs de toutes les variantes proposés ;
+     limite/usuel/objectif calculés sur le nom combiné) + champ libre « Autre règle » (S.vx) ajouté au nom. Réglages mémorisés dans setup.<jeu> (vs ; vi gardé pour compatibilité).
+ Testé (Playwright + faux Supabase en mémoire, 2 téléphones Alice/Bob) : partie belote 2 variantes + règle perso + Bob lié -> visible dans l'historique de Bob avec stats ;
+   suppression masquée chez Bob, intacte chez Alice ; sans compte : aucun menu de compte, cases de variantes OK. Aucune erreur console. PAS testé sur le vrai Supabase.
+ Limites : Bob voit la partie à l'ouverture de l'appli (pas en direct) ; il ne peut pas la modifier (c'est la partie d'Alice). Si Alice supprime sa partie, elle disparaît chez Bob.
+ Prérequis : supabase.sql à jour (règle « parties lisibles »). sw.js 2.9.0-pwa38, extras3.js v2.9.0.
+
+=== SESSION 15 (v2.9.1, TERMINÉE) : couleur des joueurs sur la courbe « Évolution des scores » ===
+ [x] extras3.js : chaque joueur a une pastille de couleur (input type=color, classe .pc) dans la légende de la courbe (page Partie et page Fin) ; choix mémorisé par nom
+     dans localStorage « sm_pcol » (valable pour toutes les parties) ; bouton « Couleurs par défaut » (ACTIONS.pcreset) ; seule la courbe est redessinée (#sm-chart), la saisie en cours n'est pas perdue.
+ [x] style.css (.cpk), sw.js 2.9.1-pwa39, numéro de version v2.9.1.
+ Testé (Playwright, téléphone 430 px) : changement de couleur, mémorisation après rechargement, réinitialisation, aucune erreur console.
+ ARRÊT : rien d'inachevé, la demande est entièrement faite. Reprendre ici pour la suite.
+ Pas fait / idées : couleurs aussi dans les autres graphiques (courbe de gloire du profil = une seule courbe, couleur du thème) ; couleur synchronisée entre téléphones (aujourd'hui locale à l'appareil) ;
+   test des comptes liés (v2.9.0) sur le VRAI Supabase (testé seulement avec un faux serveur) ; PWABuilder : renvoyer icons/ et screenshots/ sur GitHub puis relancer le test.
+ Rappels : renvoyer tous les fichiers modifiés sur GitHub (extras3.js, style.css, sw.js), rouvrir l'appli 2 fois.
+
+=== SESSION 16 (TERMINÉE) : demande = « continue avec REPRISE.txt + rajoute un coverage pour tester toutes les lignes, quand je le dis » ===
+ [x] outils/coverage.js (NOUVEAU, aucun changement dans l'appli) : mesure la couverture par LIGNE (V8) du code de l'appli ET de server.js.
+     Lancer SEULEMENT quand l'utilisateur le demande (« lance le coverage ») :   node outils/coverage.js [--pas=800] [--graine=N] [--seuil=N] [--visible]
+     Il démarre server.js sur un dossier de données temporaire (jamais les vraies données), ajoute ~30 fausses parties, ouvre l'appli dans Chromium (430 px),
+     visite toutes les pages (#/... trouvées via PAGES + liens), clique / remplit / change les menus au hasard (graine fixe = parcours reproductible),
+     lance les 20 jeux jouables (window.PLAY), appelle toute l'API (400/403/404/304...), puis écrit :
+       outils/coverage-rapport.txt  (tableau par fichier + numéros des lignes NON couvertes + erreurs JavaScript vues pendant le parcours)
+       outils/coverage-html/index.html  (code coloré : vert = exécuté, rouge = jamais exécuté)
+     Les catalogues cat-*.js et config.js sont listés à part (simples données) et ne comptent pas dans le total. sw.js n'est pas mesurable (service worker).
+     Nécessite Playwright (npm i -g playwright && npx playwright install chromium). 300 clics ≈ 2 min ; 800 clics (défaut) ≈ 5 min.
+ Mesure de départ (300 clics, graine 20261128) : TOTAL 71,9 % (2134 / 2969 lignes). Servez-vous du rapport pour voir quoi tester ensuite.
+   Faibles : cloud.js 13 % (demande un vrai Supabase), extras3.js 45 %, play-party.js 48 %, play-variantes.js 60 %, extras8.js 62 %, play-solo.js 65 %, app.js 75 %.
+ Limites : couverture de LIGNES (pas de branches) ; le hasard ne remplace pas de vrais tests de résultat (il détecte les plantages et les lignes jamais atteintes,
+   pas les mauvais calculs) ; les écrans qui demandent des comptes Supabase ne sont pas atteints.
+ Idées : scénarios ciblés pour les pages à faible couverture (fin de partie des jeux jouables, extras3 = courbe, extras8) ; faux Supabase en mémoire pour cloud.js ;
+   --seuil pour bloquer une livraison si la couverture baisse.
+
+=== SESSION 17 (v2.9.2, TERMINÉE) : objectif de points AUTOMATIQUE selon les règles cumulées ===
+ [x] app.js : autoGoal(g, vl) = objectif de base (ou dernier « target » imposé par une règle cochée) puis effets cumulés : { mult: 2 } = ×2, { add: 50 } = +50 (arrondi propre).
+     Le menu « 🎯 Objectif » se règle tout seul à chaque case cochée/décochée (S.goalAuto), avec un message qui explique le calcul. Si l'utilisateur change le menu à la main,
+     son choix est gardé jusqu'à ce qu'il recoche une règle. Réglage mémorisé : redevient « auto » s'il correspond au calcul.
+ [x] cat-variantes.js : « Belote coinchée » a { mult: 2 } (seule règle dont l'effet sur l'échelle des points est certain). Pour d'autres règles : ajouter { mult: n } ou { add: n } en 3e élément.
+ Testé (Playwright) : belote 1000 -> 501 -> 501+coinchée = 1000 -> coinchée seule = 2000 ; skyjo courte+longue = dernier coché (150). sw.js 2.9.2-pwa40, extras3.js v2.9.2.
+ Rappels : renvoyer app.js, cat-variantes.js, sw.js, extras3.js sur GitHub, rouvrir l'appli 2 fois.
+
+=== SESSION 18 (v2.9.3, TERMINÉE) : colonne « Σ manche » dans les tableaux de scores ===
+ [x] app.js : rowTot(m) = total de la manche (somme de tous les joueurs). Colonne ajoutée (en-tête « Σ manche », ligne par manche, et total général en pied) dans les 3 tableaux :
+     page Partie (#/partie), page Fin (#/fin), fiche d'une partie de l'historique. style.css : .tbl .rt (gris, italique, trait à gauche). sw.js 2.9.3-pwa41, extras3.js v2.9.3.
+ Testé (Playwright) : page Partie OK (3 joueurs, décimales 0.1+0.2 = 0.3 OK, aucune erreur). Pages Fin / historique : même code, non vérifiées à l'écran.
+ Idée : option pour afficher plutôt le CUMUL après chaque manche (total courant de chaque joueur).
+
+=== SESSION 19 (v2.9.4, TERMINÉE) : « Exporter TOUT » (tous les comptes) + succès dans les sauvegardes ===
+ [x] cloud.js : Cloud.exportAll() lit profiles + parties (owner,id,data) de TOUS les comptes par pages de 1000 (lecture seule ; les policies RLS laissent déjà lire parties/profiles à tout joueur connecté).
+ [x] app.js : bouton « 🗄️ Exporter TOUT » dans Plus > Paramètres > Mes données (visible seulement si connecté) -> scoremaster-TOUT-AAAA-MM-JJ.json :
+     comptes[] (pseudo, nom, avatar, stats, nb_parties, nb_succes, succes[{emoji,nom,desc}]), parties[] (owner,id,updated_at,data) + games/profile/settings/succes (= mes données, donc le fichier est AUSSI importable
+     avec « Importer une sauvegarde »). succesList(parties, nom) = succès débloqués recalculés depuis les parties. L'export normal « Exporter mes parties » contient maintenant aussi "succes".
+ Limites : les réglages privés des AUTRES comptes (table reglages) ne sont pas lisibles -> à sauvegarder via Supabase ; pas de mots de passe/comptes (utiliser supabase db dump). Les succès sont DÉDUITS des parties : après un import des parties ils reviennent tout seuls.
+ Testé (Playwright, faux Supabase, 1200 parties, 2 comptes) : pagination OK, 24/23 succès, aucune erreur. sw.js 2.9.4-pwa42, extras3.js v2.9.4. Fichiers à renvoyer : app.js, cloud.js, sw.js, extras3.js.
+
+=== SESSION 20 : supabase.sql « ne marche pas » ===
+ Cause probable : Supabase n'expose plus les nouvelles tables de public à l'API (grants automatiques retirés : nouveaux projets 28/04-30/05/2026, projets existants 30/10/2026) -> erreur 42501 « permission denied for table ».
+ [x] supabase.sql : ajout de `grant usage on schema public` + `grant select, insert, update, delete on parties, reglages, profiles to authenticated, service_role` + `revoke all ... from anon` (l'appli n'utilise que des joueurs connectés). Relançable sans risque.
+ [x] LISEZ-MOI-COMPTES.txt : section DÉPANNAGE 42501. Non testé sur un vrai Postgres (pas de réseau ici). Si l'utilisateur a une AUTRE erreur : lui demander le message exact affiché par le SQL Editor.
+
+=== SESSION 21 (v2.10.0, TERMINÉE) : AVENTURE = niveaux, XP, quêtes, ~45 nouveaux succès, raretés (« comme dans un jeu vidéo ») ===
+ [x] extras15.js (NOUVEAU, chargé après extras14.js ; ajouté à index.html et sw.js) : tout est RECALCULÉ depuis les parties (rien à stocker/synchroniser ; réimporter les parties redonne niveau et succès).
+     - XP : partie terminée +10, manche +3 (max 60/partie), victoire +25, podium +10, nouveau jeu +15, jour de jeu +10 (+3/jour de série, max +21), quêtes (+20 chacune, +30 si les 3 du jour, +100 la quête hebdo), succès (commun 10 / rare 25 / épique 60 / légendaire 150).
+     - Niveau n : XP = round(40*(n-1)^1.8) ; grades tous les 5 niveaux : Recrue, Initié, Aventurier, Vétéran, Héros, Paladin, Archimage, Titan, Demi-dieu, Mythe, Divinité (max affiché 99).
+     - Quêtes : 3 quêtes du jour + 1 de la semaine (lundi->dimanche), tirées de façon déterministe par date (donc identiques sur tous les appareils), progression calculée depuis les parties (listes DQ / WQ dans extras15.js : facile d'en ajouter).
+     - Succès : Core.extras et Core.badges sont ENVELOPPÉS (liste NEW) -> 45 nouveaux (84 au total), 2 nouvelles catégories (🧬 Niveaux, 📜 Quêtes) + rareté en 7e élément de chaque succès ; toutes les pages existantes (succès, fiche joueur, toasts de fin de partie) les prennent automatiquement.
+     - Écrans : carte « L'Aventure » sur l'accueil (niveau, XP, flamme, quêtes), page #/aventure (quêtes, raretés, d'où vient l'XP, grades, records), carte niveau sur le profil, carte « ⚡ +N XP » en fin de partie (détail + montée de niveau + confettis/toast),
+       « Niv. N » dans les classements, raretés colorées dans les succès, niveau envoyé au classement en ligne (stats.lvl dans Cloud._mine).
+ Testé (Playwright) : 40 parties simulées -> niv. 14, 84 succès, aucun erreur ; avec les vraies données de l'utilisateur (4 parties) -> niv. 4 Recrue, 452 XP, 9/84 succès.
+ Idées : titres à choisir, cadres d'avatar par grade, coffres, quêtes en coop/équipes, rareté mondiale (% de joueurs), historique des niveaux gagnés.
+ Fichiers touchés : extras15.js (nouveau), app.js, cloud.js, index.html, sw.js (2.10.0-pwa43), extras3.js (v2.10.0), style.css.
+
+=== SESSION 22 (v2.10.1, TERMINÉE) : pseudos écrits à la main + récupération des parties non liées ===
+ Demande (interprétée) : « que ce ne soit pas équipé comme ça [menu 🔗 par joueur] et qu'on puisse écrire les pseudos » + « que ceux qui créent un compte puissent prendre les données de leur compte non lié ».
+ [x] app.js : plus de <select class="ac"> ; accOf(nom)/linked(noms)/lkText : le compte est lié AUTOMATIQUEMENT quand le nom écrit = un pseudo existant (norm : casse/accents ignorés, jamais soi-même) ;
+     ligne « 🔗 compte de … » sous chaque champ (mise à jour à la frappe) ; known() (datalist) inclut les pseudos des comptes. NEED contient maintenant "aventure" et "compte" (sinon la page compte ne profite pas des extras au rechargement).
+ [x] extras16.js (NOUVEAU) : carte « 🔎 Retrouver mes parties » dans Plus > Mon compte : Cloud.rest lit les parties des AUTRES comptes (par pages de 1000), garde celles qui contiennent mon pseudo / nom de profil / un nom saisi,
+     sans mon uid dans data.comptes et pas déjà dans mon historique ; cases à cocher ; « Récupérer » = Core.save({...p, partage: <pseudo du noteur>, recupere: true, comptes:[...,moi]}) -> copie dans MES parties (même id, autre owner : OK avec la clé (owner,id)).
+     Recherche automatique après signup (ACTIONS.signup enveloppé). Les parties originales ne sont pas modifiées (RLS : seul le propriétaire écrit).
+ Testé (Playwright, faux Supabase) : liaison par pseudo (bob_y, chloé), 2 parties non liées trouvées sur 5 (la liée, celle sans moi et celle d'un autre nom exclues), POST ok, historique mis à jour, aucune erreur. sw.js 2.10.1-pwa44, extras3.js v2.10.1.
+ Fichiers : app.js, extras16.js (nouveau), index.html, sw.js, extras3.js, style.css, LISEZ-MOI-COMPTES.txt. Si l'utilisateur voulait dire autre chose par « pas équipé » : lui demander.
+
+=== SESSION 23 (v2.10.2, TERMINÉE) : aide à jour + retrait du champ équipes + choix d'un joueur enregistré ===
+ Demande : « actualise l'aide, enlève le truc d'équipe, repasse sur les pseudos à écrire ou à choisir (select) si déjà enregistrés ».
+ [x] app.js : sous chaque champ de nom, une liste « 👤 Choisir » (select.pk) avec les joueurs déjà enregistrés (parties + comptes). On peut toujours ÉCRIRE le nom à la main ;
+     choisir dans la liste remplit le champ. La liaison automatique avec les comptes (nom = pseudo) est conservée. Style .nmrow dans style.css.
+ [x] extras.js : bloc « Joueurs de l'équipe N » retiré de la création de partie (setupHtml + wrapper ACTIONS.create + S.mb supprimés).
+     Le code de core.js qui gère p.membres reste (anciennes parties). Le libellé « équipe » des jeux à équipes (label()) est inchangé.
+ [x] app.js, page #/aide : 4 nouvelles rubriques (Aventure, Noms des joueurs et comptes, Règles supplémentaires, Soirées et outils), Astuces et Nouveautés mises à jour.
+ [x] core.js VERSION = 2.10.2 (était resté à 1.3.0), extras3.js v2.10.2, sw.js 2.10.2-pwa45.
+ Testé (Playwright, téléphone 430 px) : liste 👤 sur un jeu à équipes, choix d'un nom, pages d'aide, aucune erreur console. Pas testé avec un vrai compte Supabase.
+ Fichiers à renvoyer sur GitHub : app.js, extras.js, core.js, extras3.js, sw.js, style.css, REPRISE.txt. Rouvrir l'appli 2 fois.
+
+=== SESSION 24 (v2.11.0, TERMINÉE) : site réorganisé (« tout en tas ») ===
+ [x] site.js (NOUVEAU, chargé en dernier ; index.html + sw.js) : Plus = recherche + 5 tuiles (Jouer, Jeux et parties, Mes résultats, Entre amis, Application) ; chaque tuile = page #/hub/<id> avec ses pages + courte description.
+     Liste des rubriques = HUBS dans site.js (pour déplacer/ajouter une page : modifier cette liste seulement). Remplace le menu en accordéon d'extras12.js (laissé en place, plus utilisé).
+     Chaque page garde l'onglet Plus allumé (window.TABMAP, lu par app.js) et son bouton « ← <rubrique> » (réécrit depuis « ← Plus » / « ← Accueil »).
+     Accueil : le bouton « Outils » isolé est remplacé par une carte « Raccourcis » (6 tuiles). La page est redessinée une fois tout chargé (avant : après un rechargement sur #/plus, l'ancien menu s'affichait).
+ [x] style.css (.hubgrid, .hubt, .shortg, .nav small), aide > Nouveautés, core.js VERSION 2.11.0, extras3.js v2.11.0, sw.js 2.11.0-pwa46.
+ Testé (Playwright, 430 px) : Plus, 3 rubriques, retours/onglets de 9 pages, recherche, accueil, aucune erreur console. Pas revu : Classement, Profil, Stats, Paramètres (déjà découpés en session 6).
+ Fichiers à renvoyer : site.js (nouveau), index.html, app.js, core.js, extras3.js, sw.js, style.css, REPRISE.txt. Rouvrir l'appli 2 fois.
+
+=== SESSION 25 (v2.11.1, TERMINÉE) : plus de niveaux, noms « cool », explications dans l'Aide ===
+ [x] core.js LEVELS : 8 -> 16 rangs de Gloire (après Légende 800 : Maître du Destin 1200, Seigneur de la Table 1700, Empereur 2400, Roi des Rois 3300, Demi-Dieu du Jeu 4500, Titan Éternel 6000, Dieu des Jeux 8000, ScoreMaster Suprême 10000). 4e élément = phrase d'ambiance.
+ [x] extras15.js GRADES : 11 -> 21 grades d'Aventure jusqu'au niveau 99 (Seigneur du Temps 55 ... ScoreMaster Absolu 99), 4e élément = phrase d'ambiance ; exposé en window.AV_GRADES.
+ [x] app.js, Aide : « Rangs de Gloire » (niveaux) et « Grades d'Aventure » (grades) avec phrases d'ambiance. style.css (.row>span small, .row>b nowrap). sw.js 2.11.1-pwa47, extras3.js v2.11.1.
+ Testé (Playwright) : pages d'aide, aucune erreur. Idée : titres/cadres d'avatar par grade, succès pour les nouveaux rangs.
+
+=== SESSION 26 (v2.11.2, TERMINÉE) : encore plus de niveaux ===
+ [x] core.js LEVELS : 16 -> 25 rangs de Gloire (de Gardien de l'Olympe 13000 à Le ScoreMaster Ultime 100000). « ScoreMaster Suprême » n'est plus le dernier rang.
+ [x] extras15.js GRADES : 21 -> 31 grades (nouveaux paliers aux niveaux 3, 7, 12, 17, 22, 27, 32, 37, 42, 47), liste triée par niveau. Aide : « tous les 2 à 5 niveaux ».
+ sw.js 2.11.2-pwa48, extras3.js v2.11.2. Testé : pages d'aide (25 rangs, 31 grades), aucune erreur.
+
+=== SESSION 27 (v2.12.0, TERMINÉE) : MODE ADMIN réservé au propriétaire (voir LISEZ-MOI-ADMIN.txt) ===
+ Demande : un accès administrateur pour lui seul (tous les succès et déblocages, toutes les modifications), sans changer ce que voient les autres,
+ sans abîmer l'affichage, désactivable.
+ [x] admin.js (NOUVEAU, chargé après site.js) + admin-config.js (NOUVEAU : seulement l'empreinte du code) + outils/code-admin.js (définir/vérifier le code, --pseudo).
+     Caché (7 touches sur la version ou #/admin), code obligatoire (SHA-256 pur JS, car crypto.subtle n'existe pas en http://), blocage après 5 essais,
+     autorisation locale à l'appareil (sm_admin_v1), invalidée si on change le code. Pastille « 🛠 ADMIN » dans l'en-tête sur l'appareil autorisé seulement.
+ [x] HABILLAGE d'affichage seulement, pendant le dessin des pages (Core.__adm, posé par un wrapper de PAGES, sauf fin/jouer/partie/nouvelle/admin) et seulement pour MON nom :
+     Core.badges (tous débloqués, b[7]=1, marqués 🛠), Core.stats (titre de rang de Gloire max, pas les points), extras15 (niveau 99, quêtes faites).
+     Hors rendu (cloud.pushProfile, exports, fin de partie) tout reste réel. extras15 : cache du profil séparé en mode admin (clé « |admin »), profile().adm,
+     advCard ne mémorise pas le niveau « vu » en mode admin.
+ [x] Modifier : #/admin/parties, #/admin/partie/<id> (éditeur JSON validé, id inchangeable, seulement MES parties), #/admin/donnees (réglages/records),
+     bouton « Modifier (admin) » dans l'Historique, journal d'annulation (20 dernières modifs : localStorage sm_admin_log) + bouton ↩️.
+ Testé (Playwright, 400 px, vrai serveur) : code faux/bon, succès tous débloqués + marqués, niveau 99, données réelles inchangées hors rendu, niveau « vu » non pollué,
+ aucun réglage admin synchronisé, édition + refus d'id modifié + annulation (partie et record), désactivation, verrouillage, autre appareil = rien, 7 touches. Aucune erreur JS.
+ Pas testé : avec un vrai compte Supabase (option --pseudo) ni avec le NAS en Docker.
+ Idées : cadres/titres d'avatar par grade ; éditer aussi le profil public ; éditeur visuel de manche (au lieu du JSON).
+ Rappels : renvoyer admin.js, admin-config.js, index.html, sw.js, core.js, extras3.js, extras15.js, style.css, LISEZ-MOI-ADMIN.txt, outils/code-admin.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 28 (v2.13.0, TERMINÉE) : TITRES ÉQUIPABLES ===
+ Demande : « un système de titre équipable ».
+ [x] titres.js (NOUVEAU, chargé après site.js, avant admin.js). Catalogue de 140 titres calculé en direct : 25 rangs de Gloire (selon les points), 31 grades Aventure
+     (selon le niveau), 84 succès (le titre = le nom du succès). Rareté : celle du succès, ou répartie sur 4 paliers pour Gloire/Aventure.
+ [x] On équipe UN titre (réglage « titre » = id g:/a:/s:, synchronisé avec les réglages). Affichage à côté du nom via Aventure.tag (accueil, classement, roi du classement, profil).
+ [x] Public : Cloud._mine() ajoute stats.titre {e,n,r} SEULEMENT si le titre est vraiment gagné (Titres.pub). Les titres des autres viennent de Cloud.board (stats.titre), échappés (E) et tronqués.
+ [x] Page #/titres (Plus › Mes résultats › Titres, + carte « Mon titre » sur le profil) : filtres Gloire / Aventure / Succès / Gagnés, tri gagnés d'abord puis rareté, « NEW » sur les titres gagnés depuis la dernière visite (sm_ttl_seen, local), Voir plus.
+ [x] Mode admin : nouvel interrupteur « Tous les titres » (équipables à l'affichage, marqués 🛠). Un titre offert n'est JAMAIS envoyé au cloud et disparaît quand le mode admin est désactivé.
+ [x] Nouveautés de l'Aide mises à jour ; site.js (hub Mes résultats), cloud.js (1 ligne), sw.js 2.13.0-pwa50, CSS (.ttl, .ttlrow…).
+ Testé (Playwright, 400 px) : catalogue, équipement, refus d'un titre non gagné, affichage nom/classement/profil, titre public, échappement HTML d'un titre d'autrui, titres admin non publics, retour à la normale mode admin off, non-régression du mode admin. Aucune erreur JS.
+ Pas testé : deux vrais comptes Supabase (titre vu par un autre appareil) ; la colonne stats est du JSON libre, aucune migration SQL n'est nécessaire.
+ Idées : titre affiché sur la fiche d'un joueur (#/joueur) ; toast « nouveau titre » à la fin d'une partie ; titres de saison.
+ Rappels : renvoyer titres.js, admin.js, site.js, cloud.js, app.js, index.html, sw.js, core.js, extras3.js, style.css, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 29 (v2.14.0, TERMINÉE) : PLUS DE GLOIRE, DE GRADES, DE NIVEAUX ET DE TITRES ===
+ Demande : ajouter gloire, titres et niveaux en s'inspirant de ce qui existe ailleurs (sites et jeux).
+ Inspirations (recherche web, noms réécrits à la française, rien copié) : échelles de ligues classées (Fer/Bronze/Argent/Or/Platine/Émeraude/Diamant puis Maître/Grand Maître/Challenger, sans divisions au sommet),
+ titres d'échecs (Candidat Maître, Maître, Maître International, Grand Maître), ceintures et dan des arts martiaux / du go, niveaux de Board Game Arena (Débutant, Apprenti, Moyen, Bon, Fort, Expert, Maître), prestiges des jeux vidéo.
+ [x] Gloire : 25 -> 51 rangs (core.js, LEVELS trié par seuil). Nouveaux : Débutant, Curieux, Habitué, Ligues de Bronze/Argent/Or/Platine/Émeraude/Diamant, Candidat Maître, Maître Confirmé, Maître International, Grand Maître,
+     Grand Maître Suprême, Challenger, Souverain, Légende Vivante, Élu des Dieux, … Fragment d'Infini. Les anciens noms et seuils sont inchangés (titres déjà équipés toujours valides).
+ [x] Aventure : 31 -> 87 grades (extras15.js) : ceintures jaune→noire, 1er→10e dan, métiers du jeu (Écuyer, Tacticien, Oracle, Archonte…), 5 sommets avant 99, puis PRESTIGES I→X (niveaux 100→145) et « Au-delà de l'Absolu » (150).
+     Niveau maximal 150 (MAXL, window.AV_MAXL) ; barre pleine et texte « niveau maximal atteint 🎉» au plafond ; le mode admin affiche le niveau 150.
+ [x] Titres : source « ✨ Spécial » (titres.js) : 32 jalons (500/1000/2000 parties, 100/250/500 victoires, taux de victoire, séries de 10/15/20, 30/50/100 jeux, adversaires, jours d'affilée, nuit/matin/week-end, médailles, exploits)
+     + titres de MAÎTRISE par jeu qui grandissent avec le joueur : « Fan · Jeu » (20 parties), « Maître · Jeu » (10 victoires), « Légende · Jeu » (25 victoires). Catalogue : 254 titres pour un joueur débutant, davantage avec le temps.
+ [x] Nouveautés de l'Aide mises à jour ; v2.14.0 / sw 2.14.0-pwa51.
+ Testé (Playwright) : 51 rangs triés, seuils, niveaux 1/29/99/100/150, plafond, titres spéciaux et maîtrise, affichage du titre, filtre Spécial, niveau 150 en admin, non-régression admin + titres. Aucune erreur JS.
+ Idées : divisions III/II/I dans chaque ligue ; titres de saison/mensuels ; Elo par jeu pour des « niveaux » façon Board Game Arena ; cadres d'avatar par ligue.
+ Rappels : renvoyer core.js, extras15.js, extras3.js, titres.js, admin.js, app.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+

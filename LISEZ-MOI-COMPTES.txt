@@ -29,4 +29,20 @@ Profils des autres joueurs (nouveau)
    (app.js, cloud.js, style.css, sw.js), PUIS lance le SQL.
  - Confidentialité : toutes les parties des comptes deviennent visibles par les joueurs connectés. Les réglages restent privés.
 
-Limites actuelles : chaque joueur enregistre ses propres parties ; une partie jouée à plusieurs n'est pas partagée automatiquement entre les comptes (seuls les scores/stats publics alimentent le classement général).
+Parties à plusieurs (v2.9.0)
+ - En créant une partie, un petit menu « 🔗 » sous chaque nom permet de choisir le compte d'un autre joueur : son nom est rempli avec son pseudo.
+ - La partie compte alors pour lui aussi : elle apparaît dans son historique (« 🔗 de <ton pseudo> »), dans ses stats, son profil et le classement général.
+ - Elle se met à jour chez lui à l'ouverture de l'appli. Il ne peut pas la modifier ; « Supprimer » la masque seulement chez lui.
+ - Le lien ne marche que si le nom du joueur reste celui de son compte. Il faut que le SQL à jour (règle « parties lisibles ») ait été exécuté.
+
+ DÉPANNAGE : « permission denied for table … » (code 42501), ou connexion OK mais aucune partie qui se sauvegarde / classement vide
+ - Cause : depuis 2026 (28 avril pour les nouveaux projets, 30 octobre 2026 pour les projets existants), Supabase n'expose plus
+   automatiquement les nouvelles tables de « public » : il faut un GRANT explicite. Le supabase.sql à jour le contient.
+ - Solution : SQL Editor > colle tout supabase.sql (version à jour) > Run. Tu peux le relancer sans risque.
+
+Parties à plusieurs, version simple (v2.10.1)
+ - Plus de menu 🔗 : on ÉCRIT simplement le pseudo du joueur (avec suggestions pendant la frappe). Si ce pseudo existe (majuscules/accents ignorés),
+   une ligne « 🔗 compte de … » apparaît et la partie compte aussi pour lui.
+ - Après avoir créé son compte : Plus > Mon compte > « 🔎 Retrouver mes parties » cherche les parties des autres comptes où ton nom apparaît
+   sans être lié à toi (notées par un ami avant). Tu coches celles qui sont à toi et tu les récupères : elles deviennent TES parties (historique, stats, niveau, succès).
+   La recherche se lance aussi toute seule juste après la création du compte. Tu peux chercher avec un autre nom (surnom) si tes amis t'ont écrit autrement.

@@ -16,3 +16,11 @@ ScoreMaster en application Android (PWA) — 3 étapes
    - Mise à jour : change VERSION dans sw.js, renvoie les fichiers sur GitHub, rouvre l'appli 2 fois.
 
 Le dossier server/ complet (avec Docker) reste utilisable si tu veux un serveur partagé : l'appli s'y synchronise alors toute seule.
+
+APK / Play Store avec PWABuilder (v2.8.6)
+   - Envoie TOUT le dossier public sur le site en ligne, y compris les dossiers icons/ et screenshots/ (un dossier oublié = erreur « liens des icônes »).
+   - Vérifie que https://TON-SITE/icons/icon-192.png affiche le dé violet (et non la page d'accueil).
+   - pwabuilder.com > ton adresse > le bouton « Package for stores » doit devenir actif > Android > télécharge l'APK/AAB.
+   - Pour le Play Store : place le fichier assetlinks.json fourni par PWABuilder dans /.well-known/assetlinks.json du site
+     (sur GitHub Pages, ajoute aussi un fichier vide nommé .nojekyll à la racine).
+   - L'appli dépend de ton site en ligne : garde l'adresse stable.

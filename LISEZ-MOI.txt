@@ -1,3 +1,95 @@
+ScoreMaster — v2.9.1 : tu peux changer la couleur de chaque joueur sur la courbe « Évolution des scores » (touche le rond de couleur sous le graphique ; mémorisé sur ton téléphone).
+
+ScoreMaster — v2.9.0 : (1) à la création d'une partie, tu peux lier un joueur à son compte pour que la partie compte aussi pour lui ; (2) les variantes se cumulent (cases à cocher) + une règle libre. Détail : LISEZ-MOI-COMPTES.txt.
+
+ScoreMaster — v2.8.6 : prêt pour PWABuilder (APK). manifest.json corrigé + captures d'écran, serveur : 404 pour les fichiers manquants, service worker plus tolérant. Détail : LISEZ-MOI-PWA.txt.
+
+ScoreMaster — v2.8.5 : comptes joueurs. Le config.js du zip est vide (donc comptes désactivés, et chaque mise à jour l'efface). Nouveau : Plus > Mon compte permet de coller l'adresse (Project URL) et la clé anon / publishable de Supabase ; elles restent sur le téléphone (localStorage sm_cloud_cfg), survivent aux mises à jour. Refuse les clés secrètes. VERSION 2.8.5-pwa36.
+
+ScoreMaster — v2.8.4 : menu Plus de nouveau en menus défilants (un groupe ouvert à la fois), avec le chiffre en pastille à droite et le chevron à droite. VERSION 2.8.4-pwa35.
+
+ScoreMaster — v2.8.3 : menu Plus refait comme sur ta capture : sections toujours visibles (plus d'accordéon ni de chiffres), titre en majuscules avec une barre de couleur (JOUER, JEUX, MES RÉSULTATS, ENTRE AMIS, APPLICATION). VERSION 2.8.3-pwa34.
+
+ScoreMaster — v2.8.2 : correctif du menu Plus (le chiffre de chaque groupe était collé au titre et le chevron mal placé : mise en page des groupes aussi injectée par extras12.js, donc indépendante du cache de style.css). VERSION 2.8.2-pwa33.
+
+ScoreMaster — v2.8.1 : variantes pour 14 jeux de la 2e vague (parties à 2/5 victoires, objectifs de points, limite du Rami 51) dans cat-variantes-3.js ; limites de points par manche pour 19 nouveaux jeux (cat-limites.js) ; le tournoi est maintenant sauvegardé : il survit à la fermeture de l'appli (VERSION 2.8.1-pwa32).
+
+ScoreMaster — v2.8.0 : +69 jeux (327 au total : cartes, plateau, dés, mots, abstrait, duel, adresse, enfants, quiz, potes, jeux vidéo, plein air, sport) ; nouvelle page Plus > Entre amis > Outils de soirée (équipes au hasard, tournoi à élimination directe, gage au hasard) ; « Que jouer ce soir ? » : nouveau filtre « Type de jeu » (jamais joués, déjà joués, en équipes, coopératifs, cartes, autres, solo). Fichiers ajoutés : server/public/cat-ajouts3.js et extras14.js (branchés dans index.html et sw.js, VERSION 2.8.0-pwa31). Vérifie les règles avec les boîtes de jeu.
+
+ScoreMaster — v2.7.0 : +75 jeux (258 au total) dans TOUTES les catégories + 3 nouvelles catégories (Enfants, Soirée entre potes, Quiz) ; « Que jouer ce soir ? » : filtre par catégorie (avec le nombre de jeux) et ambiances Enfants / Potes ; Soirées : « Préparer une soirée » (programme de 3 à 5 jeux selon joueurs et thème), palmarès des soirées et distinctions de la dernière soirée. Fichiers ajoutés : server/public/cat-ajouts2.js et extras13.js (branchés dans index.html et sw.js, VERSION 2.7.0-pwa30). Vérifie les règles avec les boîtes de jeu.
+
+ScoreMaster — v2.6.0 : +35 jeux entre potes et en famille (166 -> 183 jeux au total avec ceux de base : 12 cartes, 23 autres). Cartes : Rummy 500, Monopoly Deal, Unstable Unicorns, Munchkin, Pokémon (JCC), Magic, Tarot africain, 31 (Schwimmen), Le Parlement, Taco Chat Bouc Cheese Pizza, Bataille corse, Dominion. Autres : 421, Bunco, Shut the box, Des chiffres et des lettres, Pierre-feuille-ciseaux, Karaoké, Jackbox, Among Us, Fall Guys, Jeux de combat, Karting, Spikeball, Pickleball, Ultimate frisbee, Fer à cheval, Tirs au but, Tir à l'arc, Snooker, Machi Koro, Citadelles, Wavelength, Charades, Pronostics entre potes. Fichier ajouté : server/public/cat-ajouts.js (branché dans index.html et sw.js, VERSION 2.6.0-pwa29). Vérifie les règles avec les boîtes de jeu.
+
+ScoreMaster — v2.5.0 : menu Plus rangé en 5 groupes qui se déplient (Jouer, Jeux et parties, Mes résultats, Entre amis, Application), un seul groupe ouvert à la fois = moins de lignes à dessiner, donc moins de lag. Fichier ajouté : server/public/extras12.js (branché dans index.html et sw.js, VERSION 2.5.0-pwa28).
+
+ScoreMaster — v2.4.0 : Fluidité automatique dans Paramètres (Auto / Toujours fluide / Tous les effets + test FPS, désactivable), listes par paquets avec « Voir plus » (historique 30, classement 30, soirées 10), défilement fluide (fond et reflets en pause pendant le scroll, cartes hors écran non dessinées). Fichier ajouté : server/public/extras11.js. Le réglage Fluidité a quitté Outils pour Paramètres.
+
+ScoreMaster — v2.3.0 : Règles maison (Plus > Règles maison + rappel dans chaque partie du jeu concerné) et Récap du mois en image (Plus > Récap du mois : jeu du mois, joueur du mois, plus belle victoire, jour le plus chargé). Fichier ajouté : server/public/extras10.js.
+
+ScoreMaster — v2.2.0 : Forces et faiblesses (Plus > Forces et faiblesses : taux de victoire par jeu, jeu fétiche, bête noire) et Liste d’envies (Plus > Liste d’envies : recherche, tirage au sort, passage automatique en « joué »). Fichier ajouté : server/public/extras9.js.
+
+ScoreMaster — v2.1.0 : « Que jouer ce soir ? » refait (filtres compacts sur une ligne glissante, un jeu conseillé en grand avec « Autre idée », liste courte dessous).
+
+ScoreMaster — v2.0.1 : Gages et dettes (Plus > Gages et dettes + enjeu en fin de partie), image de la soirée (page Soirées), et correctifs anti-lag : mode fluide par défaut (Outils > Fluidité), un seul redessin au démarrage, thème clair sans :has(), ombres et flous allégés.
+
+ScoreMaster — v1.9.0 : Records et anecdotes (Plus > Records et anecdotes) : plus gros score, partie la plus serrée, plus grosse victoire, plus grosse remontée, plus longue série de victoires, partie la plus longue, duo le plus fidèle. Fichier ajouté : server/public/extras7.js.
+
+ScoreMaster — v1.8.0 : Mon activité (Plus > Mon activité) : série de jours, record, calendrier des 13 dernières semaines (touche un jour pour le détail) et jeux les plus joués. Fichier ajouté : server/public/extras6.js.
+
+ScoreMaster — v1.7.0 : Défis de la semaine (Plus > Défis : étoiles, titres, barres de progression), Que jouer ce soir ? (Plus : filtres joueurs/durée/ambiance) et Notes sur les parties (Historique + page de fin). Fichier ajouté : server/public/extras5.js. Les notes sont incluses dans la sauvegarde.
+
+ScoreMaster — v1.6.0 : Soirées jeux (Plus > Soirées jeux : classement général et vainqueur de chaque soirée), Duels entre joueurs (Plus > Duels : victoires, série, meilleur score) et Sauvegarde/restauration en fichier .json (Plus > Sauvegarde). Fichier ajouté : server/public/extras4.js.
+
+ScoreMaster — v1.5.3 : mises à jour immédiates. Le service worker charge maintenant les fichiers en réseau d’abord (cache seulement hors ligne) et l’appli se recharge toute seule quand une nouvelle version est installée : plus besoin de rouvrir l’appli 2 fois.
+
+ScoreMaster — v1.5.2 : thème clair corrigé et renforcé (textes lisibles, carte d’accueil claire) ; bouton ☀️/🌙 toujours visible en haut à droite ; le numéro de version affiché est maintenant le vrai (v1.5.2) pour vérifier que la mise à jour est chargée.
+
+ScoreMaster — v1.5.1 : boîte à outils corrigée (plus de flash noir ni de saut de page : chaque outil ne redessine que sa carte ; puces de chiffres compactes) et compteur de vie (PV) refait : prénoms modifiables, boutons −10/−5/−1/+1/+5/+10 (−/+100/500/1000 à 8000 PV), départ personnalisé, annuler, K.O. et vainqueur.
+
+ScoreMaster — v1.5.0 : courbe d’évolution des scores (page partie et fin), image de résultat à partager (page fin), export CSV de tout l’historique et thème clair / sombre / auto (Plus > Outils de jeu).
+  Fichier ajouté : server/public/extras3.js (branché dans index.html et sw.js, VERSION 1.5.0-pwa14) ; styles ajoutés à theme2.css.
+
+ScoreMaster — v1.4.1 : boîte à outils de jeu (Plus > Outils de jeu et tuile sur l’accueil) : dés (1 à 6, d4 à d20), pile ou face, tirage de l’ordre de jeu, compteur de vie (20 / 40 / 8000 pts, 2 à 4 joueurs).
+  Fichier ajouté : server/public/extras2.js (branché dans index.html et sw.js, VERSION 1.4.1-pwa13) ; styles ajoutés à theme2.css.
+
+ScoreMaster — THÈME 2 (v1.4.0) : barre du bas Liquid Glass, accueil en bento, totaux qui roulent avec étincelles (+ couronne du leader), ambiances par famille (tapis, bois, néon, pop).
+  Fichiers ajoutés : server/public/theme2.css et theme2.js (branchés dans index.html et sw.js, VERSION 1.4.0-pwa12). Pour tout retirer : supprimer ces 2 lignes dans index.html.
+
+ScoreMaster — NOUVEAUTÉ (session 8) : +35 jeux familiaux (113 -> 148 jeux, 164 avec les jeux jouables)
+  Fichier ajouté : server/public/cat-famille.js (branché dans index.html et sw.js, VERSION 1.3.0-pwa11).
+  Cartes (15) : Memory (jeu de cartes), 7 familles, Nain jaune, Skip-Bo, Yaniv, Crapette, Tichu, Lama, Saboteur, Jaipur,
+    Lost Cities, Bohnanza, Cortex Challenge, Ligretto, Set.
+  Autres jeux (20) : Qwixx, Zombie Dice, Can't Stop, Petit Bac, Qui est-ce ?, Mastermind (à deux), Bataille navale, Le Pendu (papier-crayon),
+    Jeu de l'oie, Petits chevaux, Serpents et échelles, Labyrinthe, Sequence, Blokus, Takenoko, Draftosaurus, Just One (coopératif),
+    Loto / Bingo, Overcooked (coopératif), Wii Sports / Switch Sports.
+  3 jeux portent « (à deux) », « (papier-crayon) » ou « (jeu de cartes) » dans leur nom : l'appli a déjà des versions jouables seules de
+  Memory, Mastermind et Pendu (mêmes identifiants = conflit). Pour ajouter un jeu : une ligne C(...) ou A(...) dans cat-famille.js.
+  Testé : les 35 jeux se créent, se comptent et se terminent sans erreur ; aucun identifiant en double.
+
+ScoreMaster — NOUVEAUTÉS (session 7) : tout ce qui a été proposé après l'analyse des 113 jeux
+  Fichier ajouté : server/public/extras.js (branché dans index.html et sw.js, VERSION 1.3.0-pwa10).
+  + Jeux coopératifs (Hanabi, The Mind, Pandemic) : à la fin, « l'équipe a-t-elle gagné ? » ; victoire ou défaite pour tous,
+    écran de fin « Victoire de l'équipe ! », stats et gloire cohérentes (plus de gagnant « au plus de points »).
+  + Équipes avec leurs joueurs : à la création d'un jeu par équipes, champ facultatif « Joueurs de l'équipe » (Marc, Léa).
+    Les stats, la gloire, les succès et le bilan reviennent à chaque personne (core.js : Core.explode / Core.rank).
+  + Feuilles de score par catégorie (7 Wonders, 7 Wonders Duel, Wingspan, Catan, Carcassonne, Azul, Cascadia, Patchwork, Quacks,
+    Sagrada, Aventuriers du Rail, Kingdomino) : encadré « 🧮 Calculer le score d'une manche » avec total automatique.
+    Pour en ajouter un : une ligne dans FEUILLE (extras.js) : "Nom exact du jeu": [["Libellé", multiplicateur], ...].
+  + Belote / Coinche : bouton « L'autre équipe = 162 − points saisis » (liste COMPL dans extras.js).
+  + Donneur et premier joueur affichés (jeux de cartes sans équipes), qui tournent à chaque manche.
+  + Minuteur (30 s, 1, 2, 5 min) avec son et vibration, et Mode TV (#/tv) : gros scores à montrer sur un écran.
+  + Niveau Elo par jeu (#/jeu/<id>) : battre un joueur mieux classé rapporte plus ; ignore les jeux coopératifs.
+  + Bilan de l'année (#/bilan, dans Plus) : parties, victoires, jeu fétiche, mois et jour préférés, adversaires, série, partage.
+  + Ménage : catégorie « Jeu vidéo » fusionnée en « Jeux vidéo » ; serveur : DELETE /api/parties exige maintenant l'en-tête
+    X-Confirm: tout-supprimer (l'appli l'envoie toute seule), sinon réponse 403.
+  Testé dans un navigateur au format téléphone (32 vérifications, aucune erreur JavaScript).
+
+ScoreMaster — +40 jeux populaires (14 cartes dont Trio, Flip 7, Hanabi, Five Crowns ; 26 autres dont Quacks, Brass, Wingspan, Skull, Échecs) et classement PAR JEU (Classement > Par jeu).
+  Nouveaux fichiers : cat-populaires.js, cat-populaires2.js. Voir REPRISE.txt pour l'état du travail.
+
+ScoreMaster — profils des autres joueurs : Plus > Joueurs, noms cliquables partout (classement, accueil, fin de partie), parties de chacun visibles.
+  Fichiers modifiés : app.js, cloud.js, style.css, sw.js, supabase.sql (relancer le SQL).
+
 ScoreMaster — VERSION 1.3.0
   Cartes et Autres jeux sont maintenant séparés :
     une partie en cours par mode (on ne voit plus « Reprendre la partie » de l'autre mode ; l'ancienne partie en cours est reprise
