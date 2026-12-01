@@ -687,11 +687,10 @@ section.card .btn+.btn{margin-top:8px}
 .pring .av.big{margin:0!important;position:relative;z-index:3}
 .pring .aura{inset:-12px;z-index:0;background:radial-gradient(circle,transparent 52%,var(--g1,transparent) 66%,transparent 74%);animation:paura 2.8s ease-in-out infinite}
 .pring .r2{inset:-9px;z-index:2;border:2px dashed var(--c2,#fff);opacity:.9;animation:pspin 14s linear infinite reverse;display:none;border-radius:var(--rad,50%)}
-.pring .orb{inset:-14px;z-index:4;animation:pspin 5s linear infinite;display:none}
+.pring .orb{inset:-14px;z-index:4;animation:pspin 5s linear infinite;display:none;will-change:transform}
 .pring .orb b{position:absolute;left:50%;top:0;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px var(--c1),0 0 18px 5px var(--c2);transform-origin:5px 106px}
 .pring .orb b:nth-child(2){transform:rotate(120deg)}.pring .orb b:nth-child(3){transform:rotate(240deg)}
-.pring[class*="cd-"]{filter:drop-shadow(0 0 12px var(--g1))}
-.pring[class*="cd-"]::before{background:var(--bg);animation:pspin var(--sp,5s) linear infinite}
+.pring[class*="cd-"]::before{background:var(--bg);animation:pspin var(--sp,5s) linear infinite;box-shadow:0 0 14px var(--g1);will-change:transform}
 .pring.locked::before{border:3px dashed rgba(255,255,255,.25)}.pring.locked::after{opacity:.5}.pring.locked .av{filter:grayscale(1) brightness(.55)}
 .ptag{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;font-size:13px;font-weight:900;letter-spacing:.5px;padding:4px 14px;border-radius:99px;background:#241a33;border:1px solid rgba(255,255,255,.25);color:#fff}
 .prof.cadre .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#15101d;border:0}
@@ -720,3 +719,15 @@ section.card .btn+.btn{margin-top:8px}
 @keyframes pblink{50%{opacity:.45}}
 @keyframes pbeat{50%{transform:scale(1.05)}}
 @media (prefers-reduced-motion:reduce){.pring *,.pring::before{animation:none!important}}
+
+/* ---- v2.21.6 : PERFORMANCES (moins de saccades) ---- */
+/* 1) liste des cadres : aperçus FIGÉS (un seul cadre animé à la fois = celui qu'on touche, ou le cadre équipé) */
+.cdprev{contain:layout paint size}
+.cdprev .pring,.cdprev .pring *,.cdprev .pring::before{animation-play-state:paused!important;will-change:auto!important}
+.ttlrow.eq .cdprev .pring,.ttlrow.eq .cdprev .pring *,.ttlrow.eq .cdprev .pring::before,.cdprev:active .pring,.cdprev:active .pring *,.cdprev:active .pring::before{animation-play-state:running!important}
+/* 2) pendant le défilement et en mode « fluide » : plus d'animation continue ni de flou sur les cadres, les cartes et la barre */
+html.scrolling .pring,html.scrolling .pring *,html.scrolling .pring::before{animation-play-state:paused!important}
+html.scrolling .card,html.scrolling .tabs{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.eco .pring,html.eco .pring *,html.eco .pring::before{animation:none!important;will-change:auto!important}
+/* 3) les cartes hors écran ne sont pas dessinées (listes longues : historique, classement, jeux) */
+#root>.card:not(.prof):not(.throne):not(.empty){content-visibility:auto;contain-intrinsic-size:auto 240px}

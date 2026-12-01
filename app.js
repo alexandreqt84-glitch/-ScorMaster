@@ -522,7 +522,7 @@ const PAGES = {
     // avec un compte : parties de TOUS les comptes (même classement pour tout le monde) ; sinon seulement celles de ce téléphone
     let pool = S.hist;
     if (typeof Cloud !== "undefined" && Cloud.active()) {
-      if (Date.now() - Cloud.sh.t > 20000) Cloud.loadShared().then(() => { if (S.page === "classement" && !typing()) draw(); });
+      if (Date.now() - Cloud.sh.t > 60000) Cloud.loadShared().then(() => { if (Cloud.sh.changed && S.page === "classement" && !typing()) draw(); });
       const seen = new Set(), all = [...S.hist, ...Cloud.sh.parties]; pool = all.filter(p => p && p.id && !seen.has(p.id) && seen.add(p.id));
     }
     const byPg = Core.stats(pool, mode, days), st = [...byPg].sort(SORT[S.sort]), list = pool.filter(p => p.fini && inMode(p, mode) && inPer(p));

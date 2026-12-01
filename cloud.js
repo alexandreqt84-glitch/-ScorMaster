@@ -163,13 +163,14 @@ const Cloud = {
     return { profils, parties };
   },
   // toutes les parties de tous les comptes (lisibles par les joueurs connectés) : sert au « Classement » commun à tous
-  sh: { t: 0, parties: [], busy: false },
+  sh: { t: 0, parties: [], busy: false, changed: false },
   async loadShared() {
     if (Cloud.sh.busy) return; Cloud.sh.busy = true; Cloud.sh.t = Date.now();
     try {
       let out = [], off = 0;
-      for (;;) { const rows = (await Cloud.rest("GET", "parties?select=data&order=updated_at.desc&limit=1000&offset=" + off)) || []; out = out.concat(rows); if (rows.length < 1000 || off >= 4000) break; off += 1000; }
-      const seen = new Set(); Cloud.sh.parties = out.map(r => r.data).filter(p => p && p.id && Array.isArray(p.joueurs) && Array.isArray(p.manches) && !seen.has(p.id) && seen.add(p.id));
+      for (;;) { const rows = (await Cloud.rest("GET", "parties?select=data&order=updated_at.desc&limit=1000&offset=" + off)) || []; out = out.concat(rows); if (rows.length < 1000 || off >= 2000) break; off += 1000; }
+      const seen = new Set(), np = out.map(r => r.data).filter(p => p && p.id && Array.isArray(p.joueurs) && Array.isArray(p.manches) && !seen.has(p.id) && seen.add(p.id));
+      Cloud.sh.changed = np.length !== Cloud.sh.parties.length || (np[0] && Cloud.sh.parties[0] && np[0].id !== Cloud.sh.parties[0].id); Cloud.sh.parties = np;
     } catch (e) { }
     Cloud.sh.busy = false;
   },
