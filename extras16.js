@@ -39,8 +39,27 @@
   };
   const redraw = () => { if (location.hash.split("/")[1] === "compte") { const el = $q("#claims"); if (el) el.outerHTML = card(); else draw(); } };
 
+  // « Changer un nom dans mes parties » : pour les parties DÉJÀ dans ton compte mais notées sous un autre nom (ex. « Alex » au lieu de ton pseudo)
+  const mine = () => (Core.hist || []).filter(p => !p.partage && Array.isArray(p.joueurs));
+  const renCard = () => `<section class="card" id="rncard"><h2>✏️ Changer un nom dans mes parties</h2>
+      <p><small>Si tes parties sont notées sous un autre nom (ex. « Alex ») que ton pseudo, remplace-le ici : elles passent à ton nom, avec tes stats, ton niveau et tes succès.</small></p>
+      <label for="rnold">Nom à remplacer</label><input id="rnold" maxlength="30" placeholder="Ex. Alex">
+      <label for="rnnew">Nouveau nom</label><input id="rnnew" maxlength="30" value="${E(Cloud.pseudo() || Core.me().nom || "")}">
+      <button class="btn main" data-a="renameplayer">✏️ Renommer dans mes parties</button></section>`;
   const compte0 = PAGES.compte;
-  PAGES.compte = function () { const h = compte0.apply(this, arguments); return Cloud.enabled() && Cloud.active() ? h + card() : h; };
+  PAGES.compte = function () { const h = compte0.apply(this, arguments); return Cloud.enabled() && Cloud.active() ? h + card() + renCard() : h; };
+  ACTIONS.renameplayer = async () => {
+    const o = ($q("#rnold") || {}).value, n = ($q("#rnnew") || {}).value; const old = (o || "").trim(), nw = (n || "").trim();
+    if (!old || !nw) return FX.toast("Écris les deux noms");
+    if (K(old) === K(nw)) return FX.toast("Les deux noms sont identiques");
+    try { await Core.list(); } catch (e) { }
+    const L = mine().filter(p => p.joueurs.some(x => K(x) === K(old)) && !p.joueurs.some(x => K(x) === K(nw)));
+    if (!L.length) return FX.toast("Aucune partie de ton compte avec le nom « " + old + " »");
+    if (!confirm(L.length + " partie(s) vont passer de « " + old + " » à « " + nw + " ». Continuer ?")) return;
+    let c = 0; for (const p of L) { try { if (await Core.save({ ...p, joueurs: p.joueurs.map(x => K(x) === K(old) ? nw : x) })) c++; } catch (e) { } }
+    try { await Core.list(); S.hist = Core.hist; S.force = true; } catch (e) { }
+    FX.toast("✅ " + c + " partie(s) renommée(s)"); if (Core.opt("confetti")) FX.confetti(80); draw();
+  };
 
   ACTIONS.claimsearch = async () => {
     const f = $q("#clname"); ST.name = f ? f.value.trim() : ST.name; ST.busy = true; ST.err = ""; ST.took = 0; ST.list = null; redraw();
