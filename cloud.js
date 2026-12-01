@@ -20,11 +20,24 @@ const Cloud = {
     if (!r.ok) throw new Error(d.msg || d.error_description || d.message || d.error || ("Erreur " + r.status));
     return d;
   },
+  // Renouvellement de session : UN SEUL à la fois (sinon Supabase répond « Invalid Refresh Token: Already Used »,
+  // car chaque jeton de renouvellement ne sert qu'une fois). Si un autre onglet l'a déjà renouvelé, on reprend sa session.
+  _rp: null,
   async token() {
     let s = Cloud.session(); if (!s) throw new Error("non connecté");
     if (Date.now() < s.exp) return s.access;
-    try { const d = await Cloud._auth("token?grant_type=refresh_token", { refresh_token: s.refresh }); return Cloud._store(d).access; }
-    catch (e) { if (navigator.onLine !== false && /invalid|expired|not found|Erreur 4/i.test(e.message)) { /* session périmée */ } throw e; }
+    if (!Cloud._rp) Cloud._rp = (async () => {
+      const used = s.refresh;
+      try { const d = await Cloud._auth("token?grant_type=refresh_token", { refresh_token: used }); return Cloud._store(d).access; }
+      catch (e) {
+        await new Promise(r => setTimeout(r, 400));
+        const n = Cloud.session();                                   // un autre onglet a peut-être déjà renouvelé
+        if (n && (n.refresh !== used || Date.now() < n.exp)) return n.access;
+        if (/already used|invalid refresh|refresh_token_not_found|not found/i.test(e.message)) { Cloud.expired = true; throw new Error("Session expirée : reconnecte-toi (Plus > Mon compte)."); }
+        throw e;
+      }
+    })().finally(() => { Cloud._rp = null; });
+    return Cloud._rp;
   },
   async rest(method, path, body, extra) {
     const c = Cloud.cfg(), t = await Cloud.token(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
@@ -151,7 +164,7 @@ const Cloud = {
   async loadBoard() {
     Cloud.boardT = Date.now();
     try { Cloud.board = await Cloud.rest("GET", "profiles?select=user_id,pseudo,avatar,stats,updated_at&limit=500"); Cloud.boardErr = ""; }
-    catch (e) { Cloud.boardErr = "Impossible de charger le classement (hors ligne ?)."; }
+    catch (e) { Cloud.boardErr = Cloud.expired ? "Ta session a expiré : déconnecte-toi puis reconnecte-toi (Plus > Mon compte) pour voir les autres joueurs." : "Impossible de charger le classement : " + String(e.message || e).slice(0, 140); }
     await Cloud.loadBans();
   },
   // ----- bannissements (table « bans » : lisible par les joueurs connectés, écrite seulement par l'admin ; voir supabase.sql) -----
