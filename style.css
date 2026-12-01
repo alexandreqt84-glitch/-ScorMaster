@@ -677,3 +677,26 @@ section.card .btn+.btn{margin-top:8px}
 
 /* ---- v2.17.0 : bannissements ---- */
 #banBar{margin:0;padding:10px 14px;background:#7f1d1d;color:#fff;font-size:13px;line-height:1.4;text-align:center}
+
+/* ---- v2.21.2 : cadre de profil qui change selon que tu as joué ou pas, et selon ton niveau ---- */
+.prof .pring{position:relative;width:150px;height:150px;margin:0 auto 22px;display:grid;place-items:center;border-radius:50%}
+.prof .pring .av.big{margin:0;position:relative;z-index:2}
+.prof .pring::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:1}
+.prof .pring::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#14101c;z-index:1}
+.prof .ptag{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap;font-size:12px;font-weight:800;padding:3px 12px;border-radius:99px;background:#241a33;border:1px solid rgba(255,255,255,.25);color:#fff}
+/* pas encore joué : cadre éteint, pointillé gris, avatar terni */
+.prof.fresh .pring::before{border:3px dashed rgba(255,255,255,.28)}
+.prof.fresh .av.big{filter:grayscale(.85) brightness(.8);animation:none;box-shadow:none}
+.prof.fresh .ptag{color:#b8aec9;border-style:dashed}
+/* déjà joué : anneau lumineux animé, plus riche à chaque palier */
+.prof.played .pring::before{background:conic-gradient(from 0deg,var(--c1),var(--c2),var(--c1));animation:pspin 6s linear infinite;box-shadow:0 0 16px var(--g1),0 0 34px var(--g2)}
+.prof.played .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#1a1020;border:0}
+.prof.t1{--c1:#cd7f32;--c2:#f0b36b;--g1:rgba(205,127,50,.45);--g2:rgba(205,127,50,.0)}
+.prof.t2{--c1:#94a3b8;--c2:#e2e8f0;--g1:rgba(203,213,225,.5);--g2:rgba(203,213,225,.1)}
+.prof.t3{--c1:#facc15;--c2:#fb923c;--g1:rgba(250,204,21,.6);--g2:rgba(250,204,21,.2)}
+.prof.t4{--c1:#22d3ee;--c2:#a855f7;--g1:rgba(34,211,238,.65);--g2:rgba(168,85,247,.3)}
+.prof.t5{--c1:#f43f5e;--c2:#facc15;--g1:rgba(244,63,94,.75);--g2:rgba(250,204,21,.4)}
+.prof.t5 .pring::before{animation-duration:2.5s}
+.prof.played{background:radial-gradient(120% 70% at 50% 0%,var(--g1),transparent 70%),var(--card,rgba(255,255,255,.04))}
+@keyframes pspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.prof.played .pring::before{animation:none}}
