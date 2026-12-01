@@ -106,7 +106,8 @@ const Cloud = {
     ["cartes", "autres"].forEach(m => { const r = Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k); if (r) out[m] = { pg: r.pg, jouees: r.jouees, victoires: r.victoires, defaites: r.defaites, egalites: r.egalites, taux: r.taux, serie: r.serie, niveau: r.niveau }; });
     try { const p = window.Aventure && Aventure.profile(Core.hist || [], nom); if (p) out.lvl = p.level.n; } catch (e) { }
     try { const v = window.Vitrine && Vitrine.pub(); if (v) out.vit = v; } catch (e) { }   // vitrine : succès épinglés VRAIMENT débloqués + jeu favori
-    try { const t = window.Titres && Titres.pub(); if (t) out.titre = t; } catch (e) { }   // titre équipé, seulement s'il est vraiment gagné
+    try { const t = window.Titres && Titres.pub(); if (t) out.titre = t; } catch (e) { }
+    try { const cd = window.Cadres && Cadres.pub(); if (cd) out.cadre = cd; } catch (e) { }   // cadre équipé, seulement s'il est vraiment gagné   // titre équipé, seulement s'il est vraiment gagné
     return out;
   },
   // vignette 72x72 de la photo de profil (quelques Ko) publiée avec le profil pour que tout le monde la voie

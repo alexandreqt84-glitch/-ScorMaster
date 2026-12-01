@@ -678,25 +678,45 @@ section.card .btn+.btn{margin-top:8px}
 /* ---- v2.17.0 : bannissements ---- */
 #banBar{margin:0;padding:10px 14px;background:#7f1d1d;color:#fff;font-size:13px;line-height:1.4;text-align:center}
 
-/* ---- v2.21.2 : cadre de profil qui change selon que tu as joué ou pas, et selon ton niveau ---- */
-.prof .pring{position:relative;width:150px;height:150px;margin:0 auto 22px;display:grid;place-items:center;border-radius:50%}
-.prof .pring .av.big{margin:0;position:relative;z-index:2}
-.prof .pring::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:1}
-.prof .pring::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#14101c;z-index:1}
-.prof .ptag{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap;font-size:12px;font-weight:800;padding:3px 12px;border-radius:99px;background:#241a33;border:1px solid rgba(255,255,255,.25);color:#fff}
-/* pas encore joué : cadre éteint, pointillé gris, avatar terni */
-.prof.fresh .pring::before{border:3px dashed rgba(255,255,255,.28)}
-.prof.fresh .av.big{filter:grayscale(.85) brightness(.8);animation:none;box-shadow:none}
-.prof.fresh .ptag{color:#b8aec9;border-style:dashed}
-/* déjà joué : anneau lumineux animé, plus riche à chaque palier */
-.prof.played .pring::before{background:conic-gradient(from 0deg,var(--c1),var(--c2),var(--c1));animation:pspin 6s linear infinite;box-shadow:0 0 16px var(--g1),0 0 34px var(--g2)}
-.prof.played .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#1a1020;border:0}
-.prof.t1{--c1:#cd7f32;--c2:#f0b36b;--g1:rgba(205,127,50,.45);--g2:rgba(205,127,50,.0)}
-.prof.t2{--c1:#94a3b8;--c2:#e2e8f0;--g1:rgba(203,213,225,.5);--g2:rgba(203,213,225,.1)}
-.prof.t3{--c1:#facc15;--c2:#fb923c;--g1:rgba(250,204,21,.6);--g2:rgba(250,204,21,.2)}
-.prof.t4{--c1:#22d3ee;--c2:#a855f7;--g1:rgba(34,211,238,.65);--g2:rgba(168,85,247,.3)}
-.prof.t5{--c1:#f43f5e;--c2:#facc15;--g1:rgba(244,63,94,.75);--g2:rgba(250,204,21,.4)}
-.prof.t5 .pring::before{animation-duration:2.5s}
-.prof.played{background:radial-gradient(120% 70% at 50% 0%,var(--g1),transparent 70%),var(--card,rgba(255,255,255,.04))}
+/* ---- v2.21.4 : cadres de profil (génériques : profil, aperçus, fiche joueur). Les cadres équipables sont générés par cadres.js ---- */
+.pring{position:relative;width:184px;height:184px;display:grid;place-items:center;border-radius:50%;flex:none}
+.prof .pring{margin:10px auto 34px}
+.pring>i{position:absolute;border-radius:var(--rad,50%);pointer-events:none}
+.pring::before{content:"";position:absolute;inset:0;border-radius:var(--rad,50%);clip-path:var(--clip,none);z-index:1}
+.pring::after{content:"";position:absolute;inset:13px;border-radius:var(--rad,50%);clip-path:var(--clip,none);background:radial-gradient(circle at 50% 35%,#2a2038,#120d1a 70%);z-index:1}
+.pring .av.big{margin:0!important;position:relative;z-index:3}
+.pring .aura{inset:-12px;z-index:0;background:radial-gradient(circle,transparent 52%,var(--g1,transparent) 66%,transparent 74%);animation:paura 2.8s ease-in-out infinite}
+.pring .r2{inset:-9px;z-index:2;border:2px dashed var(--c2,#fff);opacity:.9;animation:pspin 14s linear infinite reverse;display:none;border-radius:var(--rad,50%)}
+.pring .orb{inset:-14px;z-index:4;animation:pspin 5s linear infinite;display:none}
+.pring .orb b{position:absolute;left:50%;top:0;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px var(--c1),0 0 18px 5px var(--c2);transform-origin:5px 106px}
+.pring .orb b:nth-child(2){transform:rotate(120deg)}.pring .orb b:nth-child(3){transform:rotate(240deg)}
+.pring[class*="cd-"]{filter:drop-shadow(0 0 12px var(--g1))}
+.pring[class*="cd-"]::before{background:var(--bg);animation:pspin var(--sp,5s) linear infinite}
+.pring.locked::before{border:3px dashed rgba(255,255,255,.25)}.pring.locked::after{opacity:.5}.pring.locked .av{filter:grayscale(1) brightness(.55)}
+.ptag{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;font-size:13px;font-weight:900;letter-spacing:.5px;padding:4px 14px;border-radius:99px;background:#241a33;border:1px solid rgba(255,255,255,.25);color:#fff}
+.prof.cadre .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#15101d;border:0}
+.cdprev{position:relative;width:96px;height:96px;flex:none}
+.cdprev .pring{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%) scale(.5)}
+/* profil sans cadre équipé : cadre automatique selon l'activité */
+.prof.fresh .pring::before{border:3px dashed rgba(255,255,255,.3)}
+.prof.fresh .pring::after{opacity:.55}
+.prof.fresh .av.big{filter:grayscale(.9) brightness(.7);animation:none;box-shadow:none;outline:none}
+.prof.fresh .ptag{color:#b8aec9;border-style:dashed;animation:pblink 2.4s ease-in-out infinite}
+.prof.played .pring::before{background:conic-gradient(var(--c1),var(--c2),var(--c1),var(--c2),var(--c1));animation:pspin 5s linear infinite;box-shadow:0 0 18px var(--g1),0 0 40px var(--g2)}
+.prof.played .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#16101e;border:0;box-shadow:0 4px 14px var(--g1)}
+.prof.played,.prof.cadre{background:radial-gradient(110% 60% at 50% 0%,var(--g2),transparent 70%)}
+.prof.t1{--c1:#b45309;--c2:#fbbf77;--g1:rgba(251,146,60,.45);--g2:rgba(180,83,9,.25)}
+.prof.t2{--c1:#94a3b8;--c2:#f8fafc;--g1:rgba(226,232,240,.5);--g2:rgba(148,163,184,.25)}
+.prof.t3{--c1:#f59e0b;--c2:#fef08a;--g1:rgba(250,204,21,.65);--g2:rgba(245,158,11,.3)}
+.prof.t4{--c1:#06b6d4;--c2:#c026d3;--g1:rgba(34,211,238,.7);--g2:rgba(192,38,211,.35)}
+.prof.t5{--c1:#ef4444;--c2:#fde047;--g1:rgba(244,63,94,.8);--g2:rgba(250,204,21,.4)}
+.prof.t3 .r2,.prof.t4 .r2,.prof.t5 .r2{display:block}
+.prof.t4 .orb,.prof.t5 .orb{display:block}
+.prof.t5 .pring::before{background:conic-gradient(#ef4444,#f59e0b,#fde047,#22c55e,#06b6d4,#8b5cf6,#ec4899,#ef4444);animation-duration:3s}
+.prof.t5 .pring .orb{animation-duration:2.6s}
+.prof.t5 .av.big{animation:pbeat 1.6s ease-in-out infinite}
 @keyframes pspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.prof.played .pring::before{animation:none}}
+@keyframes paura{50%{transform:scale(1.08);opacity:.65}}
+@keyframes pblink{50%{opacity:.45}}
+@keyframes pbeat{50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.pring *,.pring::before{animation:none!important}}
