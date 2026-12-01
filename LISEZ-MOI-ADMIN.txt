@@ -1,11 +1,11 @@
-ScoreMaster — MODE ADMIN (v2.12.0) — réservé à toi
+ScoreMaster — MODE ADMIN (v2.16.0) — réservé à toi
 
 CE QUE C'EST
  Un mode caché, activable / désactivable, qui te donne :
   - TOUS les succès (affichés comme débloqués, marqués 🛠 en pointillés pour les distinguer des vrais)
   - TOUS les titres équipables (jamais montrés aux autres, disparaissent quand le mode est désactivé)
   - le niveau Aventure 99, le rang de Gloire maximal (le titre seulement), les quêtes du jour et de la semaine accomplies
-  - la possibilité de MODIFIER tes parties (joueurs, scores, manches, date) et tes réglages / records / profil
+  - la possibilité de MODIFIER tes parties avec un tableau visuel (noms, scores, ajouter / supprimer une manche, date, terminée ; le JSON reste en « mode avancé ») et tes réglages / records / profil
  Chaque bonus a son interrupteur. Chaque modification garde l'ancienne version : bouton ↩️ « Annuler la dernière modification ».
 
 POURQUOI ÇA NE CHANGE RIEN POUR LES AUTRES (et n'abîme pas la vision)
@@ -43,3 +43,95 @@ LIMITES (honnêtement)
 FICHIERS : admin.js (nouveau), admin-config.js (nouveau), outils/code-admin.js (nouveau), index.html, sw.js (2.12.0-pwa49), core.js, extras3.js, extras15.js
  (3 retouches : cache du profil séparé en mode admin, niveau 99 d'affichage, quêtes affichées faites), style.css.
  Renvoyer tous ces fichiers, puis rouvrir l'appli 2 fois.
+
+
+NOUVEAUTÉS v2.16.0 (page admin découpée en sous-pages, pensée pour le téléphone)
+ - 🎛️ Bonus d'affichage : en plus des interrupteurs, tu peux CHOISIR au lieu du maximum : le niveau Aventure (1 à 150), le rang de Gloire (liste des rangs),
+   le cadre de ligue et le cadre de niveau (ou « aucun »). Tout reste de l'affichage, jamais envoyé aux autres. « Tout en automatique » remet le maximum.
+ - 🎲 Mes parties : recherche (jeu, joueur, date) ; sur une partie : modifier ou 🗑️ supprimer (annulable avec ↩️).
+ - 👥 Joueurs : renommer un joueur dans toutes tes parties ; si le nouveau nom existe déjà, les deux sont FUSIONNÉS ; supprimer toutes ses parties. Annulable avec ↩️.
+   (Les records « best.… » et les favoris ne sont pas renommés. Seules tes parties sont touchées.)
+ - 📤 Exporter : tes parties en JSON (sauvegarde complète) ou CSV (tableur, séparateur « ; »), et tes réglages en JSON. Téléchargés sur l'appareil, rien n'est envoyé.
+ - 🛡️ Sécurité : verrouillage automatique après 5 min / 15 min / 30 min / 1 h / 4 h d'inactivité (oublie le code sur l'appareil) ; journal des actions (connexions,
+   codes ratés, modifications, exports, verrouillages ; 100 lignes, local, bouton « Vider »).
+ Fichiers : admin.js, extras15.js (niveau choisi), vitrine.js (cadres choisis), style.css, core.js, extras3.js, sw.js (2.16.0-pwa54), REPRISE.txt, LISEZ-MOI-ADMIN.txt.
+
+BANNIR UN JOUEUR (v2.17.0) — Mode admin › 🚫 Bannis
+ Fonctionne sur les COMPTES EN LIGNE (Supabase) : il faut être connecté à ton compte. Un joueur banni :
+  - ne peut plus ÉCRIRE (parties, profil, réglages) : c'est la base de données qui refuse, pas seulement l'appli ;
+  - disparaît du classement général, et ses parties ne sont plus lisibles par les autres ;
+  - voit un bandeau rouge « Ton compte est suspendu » avec ton motif (facultatif). Il peut encore lire ses propres données.
+ Tu peux le DÉBANNIR à tout moment (même page). Chaque ban / déban est inscrit au journal.
+ MISE EN PLACE (une seule fois) :
+  1. Renvoie admin.js, cloud.js, style.css, core.js, extras3.js, sw.js, supabase.sql sur GitHub.
+  2. Supabase › SQL Editor : colle tout supabase.sql › Run (relançable sans risque).
+  3. Ouvre Mode admin › Bannis : l'appli te montre une ligne toute prête « insert into public.admins … ». Lance-la dans le SQL Editor, puis « Revérifier ».
+ Limites : seuls les comptes en ligne peuvent être bannis. Un banni peut créer un autre compte avec un autre pseudo (pas d'e-mail pour l'identifier) : bannis-le aussi.
+ Sans compte en ligne (NAS seul), il n'y a personne à bannir.
+
+TOUT CE QUI EST SENSIBLE EST RÉSERVÉ À TOI (v2.18.0) — Mode admin › ⚠️ Zone dangereuse
+ Retiré des pages publiques (Paramètres › Mes données) et refusé par l'appli si le mode admin n'est pas actif :
+  - « Exporter TOUT » (parties et profils de TOUS les comptes) ;
+  - « Importer une sauvegarde » (peut ajouter de fausses parties et fausser le classement) ;
+  - « Supprimer toutes les parties » : il faut taper SUPPRIMER, et une sauvegarde JSON est téléchargée automatiquement avant. Chaque action est inscrite au journal.
+ Les joueurs gardent « Exporter mes parties » (leurs propres données) et la suppression d'UNE partie dans l'historique.
+ SERVEUR NAS : la suppression TOTALE (DELETE /api/parties) exige maintenant un jeton secret. Sans jeton configuré, elle est DÉSACTIVÉE.
+   Définis-le dans l'environnement du serveur (docker-compose.yml lit la variable ADMIN_TOKEN) :   ADMIN_TOKEN=un-long-secret docker compose up -d
+   L'appli te le demande quand tu supprimes tout depuis la zone dangereuse (il n'est jamais enregistré).
+ FICHIERS PUBLICS RETIRÉS : supabase.sql et LISEZ-MOI-COMPTES.txt ne sont plus dans server/public (tout ce qui est dans ce dossier est téléchargeable par n'importe qui).
+   Les copies à la racine du projet suffisent. => SUPPRIME server/public/supabase.sql et server/public/LISEZ-MOI-COMPTES.txt sur GitHub.
+ LIMITES (honnêtement) : les protections de l'appli sont côté navigateur ; ce qui protège VRAIMENT les autres comptes, c'est Supabase (règles RLS du supabase.sql, bannissements).
+   Le NAS sans comptes n'a pas d'authentification : ne l'expose pas sur Internet sans un VPN ou un mot de passe devant.
+
+
+=== v2.19.0 — SÉCURITÉ REFAITE + PAGE VISITEURS ===
+
+🌐 VISITEURS (Mode admin › Visiteurs)
+ - SERVEUR NAS : chaque appareil qui ouvre l'appli est enregistré par le serveur (identifiant anonyme aléatoire, appareil, nombre de visites, dernière visite, adresse IP).
+   Tu les vois tous, tu peux BANNIR (l'appareil, ou l'appareil + son IP), DÉBANNIR, ou OUBLIER un visiteur, et bannir une IP précise. Le jeton ADMIN_TOKEN du serveur est demandé (jamais enregistré).
+   Un appareil banni n'a plus accès aux données du serveur (403) et voit un bandeau avec ton motif. Chaque action est inscrite au journal admin ET au journal du serveur.
+   LIMITES : un identifiant d'appareil s'efface si la personne vide les données de son navigateur -> utilise « 🚫+IP » (attention : tout un foyer / une école partage parfois la même IP).
+   Les visiteurs qui n'ont jamais ouvert l'appli depuis cette mise à jour n'apparaissent pas (le suivi commence à ce déploiement).
+   RGPD : tu stockes des adresses IP de visiteurs. Si ton site est public, préviens-les (mention dans l'appli / page d'info) et supprime-les (🗑️ Oublier) quand tu n'en as plus besoin.
+ - COMPTES EN LIGNE (Supabase) : tous les comptes avec leur dernière ouverture (« vu »), bannir / débannir (même système qu'avant, il faut être déclaré admin dans Supabase).
+
+🔒 SÉCURITÉ DU SERVEUR NAS (server.js) — ce qui a été refait
+ 1. MOT DE PASSE DU SITE : ACCESS_PASSWORD=un-mot-de-passe docker compose up -d  -> tout le site (page + API) demande le mot de passe (le navigateur le retient). Seuls manifest, icônes et captures restent publics (installation PWA).
+    8 mauvais essais = blocage 15 minutes. SANS ce mot de passe, tout le monde sur ton réseau peut lire/écrire les parties : active-le dès que le NAS est joignable par d'autres personnes.
+ 2. ANTI-CSRF : un autre site ouvert dans ton navigateur ne peut plus écrire dans ton serveur (origine vérifiée, Content-Type JSON obligatoire).
+ 3. DONNÉES REÇUES NETTOYÉES : < > " sont neutralisés dans les parties / réglages envoyés (plus de code injectable) ; tailles, nombre de parties et d'écritures par minute limités.
+ 4. SUPPRESSION TOTALE : jeton ≥ 12 caractères, comparaison à temps constant, blocage après 8 échecs, COPIE AUTOMATIQUE avant (data/parties.backup-*.json, 5 gardées).
+ 5. CORRECTIONS : une adresse mal encodée (%E0%A4%A) faisait PLANTER le serveur ; un dossier voisin « public-xxx » pouvait être lu ; /api inconnu renvoyait l'appli ; sauvegardes/.sql/.md/fichiers cachés jamais servis.
+ 6. EN-TÊTES : anti-iframe (clickjacking), nosniff, referrer, permissions, HSTS derrière proxy HTTPS (TRUST_PROXY=1).
+ 7. docker-compose.yml : variables ACCESS_PASSWORD, ADMIN_TOKEN, TRUST_PROXY, ALLOWED_ORIGINS ; no-new-privileges, cap_drop ALL.
+ Lancer :  ACCESS_PASSWORD=... ADMIN_TOKEN=un-long-secret-12car docker compose up -d --build   (ou un fichier .env à côté de docker-compose.yml avec ces deux lignes)
+
+🛡️ SÉCURITÉ DES COMPTES EN LIGNE (navigateur + Supabase)
+ - FAILLE CORRIGÉE : les données d'AUTRES joueurs (classement, profils, parties) pouvaient contenir du HTML (ex. niveau = <img onerror=…>) et s'exécuter chez tous les lecteurs. Tout ce qui vient d'un autre compte est maintenant nettoyé à la lecture (Core.clean dans Cloud.rest). Tes propres données ne changent pas.
+ - Photo d'avatar : seules les vraies images (data:image… ou https) sont acceptées, et échappées.
+ - supabase.sql (À RELANCER) : limites de taille des parties / réglages / profils, pseudos sans < > ", pseudo UNIQUE (sans tenir compte des majuscules) pour empêcher l'usurpation.
+ - À régler dans Supabase (tableau de bord) : Authentication › Rate Limits (inscriptions), éventuellement CAPTCHA.
+
+LIMITES (honnêtement)
+ - Le mode admin reste protégé côté navigateur par ton code ; ce qui protège vraiment, c'est : ACCESS_PASSWORD + ADMIN_TOKEN (NAS) et les règles RLS + table admins (Supabase).
+ - admin-config.js est téléchargeable : choisis un code LONG (12+ caractères) pour qu'on ne puisse pas le deviner hors ligne.
+ - Pas de CSP « script-src » : l'appli utilise des scripts en ligne ; à resserrer plus tard.
+ - Tout est testé avec un faux Supabase / un vrai server.js ; PAS avec ton vrai Supabase ni ton vrai NAS.
+ Fichiers touchés : server/server.js, docker-compose.yml, server/Dockerfile, supabase.sql, admin.js, core.js, cloud.js, app.js, extras3.js, sw.js (2.19.0-pwa57).
+ À FAIRE : renvoyer tout ça, SUPPRIMER server/public/supabase.sql et server/public/LISEZ-MOI-COMPTES.txt s'ils sont encore sur GitHub, relancer supabase.sql, redémarrer le NAS avec les 2 variables, rouvrir l'appli 2 fois.
+
+
+=== v2.20.0 — VISITEURS ET CONNEXION SUR SUPABASE + GITHUB (sans NAS) ===
+ Le site est sur GitHub Pages et les comptes sur Supabase : tout passe maintenant par Supabase (les parties « NAS » de la v2.19.0 ne servent que si tu en utilises un).
+ 🌐 Mode admin › Visiteurs :
+   - TOUS les appareils qui ont ouvert l'appli, AVEC ou SANS compte : pseudo, appareil (Android · Chrome…), adresse IP, nombre de visites, dernière visite, 🟢 = en ligne (5 min).
+   - Bannir / débannir / oublier. Visiteur AVEC compte : son compte est banni (la base refuse ses écritures, il disparaît du classement, il voit ton motif).
+     Visiteur SANS compte : il ne peut déjà rien écrire ; le ban le marque et lui affiche un bandeau (GitHub Pages est un site statique : on ne peut pas lui fermer l'accès).
+   - Chaque appareil s'enregistre UNE fois par session (fonction SQL ping_visit) ; la liste se remplit donc au fur et à mesure que les gens ouvrent la nouvelle version. Limite : 20 nouveaux appareils / heure / IP (anti-remplissage).
+   - RGPD : tu stockes des adresses IP -> préviens les visiteurs si le site est public ; 🗑️ efface une ligne.
+ 🔌 Mode admin › Connexion : teste chaque brique (adresse/clé, compte, base, admin, bannis, visiteurs, fonction de visite) avec ✅/❌ et ce qu'il faut faire ; formulaire pour régler l'adresse et la clé Supabase sur l'appareil.
+ À FAIRE (une fois) : 1) renvoyer tout server/public sur GitHub (SANS supabase.sql ni LISEZ-MOI-COMPTES.txt) ; 2) coller le nouveau supabase.sql (racine) dans Supabase › SQL Editor › Run ;
+   3) t'assurer d'être admin (page Connexion : la ligne « insert into public.admins … » est donnée si besoin) ; 4) rouvrir l'appli 2 fois ; 5) ouvrir Mode admin › Connexion : tout doit être ✅.
+ Testé : faux Supabase (Playwright) ; PAS le SQL sur un vrai Postgres (si Supabase affiche une erreur au Run, envoie-moi le message exact).
+
+v2.21.0 — PHOTOS DE PROFIL VISIBLES PAR TOUS : ta photo est publiée en petite vignette (72 px) avec ton profil ; tout le monde la voit dans le classement et sur ta fiche. Chaque joueur doit rouvrir l'appli une fois. Relance supabase.sql (limite de taille du profil).

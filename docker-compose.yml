@@ -3,6 +3,19 @@ services:
     build: ./server
     container_name: jeux-scores
     restart: unless-stopped
+    environment:
+      # MOT DE PASSE DU SITE (recommandé : sans lui, tout le monde sur ton réseau lit et écrit les parties). Laisse vide pour désactiver.
+      - ACCESS_PASSWORD=${ACCESS_PASSWORD:-}
+      # Jeton de la suppression totale et de la page « Visiteurs » du mode admin (12 caractères minimum, sinon fonctions désactivées).
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      # À mettre à 1 seulement derrière un reverse-proxy HTTPS de confiance (l'IP des visiteurs vient alors de X-Forwarded-For).
+      - TRUST_PROXY=${TRUST_PROXY:-0}
+      # Adresses supplémentaires autorisées à écrire (si le proxy change l'en-tête Host), séparées par des virgules.
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     ports:
       - "3000:3000"
     volumes:

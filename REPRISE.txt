@@ -304,3 +304,78 @@ ARRÊT PRÉCIS (session 3) : tout le plan ci-dessus est FAIT, sauf un essai à l
  Idées : divisions III/II/I dans chaque ligue ; titres de saison/mensuels ; Elo par jeu pour des « niveaux » façon Board Game Arena ; cadres d'avatar par ligue.
  Rappels : renvoyer core.js, extras15.js, extras3.js, titres.js, admin.js, app.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois.
 
+=== SESSION 30 (v2.15.0, TERMINÉE) : 7 FONCTIONS CHOISIES PAR QCM ===
+ Choix de l'utilisateur : alerte « Nouveau titre ! », vitrine de profil, cadres d'avatar, divisions de ligue, éditeur de manches visuel (admin), rivalités, saisons mensuelles. (Pas choisi : niveau par jeu.)
+ [x] Divisions : core.js, Core.level() découpe chaque ligue (Bronze, Argent, Or, Platine, Émeraude, Diamant, Core.DIVS) en 3 tiers jusqu'au rang suivant : « Ligue d'Or II ». Champs ajoutés : dv (0..2), div, base. nextNom donne la division suivante.
+     Les anciens rangs (Confirmé, Expert, Maître…) restent intercalés entre les ligues. app.js : message « passe … » aussi pour un changement de division. Les titres g:<nom> utilisent le nom de base de la ligue (inchangé).
+ [x] Alerte « Nouveau titre ! » (titres.js) : wrapper de PAGES.fin ; calc(false, hist) avant/après la partie ; carte avec bouton Équiper ; annoncé une seule fois (localStorage sm_ttl_ann). calc(view, h) accepte maintenant une liste de parties.
+ [x] Vitrine (vitrine.js) : réglage « vitrine » = noms de 3 succès max ; page #/vitrine ; carte sur le profil ; publique via Cloud._mine().vit (seulement du VRAI : succès réellement débloqués + jeu favori) ;
+     affichée sur la fiche des autres joueurs cloud (PAGES.joueur), texte échappé et tronqué.
+ [x] Cadres d'avatar (vitrine.js, AvFrame) : classe fr-<ligue> sur les .av (bronze→ultime, 10 paliers par points de Gloire) et couleur .nmc du nom dans la liste des joueurs. app.js : helper avc(n) + 8 petites retouches. Mode admin : cadre « ultime » sur ton avatar (affichage).
+ [x] Saisons (saisons.js) : mois civil, classement du mois (points de Gloire des parties du mois), page #/saisons ; titres PERMANENTS « Champion / Vice-champion / Podium · mois année » (mois terminé, au moins 2 joueurs et 5 parties, 24 derniers mois).
+ [x] Rivalités (saisons.js) : page #/rivalites, bilan V/N/D par adversaire, Némésis 😈 (≥5 parties, ≥55 % de défaites) et souffre-douleur 🎯 (≥5 parties, ≥60 % de victoires), bouton Revanche (relance la dernière partie jouée avec cet adversaire).
+     Titres spéciaux : Bourreau (10 victoires contre le même), Rival Juré (20 parties contre le même), Revanchard (5 revanches). Hubs : Entre amis (Rivalités, Saisons), Mes résultats (Ma vitrine).
+ [x] Éditeur visuel admin (admin.js) : tableau joueurs × manches (noms, scores, date, terminée), ajouter / supprimer une manche, annulation ↩️ ; le JSON reste dans « Mode avancé » (replié).
+ Testé (Playwright, 400 px) : divisions, alerte de fin de partie, rivalités, saisons, cadres, vitrine (dont HTML malveillant échappé), éditeur visuel (saisie conservée, annulation, nom vide refusé) + non-régression admin / titres / niveaux. Aucune erreur JS.
+ Pas testé : vrais comptes Supabase (vitrine et titre vus par un autre appareil). Saisons et rivalités se calculent avec les parties présentes sur l'appareil.
+ Idées : niveau par jeu (non choisi), saison avec récompense de fin de mois, historique des revanches, cadres personnalisables.
+ Rappels : renvoyer saisons.js, vitrine.js (nouveaux), titres.js, admin.js, core.js, app.js, cloud.js, site.js, index.html, sw.js, extras3.js, style.css, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 31 (v2.15.1, TERMINÉE) : CADRES D'AVATAR PAR NIVEAU (Niv.) ===
+ [x] vitrine.js : AvFrame.lvOf(nom) (niveau d'Aventure : le tien via Aventure.profile, les autres via stats.lvl du cloud), AvFrame.ltier(n) (10 paliers : Niv. 5, 10, 20, 30, 45, 60, 80, 100, 125, 150),
+     AvFrame.cls(nom) renvoie maintenant « fr-<ligue> lv-<palier> » : tous les avatars qui utilisent avc(n) en profitent sans autre modification.
+ [x] style.css : .av.lv-1 … .lv-10 = anneau EXTÉRIEUR (outline, offset 3px) pour ne pas écraser le cadre de ligue (box-shadow) ; styles unis/pointillés/doubles, pulsation aux paliers 9-10 (coupée si « réduire les animations »).
+ [x] sw.js 2.15.1-pwa53. Mode admin « niveau » : le cadre suit le niveau 150 affiché.
+ Pas testé à l'écran (syntaxe seulement). Rappels : renvoyer vitrine.js, style.css, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 32 (v2.16.0, TERMINÉE) : MODE ADMIN AMÉLIORÉ (4 axes choisis) ===
+ [x] Bonus au choix (admin.js, extras15.js, vitrine.js) : réglages admin « v » = {lvl, gl, frl, frn} dans sm_admin_v1 ; SM_ADM.val(k) ; niveau Aventure exact (T(n)), rang de Gloire par index de Core.LEVELS, cadre de ligue / de niveau (AvFrame.TIERS, AvFrame.LT exposés). Cache profile() tient compte de ces choix.
+ [x] Gestion : #/admin/parties (recherche + 🗑️ supprimer), #/admin/joueurs et #/admin/joueur/<nom> (renommer/fusionner, supprimer ses parties), #/admin/export (JSON, CSV, réglages). Annulation « games » (liste de parties avant) dans le journal d'annulation.
+ [x] Interface : accueil admin = menu (#/admin/bonus, parties, joueurs, donnees, export, securite) ; CSS .admlab select.
+ [x] Sécurité : #/admin/securite ; verrouillage auto (clé sm_admin_al, activité mémorisée dans sm_admin_v1.seen) ; journal des actions (clé sm_admin_journal, 100 lignes).
+ Testé (Playwright, 400 px, serveur statique) : toutes les sous-pages, choix niveau 42 / rang / cadres (fr-or lv-4, Aventure niv. 42, classement), fusion Bob->Alice + annulation, suppression + annulation, recherche, export CSV, suppression d'une partie, verrouillage auto + journal. Aucune erreur JS.
+ Piège corrigé : un commentaire // en fin de ligne dans extras15.js avait avalé un « return ».
+ Pas testé : vrai compte Supabase / NAS (suppression et renommage passent par Core.save/Core.remove, donc synchronisés comme d'habitude).
+ Idées : renommer aussi les records best.* et favoris ; code admin changeable depuis l'appli ; fusion de parties ; export d'un seul joueur.
+ Rappels : renvoyer admin.js, extras15.js, vitrine.js, style.css, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI-ADMIN.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 33 (v2.17.0, TERMINÉE) : BANNISSEMENT ===
+ [x] supabase.sql (racine + server/public) : tables admins et bans, fonctions is_admin() / is_banned(uuid) (security definer), policies : « bans admin » (écriture réservée aux admins), « bans lisibles » ;
+     les policies « parties perso », « reglages perso », « profil perso » refusent l'ÉCRITURE à un banni ; « profils lisibles » et « parties lisibles » masquent les bannis. Le 1er admin s'ajoute à la main (insert into public.admins).
+ [x] cloud.js : Cloud.loadBans() (appelé par loadBoard), Cloud.bans, Cloud.banned, retrait des bannis du classement, bandeau #banBar (Cloud.banBanner) pour le joueur banni.
+ [x] admin.js : page #/admin/bans (vérifie admins, liste des bannis + débannir, recherche + bannir avec motif), actions admban / admunban, entrées du journal, menu admin.
+ Testé (Playwright + FAUX Supabase par interception réseau) : page non-admin (ligne SQL avec l'uuid), admin, ban avec motif, joueur disparu de la liste, déban, bandeau du banni, journal. Aucune erreur JS.
+ PAS testé avec un vrai Supabase : les policies SQL (à lancer et essayer avec un compte test). Idées : bannir par pseudo saisi ; ban temporaire (jusqu'à une date) ; message d'appel ; liste noire de pseudos à l'inscription.
+ Rappels : renvoyer admin.js, cloud.js, style.css, core.js, extras3.js, sw.js, supabase.sql, REPRISE.txt, LISEZ-MOI-ADMIN.txt ; relancer supabase.sql ; rouvrir l'appli 2 fois.
+
+=== SESSION 34 (v2.18.0, TERMINÉE) : ACTIONS DANGEREUSES RÉSERVÉES À L'ADMIN ===
+ Demande : tout ce qui est sécurité / dangereux doit être rangé dans l'admin, pour lui seul.
+ [x] app.js : page Paramètres › Mes données allégée (plus d'« Exporter TOUT », d'import ni de suppression totale ; lien admin si actif) ; ACTIONS.exportall / wipe et le handler importFile refusent hors mode admin.
+ [x] core.js : Core.removeAll(tok) ne fait rien hors mode admin et envoie X-Admin-Token au serveur.
+ [x] server.js : DELETE /api/parties exige X-Confirm ET X-Admin-Token = variable d'environnement ADMIN_TOKEN (comparaison à temps constant) ; sans variable : 403 toujours. docker-compose.yml : ADMIN_TOKEN.
+ [x] admin.js : page #/admin/danger (export de tous les comptes, import, suppression totale avec « SUPPRIMER » + sauvegarde automatique + jeton NAS) ; journal ; menu.
+ [x] Retrait de server/public/supabase.sql et server/public/LISEZ-MOI-COMPTES.txt (dossier public = téléchargeable par tous).
+ Testé (Playwright + vrai server.js) : page publique sans zone dangereuse, wipe/removeAll refusés hors admin, parcours admin (sauvegarde téléchargée, 0 partie), journal, DELETE serveur : 403 sans jeton / 200 avec le bon / 403 avec un mauvais / 403 si ADMIN_TOKEN non défini. Aucune erreur JS.
+ Idées : mot de passe devant le NAS ; limiter l'écriture serveur ; supprimer son propre compte depuis l'appli (RGPD) ; demander le code admin avant chaque action dangereuse.
+ Rappels : renvoyer admin.js, app.js, core.js, extras3.js, sw.js, server/server.js, docker-compose.yml, REPRISE.txt, LISEZ-MOI-ADMIN.txt ; SUPPRIMER les 2 fichiers publics ; redémarrer le NAS avec ADMIN_TOKEN ; rouvrir l'appli 2 fois.
+
+=== SESSION 35 (v2.19.0, TERMINÉE) : SÉCURITÉ REFAITE + VISITEURS ===
+ Base reconstruite : jeux-scores v2.15.0 (complet) + admin 2.16 + ban 2.17 + sécurité 2.18 par-dessus. Les 2 fichiers publics sensibles (supabase.sql, LISEZ-MOI-COMPTES.txt dans server/public) ne sont PAS remis.
+ [x] server.js réécrit : ACCESS_PASSWORD (Basic, tout le site sauf PWA), anti-CSRF, nettoyage des données, limites, jeton admin ≥12 + blocage + copie avant suppression, correctifs (crash URL, traversal, /api 404), en-têtes.
+     Visiteurs : POST /api/visit, GET /api/admin/visitors, POST /api/admin/{ban,unban,forget} (X-Admin-Token) ; fichiers data/visiteurs.json et data/bannis.json ; ban par identifiant d'appareil (X-Visitor) ou IP.
+ [x] admin.js : page #/admin/visiteurs (NAS + comptes Supabase), ping de visite (api/visit), bandeau si banni ; correctif : ouvrir #/admin directement affichait l'accueil.
+ [x] core.js (Core.clean, Core.vid, en-tête X-Visitor), cloud.js (Cloud.rest nettoie les données des autres comptes ; mise à jour quotidienne du profil = « vu »), app.js (photo d'avatar validée/échappée).
+ [x] supabase.sql : contraintes de taille, pseudos propres et uniques. docker-compose.yml : ACCESS_PASSWORD, ADMIN_TOKEN, TRUST_PROXY, ALLOWED_ORIGINS.
+ Testé : outils tests (38 serveur, 14 visiteurs, 9 interface Playwright, nettoyage, mot de passe + service worker). PAS testé : vrai Supabase / vrai NAS.
+ Idées : CSP script-src ; liste noire de pseudos ; ban temporaire ; page d'info RGPD ; limiter les écritures par compte côté SQL.
+
+=== SESSION 36 (v2.20.0, TERMINÉE) : VISITEURS + CONNEXION SUR SUPABASE (pas de NAS) ===
+ [x] supabase.sql : table visiteurs (RLS admin seulement), fonction ping_visit(p_vid, p_dev) security definer appelable par anon (IP/UA lus dans request.headers, anti-remplissage 20/h/IP).
+ [x] admin.js : #/admin/visiteurs réécrite sur Supabase (liste, ban/déban/oublier ; ban d'un visiteur avec compte = ligne dans bans) ; NAS affiché seulement si Core.server et pas de cloud ;
+     #/admin/connexion (7 contrôles + formulaire adresse/clé, clé service_role refusée) ; ping_visit une fois par session (bandeau si banni). core.js 2.20.0, sw.js 2.20.0-pwa58.
+ Testé : tests/sb-test.js (faux Supabase par interception réseau). PAS testé : le SQL sur un vrai Postgres.
+
+=== SESSION 37 (v2.21.0, TERMINÉE) : PHOTO DE PROFIL VISIBLE PAR TOUS ===
+ [x] cloud.js : Cloud.thumb (vignette JPEG 72 px, < 12 Ko) publiée dans profiles.stats.photo avec le profil ; app.js : avHtml(p) (classement, profils, #/general, face()) n'accepte que data:image jpeg/png/webp ; core.js : Core.clean laisse passer ces vignettes.
+ [x] supabase.sql : limite de stats portée à 40 000 octets (À RELANCER). Testé avec faux Supabase (tests/photo-test.js). Chaque joueur doit rouvrir l'appli une fois pour que sa photo soit publiée.
