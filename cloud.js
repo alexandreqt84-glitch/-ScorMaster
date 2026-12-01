@@ -31,7 +31,10 @@ const Cloud = {
     try {
       const r = await fetch(c.url + "/rest/v1/" + path, { method, signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + t, ...(extra || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
       if (!r.ok) throw new Error((await r.text().catch(() => "")) || r.status);
-      const tx = await r.text(); return tx ? JSON.parse(tx) : null;
+      const tx = await r.text(), data = tx ? JSON.parse(tx) : null;
+      // Lecture : ce qui vient d'AUTRES comptes est nettoyé (aucun HTML injecté par un joueur malveillant ne peut s'afficher). Mes propres lignes restent telles quelles.
+      if (method === "GET" && data !== null) { const me = (Cloud.session() || {}).uid || "", mine = me && (path.indexOf("owner=eq." + me) >= 0 || path.indexOf("user_id=eq." + me) >= 0); if (!mine) return Core.clean(data); }
+      return data;
     } finally { clearTimeout(to); }
   },
   // ----- compte -----
@@ -89,14 +92,25 @@ const Cloud = {
     const me = Core.me(), nom = me.nom || Cloud.pseudo(), k = Core.norm(nom), out = { nom };
     ["cartes", "autres"].forEach(m => { const r = Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k); if (r) out[m] = { pg: r.pg, jouees: r.jouees, victoires: r.victoires, defaites: r.defaites, egalites: r.egalites, taux: r.taux, serie: r.serie, niveau: r.niveau }; });
     try { const p = window.Aventure && Aventure.profile(Core.hist || [], nom); if (p) out.lvl = p.level.n; } catch (e) { }
+    try { const v = window.Vitrine && Vitrine.pub(); if (v) out.vit = v; } catch (e) { }   // vitrine : succès épinglés VRAIMENT débloqués + jeu favori
     try { const t = window.Titres && Titres.pub(); if (t) out.titre = t; } catch (e) { }   // titre équipé, seulement s'il est vraiment gagné
     return out;
+  },
+  // vignette 72x72 de la photo de profil (quelques Ko) publiée avec le profil pour que tout le monde la voie
+  _tc: { k: "", v: null },
+  thumb(src) {
+    const k = src.length + ":" + src.slice(-40); if (Cloud._tc.k === k) return Promise.resolve(Cloud._tc.v);
+    return new Promise(res => {
+      const img = new Image(); img.onerror = () => res(null);
+      img.onload = () => { try { let out = null; for (const [n, q] of [[72, 0.72], [56, 0.55], [40, 0.5]]) { const c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, n, n); const u = c.toDataURL("image/jpeg", q); if (u.length < 12000) { out = u; break; } } Cloud._tc = { k, v: out }; res(out); } catch (e) { res(null); } };
+      img.src = src;
+    });
   },
   pushProfile(now) {
     if (!Cloud.active() || !Core.hist) return; clearTimeout(Cloud._pp);
     const go = async () => {
       try {
-        const s = Cloud.session(), me = Core.me(), stats = Cloud._mine(), sig = JSON.stringify([stats, me.emoji, s.pseudo]);
+        const s = Cloud.session(), me = Core.me(), stats = Cloud._mine(); if (typeof me.photo === "string" && /^data:image\//.test(me.photo)) { const th = await Cloud.thumb(me.photo); if (th) stats.photo = th; } const sig = JSON.stringify([stats, me.emoji, s.pseudo, new Date().toISOString().slice(0, 10)]);   // la date : au moins une mise à jour par jour (= « vu pour la dernière fois »)
         if (sig === Cloud._last) return;
         await Cloud.rest("POST", "profiles?on_conflict=user_id", { user_id: s.uid, pseudo: s.pseudo, avatar: me.emoji || "🎲", stats, updated_at: new Date().toISOString() }, { Prefer: "resolution=merge-duplicates,return=minimal" });
         Cloud._last = sig;
@@ -138,5 +152,26 @@ const Cloud = {
     Cloud.boardT = Date.now();
     try { Cloud.board = await Cloud.rest("GET", "profiles?select=user_id,pseudo,avatar,stats,updated_at&limit=500"); Cloud.boardErr = ""; }
     catch (e) { Cloud.boardErr = "Impossible de charger le classement (hors ligne ?)."; }
+    await Cloud.loadBans();
+  },
+  // ----- bannissements (table « bans » : lisible par les joueurs connectés, écrite seulement par l'admin ; voir supabase.sql) -----
+  bans: [], banned: null,
+  async loadBans() {
+    try {
+      const rows = await Cloud.rest("GET", "bans?select=user_id,pseudo,reason,banned_at&order=banned_at.desc&limit=500"); Cloud.bans = Array.isArray(rows) ? rows : [];
+      const s = Cloud.session(), me = s && Cloud.bans.find(b => b.user_id === s.uid); Cloud.banned = me ? { reason: me.reason || "" } : null;
+      if (Array.isArray(Cloud.board) && Cloud.bans.length) { const ids = new Set(Cloud.bans.map(b => b.user_id)); Cloud.board = Cloud.board.filter(p => !ids.has(p.user_id)); }   // les bannis disparaissent du classement
+    } catch (e) { /* table absente (SQL pas relancé) ou hors ligne : on ne bloque rien */ }
+    Cloud.banBanner();
+  },
+  banBanner() {
+    try {
+      const old = document.getElementById("banBar"); if (old) old.remove();
+      if (!Cloud.banned || !Cloud.active()) return; const r = document.getElementById("root"); if (!r) return;
+      const d = document.createElement("div"); d.id = "banBar"; d.setAttribute("role", "alert");
+      d.textContent = "🚫 Ton compte est suspendu : tes parties ne sont plus enregistrées en ligne et tu n'apparais plus dans le classement." + (Cloud.banned.reason ? " Motif : " + String(Cloud.banned.reason).slice(0, 120) : "");
+      r.parentNode.insertBefore(d, r);
+    } catch (e) { }
   }
 };
+try { window.addEventListener("load", () => setTimeout(() => { try { Cloud.pushProfile(); } catch (e) { } }, 6000)); } catch (e) { }

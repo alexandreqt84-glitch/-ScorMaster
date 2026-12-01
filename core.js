@@ -1,6 +1,6 @@
 // Moteur : stockage, profil, mode, totaux, classement, statistiques
 const Core = {
-  VERSION: "2.14.0",
+  VERSION: "2.21.0",
   OPTS: { sound: 1, haptic: 1, fond: 1, confetti: 1, grand: 0, veille: 1 },
   // ---------- réglages : favoris, préférences, profil, records, derniers réglages de partie ----------
   // Chaque valeur est { v, t } (t = date de modification). Copie locale instantanée (localStorage) + copie serveur
@@ -55,6 +55,18 @@ const Core = {
   setup(id) { return Core.get("setup." + id) || null; },
   setSetup(id, o) { Core.set("setup." + id, o); },
   API: "api/parties", KEY: "sm_current",
+  // Données venues d'AUTRES comptes ou de l'extérieur = non fiables : < > " deviennent ‹ › ” (aucun HTML ne peut passer), nombres vérifiés, tailles limitées.
+  clean(v, d = 0) {
+    if (d > 14) return null;
+    if (typeof v === "string") { if (v.length < 20000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)) return v; return v.replace(/[<>"]/g, c => ({ "<": "‹", ">": "›", '"': "”" }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 5000); }
+    if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+    if (typeof v === "boolean" || v === null || v === undefined) return v === undefined ? null : v;
+    if (Array.isArray(v)) return v.slice(0, 5000).map(x => Core.clean(x, d + 1));
+    if (typeof v === "object") { const o = {}; let n = 0; for (const k of Object.keys(v)) { if (k === "__proto__" || k === "constructor" || k === "prototype") continue; if (++n > 500) break; o[k.replace(/[<>"]/g, "").slice(0, 200)] = Core.clean(v[k], d + 1); } return o; }
+    return null;
+  },
+  // identifiant anonyme de cet appareil (visites sur le serveur NAS) : aléatoire, sans lien avec une personne
+  vid() { try { let v = localStorage.getItem("sm_vid"); if (!v || !/^[\w-]{8,40}$/.test(v)) { v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6); localStorage.setItem("sm_vid", v); } return v; } catch (e) { return "v-anonyme-" + (Core._tv || (Core._tv = Math.random().toString(36).slice(2, 10))); } },
   esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
   norm: s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(),
   uid: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -68,7 +80,7 @@ const Core = {
   async _json(url, opt = {}) {
     if (typeof Cloud !== "undefined" && Cloud.active()) return Cloud.call(url, opt.method || "GET", opt.body);   // compte connecté : sauvegarde en ligne
     const c = new AbortController(), to = setTimeout(() => c.abort(), 5000);
-    try { const r = await fetch(url, { ...opt, signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(to); }
+    try { const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), "X-Visitor": Core.vid() }, signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(to); }
   },
   // Parties partagées : celles d'un autre compte qui m'a désigné (data.comptes contient mon identifiant). Lecture seule, jamais recopiées dans MES parties.
   _shared() { try { const d = JSON.parse(localStorage.getItem(Core.SH)); return Array.isArray(d) ? d : []; } catch (e) { return []; } },
@@ -103,7 +115,7 @@ const Core = {
     if (typeof Cloud !== "undefined") Cloud.pushProfile();
     return true;
   },
-  async removeAll() { try { localStorage.setItem(Core.SHH, JSON.stringify(Core._shared().map(x => x.id))); } catch (e) {} Core._sp([]); Core._spq([]); Core.hist = []; try { await Core._json(Core.API, { method: "DELETE", headers: { "X-Confirm": "tout-supprimer" } }); } catch (e) {} },
+  async removeAll(tok) { if (!(window.SM_ADM && SM_ADM.on())) return; try { localStorage.setItem(Core.SHH, JSON.stringify(Core._shared().map(x => x.id))); } catch (e) {} Core._sp([]); Core._spq([]); Core.hist = []; try { await Core._json(Core.API, { method: "DELETE", headers: { "X-Confirm": "tout-supprimer", ...(tok ? { "X-Admin-Token": String(tok) } : {}) } }); } catch (e) {} },
   async remove(id) { if (Core._shared().some(x => x.id === id)) { try { localStorage.setItem(Core.SHH, JSON.stringify([...new Set([...Core._hidden(), id])])); } catch (e) {} } Core._sp(Core._lp().filter(x => x.id !== id)); Core._spq(Core._pq().filter(x => x !== id)); if (Core.hist) Core.hist = Core.hist.filter(x => x.id !== id); try { await Core._json(Core.API + "/" + encodeURIComponent(id), { method: "DELETE" }); } catch (e) {} },
 
   // une partie en cours PAR MODE (Cartes / Autres jeux) : on ne voit jamais celle de l'autre mode
@@ -143,10 +155,16 @@ const Core = {
   // série de victoires : +2 par victoire d'affilée à partir de la 2e (max +10).
   LEVELS: [[0, "Novice", "🌱", "Tu débarques dans le monde des jeux. Tout reste à découvrir !"], [20, "Apprenti", "🎯", "Tu apprends les règles et tu prends tes marques."], [60, "Joueur", "🎮", "Tu as ta place à la table, on compte sur toi."], [120, "Confirmé", "⚔️", "On commence à te craindre en début de partie."], [220, "Expert", "💎", "Tes adversaires te respectent et se méfient de toi."], [360, "Maître", "🔥", "Tu domines les parties, ton nom fait peur."], [540, "Champion", "🏆", "Ton nom circule dans toutes les soirées."], [800, "Légende", "👑", "On raconte tes exploits autour de la table."], [1200, "Maître du Destin", "🌠", "Les dés et les cartes t'obéissent."], [1700, "Seigneur de la Table", "🦁", "Quand tu t'assois, la partie change de rythme."], [2400, "Empereur", "🏯", "Un empire de victoires s'étend derrière toi."], [3300, "Roi des Rois", "🐉", "Même les champions s'inclinent devant toi."], [4500, "Demi-Dieu du Jeu", "⚡", "Mi-joueur, mi-divin : la foudre suit tes coups."], [6000, "Titan Éternel", "🌋", "Ta légende fait trembler la montagne."], [8000, "Dieu des Jeux", "🔱", "Tu règnes sur toutes les tables du monde."], [10000, "ScoreMaster Suprême", "💫", "Un rang de roi… mais le voyage continue."], [13000, "Gardien de l'Olympe", "🏛️", "Les dieux eux-mêmes te demandent des conseils."], [17000, "Étoile Éternelle", "🌟", "Ton éclat illumine toutes les tables."], [22000, "Seigneur Cosmique", "🪐", "Les galaxies s'alignent pour tes parties."], [28000, "Maître des Mondes", "🌍", "Chaque monde a un jeu, et tu les possèdes tous."], [35000, "Immortel", "♾️", "Le temps n'a plus de prise sur ton score."], [45000, "Créateur de Légendes", "📖", "Ce sont tes parties qu'on raconte aux enfants."], [60000, "Divinité Suprême", "☀️", "Tu brilles comme un soleil au-dessus du plateau."], [80000, "Origine de Tout", "🌌", "Avant toi, il n'y avait ni dés, ni cartes."], [100000, "Le ScoreMaster Ultime", "🏆", "Le sommet absolu. Il n'y a plus de rang au-dessus."], [5, "Débutant", "🐣", "Tes premières parties sont derrière toi : bienvenue à la table."], [10, "Curieux", "🔍", "Tu veux tout essayer, et ça se voit."], [40, "Habitué", "🪑", "Ta chaise est réservée à chaque soirée."], [90, "Ligue de Bronze", "🥉", "Tu montes sur la première marche de la grande échelle."], [150, "Ligue d'Argent", "🥈", "Ton jeu devient solide, on t'écoute à la table."], [190, "Ligue d'Or", "🥇", "L'élite des soirées commence ici."], [290, "Ligue de Platine", "💠", "Peu de joueurs arrivent jusque-là."], [450, "Ligue d'Émeraude", "💚", "Ton calme et ta lucidité font la différence."], [670, "Ligue de Diamant", "🔷", "Un jeu pur, tranchant, presque sans défaut."], [1000, "Candidat Maître", "♟️", "Tu frappes à la porte des maîtres du jeu."], [1450, "Maître Confirmé", "🎓", "Les maîtres te reconnaissent comme l'un des leurs."], [2000, "Maître International", "🌐", "Ta réputation dépasse largement ta table."], [2800, "Grand Maître", "🧠", "Tu lis le jeu dix coups à l'avance."], [3900, "Grand Maître Suprême", "🏵️", "Même les grands maîtres étudient tes parties."], [5200, "Challenger", "⚔️", "Tu défies les meilleurs, et tu gagnes."], [7000, "Souverain", "🫅", "Le plateau se plie à ta volonté."], [9000, "Légende Vivante", "🗿", "On parle de toi comme d'un monument."], [11500, "Élu des Dieux", "🙏", "Les dés semblent chuchoter ton nom."], [15000, "Prodige Céleste", "🌈", "Un talent comme on n'en voit qu'une fois par siècle."], [19500, "Astre Naissant", "☄️", "Une nouvelle étoile s'allume dans le ciel des joueurs."], [25000, "Architecte des Dés", "🎲", "Tu construis tes victoires comme des cathédrales."], [31500, "Gardien du Temps", "⌛", "Tes parties traversent les siècles."], [40000, "Éternel", "🕊️", "Tes exploits n'ont plus d'âge."], [52000, "Mythe Vivant", "🐲", "Les récits les plus fous parlent de toi."], [70000, "Source de Lumière", "🔆", "Toutes les tables s'éclairent à ton arrivée."], [90000, "Fragment d'Infini", "🧿", "Tu touches presque l'absolu."]].sort((a, b) => a[0] - b[0]),
   VICTOIRE: 14, // gloire moyenne gagnée avec une victoire à 2 joueurs (sert à estimer « N victoires pour passer devant »)
+  // les ligues (Bronze à Diamant) se jouent en 3 divisions : III, puis II, puis I
+  DIVS: ["Ligue de Bronze", "Ligue d'Argent", "Ligue d'Or", "Ligue de Platine", "Ligue d'Émeraude", "Ligue de Diamant"],
   level(pg) {
     let i = 0; Core.LEVELS.forEach((l, k) => { if (pg >= l[0]) i = k; });
     const cur = Core.LEVELS[i], nx = Core.LEVELS[i + 1];
-    return { i, nom: cur[1], emoji: cur[2], next: nx ? nx[0] : null, nextNom: nx ? nx[1] : null, pct: nx ? Math.round(100 * (pg - cur[0]) / (nx[0] - cur[0])) : 100 };
+    if (nx && Core.DIVS.includes(cur[1])) {
+      const w = (nx[0] - cur[0]) / 3, k = Math.max(0, Math.min(2, Math.floor((pg - cur[0]) / w))), RN = ["III", "II", "I"], lo = cur[0] + Math.round(k * w), hi = k < 2 ? cur[0] + Math.round((k + 1) * w) : nx[0];
+      return { i, dv: k, div: RN[k], base: cur[1], nom: cur[1] + " " + RN[k], emoji: cur[2], next: hi, nextNom: k < 2 ? cur[1] + " " + RN[k + 1] : nx[1] + (Core.DIVS.includes(nx[1]) ? " III" : ""), pct: Math.round(100 * (pg - lo) / (hi - lo)) };
+    }
+    return { i, base: cur[1], nom: cur[1], emoji: cur[2], next: nx ? nx[0] : null, nextNom: nx ? nx[1] + (Core.DIVS.includes(nx[1]) ? " III" : "") : null, pct: nx ? Math.round(100 * (pg - cur[0]) / (nx[0] - cur[0])) : 100 };
   },
   // Catégories de succès (ordre d'affichage)
   ACH_CATS: [["debuts", "🎲", "Premiers pas"], ["parties", "🎯", "Parties jouées"], ["victoires", "⚔️", "Victoires"], ["series", "🔥", "Séries"], ["assidu", "📅", "Assiduité"], ["variete", "🌍", "Variété"], ["exploits", "💥", "Exploits"], ["gloire", "⭐", "Gloire"]],

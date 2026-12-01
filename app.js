@@ -13,8 +13,13 @@ const findGame = id => ALL.find(g => g.id === id) || [free("cartes"), free("autr
 const AVATARS = ["🎲", "🃏", "👑", "🦊", "🐼", "🦁", "🐙", "🚀", "⚡", "🔥", "🌈", "🍀"];
 
 const isMe = n => !!Core.me().nom && Core.norm(n) === Core.norm(Core.me().nom);
-const avatarHtml = me => me.photo ? `<img src="${me.photo}" alt="">` : (me.emoji || "🎲");
-const mini = n => isMe(n) ? `<span class="av mini">${avatarHtml(Core.me())}</span> ` : "";
+const okPhoto = p => typeof p === "string" && /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+|https?:\/\/[^\s"'<>]+)$/.test(p);
+// photo de profil VUE PAR TOUS : une petite vignette (stats.photo) est publiée avec le profil ; seules les images en base64 sont acceptées (jamais d'adresse externe)
+const okThumb = p => typeof p === "string" && p.length < 20000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p);
+const avHtml = p => p && p.stats && okThumb(p.stats.photo) ? `<img src="${E(p.stats.photo)}" alt="">` : E((p && p.avatar) || "🎲");
+const avatarHtml = me => okPhoto(me.photo) ? `<img src="${E(me.photo)}" alt="">` : E(me.emoji || "🎲");
+const avc = n => { try { return window.AvFrame ? AvFrame.cls(n) : ""; } catch (e) { return ""; } };   // cadre d'avatar selon la ligue (vitrine.js)
+const mini = n => isMe(n) ? `<span class="av mini ${avc(n)}">${avatarHtml(Core.me())}</span> ` : "";
 
 // Photo choisie : recadrée en carré 256 px, compressée (≈ 20 Ko)
 function photoToAvatar(file) {
@@ -89,8 +94,8 @@ const chipRow = (list, key, cur) => `<div class="chips">${list.map(([k, t]) => `
 const cloudOf = n => { if (!n || typeof Cloud === "undefined" || !Cloud.active() || !Cloud.board) return null; const k = Core.norm(n); return Cloud.board.find(p => Core.norm(p.pseudo) === k || (p.stats && p.stats.nom && Core.norm(p.stats.nom) === k)) || null; };
 const pHref = n => { if (isMe(n)) return "#/profil"; const c = cloudOf(n); return c ? (c.user_id === Cloud.session().uid ? "#/profil" : "#/joueur/u:" + c.user_id) : "#/joueur/n:" + encodeURIComponent(String(n).trim()); };
 const plink = (n, inner) => `<a class="plink" href="${pHref(n)}">${inner === undefined ? E(n) : inner}</a>`;
-const face = n => isMe(n) ? `<span class="av">${avatarHtml(Core.me())}</span>`
-  : (c => c && c.avatar ? `<span class="av">${E(c.avatar)}</span>` : null)(cloudOf(n)) || `<span class="av" style="background:hsl(${[...Core.norm(n)].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 360} 55% 34%)">${E((n.trim()[0] || "?").toUpperCase())}</span>`;
+const face = n => isMe(n) ? `<span class="av ${avc(n)}">${avatarHtml(Core.me())}</span>`
+  : (c => c && (c.avatar || (c.stats && c.stats.photo)) ? `<span class="av ${avc(n)}">${avHtml(c)}</span>` : null)(cloudOf(n)) || `<span class="av ${avc(n)}" style="background:hsl(${[...Core.norm(n)].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 360} 55% 34%)">${E((n.trim()[0] || "?").toUpperCase())}</span>`;
 const forme = f => `<span class="forme">${f.length ? f.map(r => `<i class="d ${r}" title="${{ V: "Victoire", D: "Défaite", E: "Égalité" }[r]}">${r}</i>`).join("") : "<small>—</small>"}</span>`;
 const xp = s => `<div class="xp"><div class="xpt"><b>${s.niveau.emoji} ${s.niveau.nom}</b><small>${s.niveau.next ? s.pg + " / " + s.niveau.next + " ⭐ → " + s.niveau.nextNom : s.pg + " ⭐ · niveau max !"}</small></div>
   <div class="bar"><i style="width:${s.niveau.pct}%"></i></div></div>`;
@@ -174,7 +179,7 @@ function gloire(p) {
   const gain = n => { const a = f(after, n), b = f(before, n), d = a ? a.pg - (b ? b.pg : 0) : 0; return d > 0 ? `<br><small class="gain">+${d} ⭐</small>` : ""; };
   const msgs = [];
   if (after[0] && (!before[0] || Core.norm(before[0].nom) !== Core.norm(after[0].nom)) && p.joueurs.length > 1) msgs.push(`👑 <b>${E(after[0].nom)}</b> prend la tête du classement !`);
-  p.joueurs.forEach(n => { const a = f(after, n), b = f(before, n); if (a && (!b || a.niveau.i > b.niveau.i)) msgs.push(`⬆️ <b>${E(a.nom)}</b> passe <b>${a.niveau.emoji} ${a.niveau.nom}</b> !`); });
+  p.joueurs.forEach(n => { const a = f(after, n), b = f(before, n); if (a && (!b || a.niveau.i > b.niveau.i || (a.niveau.i === b.niveau.i && (a.niveau.dv || 0) > (b.niveau.dv || 0)))) msgs.push(`⬆️ <b>${E(a.nom)}</b> passe <b>${a.niveau.emoji} ${a.niveau.nom}</b> !`); });
   return { gain, banner: msgs.map(m => `<div class="alert gold">${m}</div>`).join("") };
 }
 
@@ -235,7 +240,7 @@ function succesCard(st, rang, parties, nom) {
 function joueurView(nom, avatarHtmlStr, parties, board, info) {
   const k = Core.norm(nom), fin = parties.filter(p => p.fini && p.joueurs.some(n => Core.norm(n) === k)).sort((a, b) => new Date(b.date) - new Date(a.date));
   const all = Core.stats(parties), st = all.find(x => Core.norm(x.nom) === k), find = a => a.find(x => Core.norm(x.nom) === k);
-  const head = `${backTo}<section class="card"><h1>👤 ${E(nom)}</h1><div class="av big">${avatarHtmlStr}</div>${info || ""}</section>`;
+  const head = `${backTo}<section class="card"><h1>👤 ${E(nom)}</h1><div class="av big ${avc(nom)}">${avatarHtmlStr}</div>${info || ""}</section>`;
   if (!st && !fin.length) return `${head}<section class="card empty"><p>Aucune partie terminée pour ${E(nom)} pour l'instant.</p></section>`;
   const pr = Core.profil(parties, nom), sc = find(Core.stats(parties, "cartes")), sa = find(Core.stats(parties, "autres"));
   const modeBox = (m, x) => `<div class="mbox"><b>${MODES[m].emoji} ${MODES[m].nom}</b>${x ? `<span>${x.jouees} parties · ${x.victoires} 🏆 · ${x.taux} %</span><small>${x.pg} ⭐</small>` : `<span><small>Pas encore joué</small></span>`}</div>`;
@@ -274,7 +279,7 @@ const PAGES = {
     const m = Core.mode(), me = Core.me(), all = Core.stats(S.hist, m), rang = all.findIndex(s => Core.norm(s.nom) === Core.norm(me.nom)), st = all[rang];
     const recent = histFiltered().slice(0, 3), h = new Date().getHours(), hi = h < 6 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
     const jours = me.nom ? Core.jours(histMode(), me.nom) : 0, dj = jeuDuJour(m);
-    return `<section class="card hero"><div class="hello"><span class="av big2">${avatarHtml(me)}</span><div><h1>${hi}${me.nom ? " " + E(me.nom) : ""} 👋</h1>
+    return `<section class="card hero"><div class="hello"><span class="av big2 ${avc(me.nom)}">${avatarHtml(me)}</span><div><h1>${hi}${me.nom ? " " + E(me.nom) : ""} 👋</h1>
         <small>${st ? st.niveau.emoji + " " + st.niveau.nom + (typeof Aventure !== "undefined" ? Aventure.tag(me.nom) : "") + " · " + st.pg + " ⭐" + (rang >= 0 ? " · #" + (rang + 1) + (rang === 0 ? " 👑" : "") : "") : me.nom ? "Joue ta première partie !" : "Crée ton profil pour suivre tes stats"}</small></div></div>
       ${jours >= 2 ? `<div class="flame">🔥 <b>${jours}</b> jours de jeu d'affilée</div>` : ""}
       <a class="btn main" href="#/nouvelle">🎮 Nouvelle partie</a>
@@ -337,7 +342,7 @@ const PAGES = {
     const k = Core.norm(nom), mine = S.hist.filter(p => p.joueurs.some(n => Core.norm(n) === k)), seen = new Set(), parties = [...((cache && cache.parties) || []), ...mine].filter(p => !seen.has(p.id) && seen.add(p.id));
     const pg = m => c.stats && c.stats[m] ? c.stats[m].pg : null;
     const info = `<p><small>${E(c.pseudo)} · compte ScoreMaster${c.updated_at ? " · vu le " + dateFr(c.updated_at) : ""}</small></p>${!cache || cache.busy && !parties.length ? `<p><small>⏳ Chargement de ses parties…</small></p>` : ""}${cache && cache.err ? `<p><small>${E(cache.err)}</small></p>` : ""}`;
-    return joueurView(nom, `${E(c.avatar || "🎲")}`, parties, Cloud.board, info);
+    return joueurView(nom, avHtml(c), parties, Cloud.board, info);
   },
 
   joueurs: () => {
@@ -345,14 +350,14 @@ const PAGES = {
     (Cloud.active() ? Cloud.board || [] : []).forEach(p => {
       const nom = (p.stats && p.stats.nom) || p.pseudo; seen.add(Core.norm(nom)); seen.add(Core.norm(p.pseudo));
       const a = p.stats && p.stats.cartes, b = p.stats && p.stats.autres;
-      rows.push({ nom: p.pseudo, av: E(p.avatar || "🎲"), href: p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id, pg: (a ? a.pg : 0) + (b ? b.pg : 0), sub: `${a ? "🃏 " + a.pg + " ⭐" : ""}${a && b ? " · " : ""}${b ? "🎲 " + b.pg + " ⭐" : ""}` || "Pas encore classé", acc: true, me: p.user_id === me });
+      rows.push({ nom: p.pseudo, av: avHtml(p), href: p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id, pg: (a ? a.pg : 0) + (b ? b.pg : 0), sub: `${a ? "🃏 " + a.pg + " ⭐" : ""}${a && b ? " · " : ""}${b ? "🎲 " + b.pg + " ⭐" : ""}` || "Pas encore classé", acc: true, me: p.user_id === me });
     });
     Core.stats(S.hist).forEach(x => { if (seen.has(Core.norm(x.nom))) return; rows.push({ nom: x.nom, av: null, href: pHref(x.nom), pg: x.pg, sub: `${x.jouees} partie(s) · ${x.victoires} 🏆`, acc: false, me: isMe(x.nom) }); });
     known().forEach(n => { const key = Core.norm(n); if (!seen.has(key) && !rows.some(r => Core.norm(r.nom) === key)) rows.push({ nom: n, av: null, href: pHref(n), pg: 0, sub: "Pas encore classé", acc: false, me: isMe(n) }); });
     rows.sort((a, b) => b.pg - a.pg || a.nom.localeCompare(b.nom));
     return `${backPlus}<section class="card"><h1>🧑‍🤝‍🧑 Joueurs</h1><p><small>Touche un joueur pour voir son profil, ses stats et toutes ses parties. 🌐 = joueur avec un compte.</small></p>
       ${Cloud.active() ? "" : `<p><small>Connecte-toi pour voir aussi tous les joueurs ayant un compte.</small></p><a class="btn" href="#/compte">👥 Me connecter</a>`}
-      <div class="list">${rows.map(r => `<a class="row plrow ${r.me ? "me" : ""}" href="${r.href}"><span>${r.av ? `<span class="av mini">${r.av}</span>` : face(r.nom)} <b>${E(r.nom)}</b>${r.acc ? " 🌐" : ""}${r.me ? " (toi)" : ""}<br><small>${E(r.sub)}</small></span><b>${r.pg} ⭐ ›</b></a>`).join("") || `<p class="empty">Aucun joueur pour l'instant.</p>`}</div>${Cloud.boardErr && !Cloud.board ? `<small>${E(Cloud.boardErr)}</small>` : ""}</section>`;
+      <div class="list">${rows.map(r => `<a class="row plrow ${r.me ? "me" : ""}" href="${r.href}"><span>${r.av ? `<span class="av mini ${avc(r.nom)}">${r.av}</span>` : face(r.nom)} <b class="nmc ${avc(r.nom)}">${E(r.nom)}</b>${r.acc ? " 🌐" : ""}${r.me ? " (toi)" : ""}<br><small>${E(r.sub)}</small></span><b>${r.pg} ⭐ ›</b></a>`).join("") || `<p class="empty">Aucun joueur pour l'instant.</p>`}</div>${Cloud.boardErr && !Cloud.board ? `<small>${E(Cloud.boardErr)}</small>` : ""}</section>`;
   },
 
   parjeu: () => {
@@ -391,7 +396,7 @@ const PAGES = {
     if (Date.now() - Cloud.boardT > 15000) Cloud.loadBoard().then(() => { if (S.page === "general" && !typing()) draw(); });
     const me = Cloud.session().uid, rows = (Cloud.board || []).filter(p => p.stats && p.stats[mode]).sort((a, b) => b.stats[mode].pg - a.stats[mode].pg);
     return `${backPlus}<section class="card"><h1>🌍 Classement général ${MODES[mode].emoji}</h1><p><small>Tous les joueurs ayant un compte · mode ${MODES[mode].nom}. Touche un joueur pour voir son profil et toutes ses parties.</small></p><div class="row2"><a class="btn" href="#/parjeu">🎮 Par jeu</a><a class="btn" href="#/joueurs">👥 Joueurs</a></div>
-      <div class="list">${rows.map((p, k) => { const s = p.stats[mode]; return `<a class="row plrow ${p.user_id === me ? "me" : ""}" href="${p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id}"><span>${["🥇", "🥈", "🥉"][k] || k + 1 + "."} ${E(p.avatar || "🎲")} <b>${E(p.pseudo)}</b>${p.user_id === me ? " (toi)" : ""}<br><small>${p.stats.lvl ? "🎮 Niv. " + p.stats.lvl + " · " : ""}${s.niveau ? s.niveau.emoji + " " + s.niveau.nom + " · " : ""}${s.jouees} partie(s) · ${s.victoires} 🏆</small></span><b>${s.pg} ⭐ ›</b></a>`; }).join("") || `<p class="empty">${Cloud.boardT && !Cloud.board ? (Cloud.boardErr || "Chargement…") : "Personne n'est encore classé : termine une partie !"}</p>`}</div>
+      <div class="list">${rows.map((p, k) => { const s = p.stats[mode]; return `<a class="row plrow ${p.user_id === me ? "me" : ""}" href="${p.user_id === me ? "#/profil" : "#/joueur/u:" + p.user_id}"><span>${["🥇", "🥈", "🥉"][k] || k + 1 + "."} ${avHtml(p)} <b>${E(p.pseudo)}</b>${p.user_id === me ? " (toi)" : ""}<br><small>${p.stats.lvl ? "🎮 Niv. " + p.stats.lvl + " · " : ""}${s.niveau ? s.niveau.emoji + " " + s.niveau.nom + " · " : ""}${s.jouees} partie(s) · ${s.victoires} 🏆</small></span><b>${s.pg} ⭐ ›</b></a>`; }).join("") || `<p class="empty">${Cloud.boardT && !Cloud.board ? (Cloud.boardErr || "Chargement…") : "Personne n'est encore classé : termine une partie !"}</p>`}</div>
       ${Cloud.boardErr && Cloud.board ? `<small>${E(Cloud.boardErr)}</small>` : ""}</section>`;
   },
 
@@ -427,7 +432,7 @@ const PAGES = {
     const sub = decodeURIComponent(location.hash.slice(2).split("/")[1] || ""), V = Core.VERSION;
     const P = {
       gloire: ["⭐", "Comment fonctionne la gloire ?", `<p>+2 par partie jouée.</p><p>Victoire : +8, plus +2 par adversaire (maximum 8).</p><p>Égalité en tête : la moitié d'une victoire. 2e place à 3 joueurs ou plus : +1 par joueur.</p><p>Série de victoires : +2 de plus à chaque victoire d'affilée (maximum +10).</p>`],
-      niveaux: ["🎖️", "Rangs de Gloire", `<p>Tes points de gloire ⭐ font monter ton rang. ${Core.LEVELS.length} rangs à conquérir !</p>` + Core.LEVELS.map((l, k) => `<div class="row"><span>${l[2]} <b>${l[1]}</b><small>${l[3] || ""}</small></span><b>${l[0]} ⭐</b></div>`).join("")],
+      niveaux: ["🎖️", "Rangs de Gloire", `<p>Tes points de gloire ⭐ font monter ton rang. ${Core.LEVELS.length} rangs à conquérir ! Les ligues (Bronze à Diamant) se jouent en 3 divisions : III, puis II, puis I.</p>` + Core.LEVELS.map((l, k) => `<div class="row"><span>${l[2]} <b>${l[1]}</b><small>${l[3] || ""}</small></span><b>${l[0]} ⭐</b></div>`).join("")],
       grades: ["🧬", "Grades d'Aventure", `<p>Chaque niveau d'Aventure demande plus d'XP que le précédent (jusqu'au niveau 150). Environ tous les 2 à 5 niveaux, tu gagnes un nouveau grade : ceintures, dan, métiers du jeu… puis, après le niveau 99, les Prestiges !</p>` + (window.AV_GRADES || []).map(g => `<div class="row"><span>${g[2]} <b>${g[1]}</b><small>${g[3]}</small></span><b>niv. ${g[0]}</b></div>`).join("")],
       limites: ["📏", "Limites de points par manche", `<p>Au début d'une partie, la limite se règle toute seule d'après les règles du jeu (ou à la main).</p><p>Au-dessus de la limite, la manche est refusée : c'est surtout une protection contre les fautes de frappe.</p><p>Un « score inhabituel » demande seulement une confirmation.</p><p>Les jeux sans plafond dans leurs règles n'ont pas de limite automatique : tu peux en fixer une à la main.</p>`],
       succes: ["🏆", "Les succès", `<p>${Core.badges({ jeux: {}, vic: {}, pg: 0, jouees: 0, victoires: 0, meilleureSerie: 0, multi: 0 }, -1, {}).length} succès à débloquer, rangés par catégorie (menu Plus › Succès).</p><p>À la fin d'une partie, les succès débloqués s'affichent sur l'écran de fin.</p><p>Tu peux aussi voir les succès des autres joueurs sur leur profil.</p>`],
@@ -436,7 +441,7 @@ const PAGES = {
       regles: ["🧩", "Règles supplémentaires", `<p>Sur un jeu qui a des variantes, coche toutes celles que tu veux : elles se cumulent.</p><p>Le champ « Autre règle » ajoute une règle libre au nom de la partie.</p><p>L'objectif de points se règle tout seul selon les règles cochées. Tu peux le changer à la main.</p>`],
       soiree: ["🎉", "Soirées et outils", `<p>« Que jouer ce soir ? » propose des jeux selon le nombre de joueurs, l'ambiance, la durée et le type de jeu.</p><p>Outils de soirée : équipes au hasard, tournoi à élimination directe (sauvegardé), gage au hasard.</p><p>Jeux coopératifs : on te demande à la fin si l'équipe a gagné ou perdu.</p><p>Mode TV, minuteur et donneur sont dans la page de la partie.</p>`],
       astuces: ["🧭", "Astuces", `<p>⭐ sur un jeu = favori, il passe en tête de liste.</p><p>Les noms récents se remplissent d'un appui.</p><p>Dans le tableau, la colonne Σ manche donne le total de chaque manche.</p><p>Les couleurs des courbes se changent en touchant la pastille du joueur.</p><p>« Annuler la dernière manche » corrige une faute de saisie.</p><p>Touche une manche du tableau pour la modifier.</p><p>Les boutons − et + changent le score de 1.</p>`],
-      nouveautes: ["🆕", "Nouveautés de la v" + V, `<p>Site réorganisé : Plus = 5 rubriques (Jouer, Jeux et parties, Mes résultats, Entre amis, Application), chacune avec sa page et des descriptions.</p><p>Recherche d'une page dans Plus, bouton retour vers la bonne rubrique, raccourcis sur l'accueil.</p><p>Noms des joueurs : écris-les à la main ou choisis un joueur déjà enregistré dans la liste 👤.</p><p>Le champ « joueurs de chaque équipe » a été retiré de la création de partie.</p><p>Liaison automatique avec les comptes quand le nom écrit est un pseudo existant.</p><p>Plus de rangs de Gloire (51, des ligues Bronze à Diamant aux titres de Grand Maître), plus de grades d'Aventure (ceintures et dan) et des Prestiges jusqu'au niveau 150.</p><p>Titres équipables : chaque rang, grade et succès donne un titre à porter à côté de ton nom (Plus › Mes résultats › Titres).</p><p>L'Aventure : niveaux, XP, quêtes et plus de 80 succès avec raretés.</p><p>Règles supplémentaires cumulables et objectif de points automatique.</p><p>Plus de 330 jeux, outils de soirée, tournoi, mode TV, Elo par jeu.</p><p>Export de toutes les données et récupération de ses parties après création du compte.</p>`]
+      nouveautes: ["🆕", "Nouveautés de la v" + V, `<p>Site réorganisé : Plus = 5 rubriques (Jouer, Jeux et parties, Mes résultats, Entre amis, Application), chacune avec sa page et des descriptions.</p><p>Recherche d'une page dans Plus, bouton retour vers la bonne rubrique, raccourcis sur l'accueil.</p><p>Noms des joueurs : écris-les à la main ou choisis un joueur déjà enregistré dans la liste 👤.</p><p>Le champ « joueurs de chaque équipe » a été retiré de la création de partie.</p><p>Liaison automatique avec les comptes quand le nom écrit est un pseudo existant.</p><p>Divisions III, II, I dans les ligues, cadres d'avatar selon ta ligue, vitrine de profil, rivalités (Némésis, revanche), saisons mensuelles, alerte « Nouveau titre ! » en fin de partie.</p><p>Plus de rangs de Gloire (51, des ligues Bronze à Diamant aux titres de Grand Maître), plus de grades d'Aventure (ceintures et dan) et des Prestiges jusqu'au niveau 150.</p><p>Titres équipables : chaque rang, grade et succès donne un titre à porter à côté de ton nom (Plus › Mes résultats › Titres).</p><p>L'Aventure : niveaux, XP, quêtes et plus de 80 succès avec raretés.</p><p>Règles supplémentaires cumulables et objectif de points automatique.</p><p>Plus de 330 jeux, outils de soirée, tournoi, mode TV, Elo par jeu.</p><p>Export de toutes les données et récupération de ses parties après création du compte.</p>`]
     };
     if (P[sub]) { const [e, t, h] = P[sub]; return `<a class="back" href="#/aide">← Aide</a><section class="card"><h1>${e} ${t}</h1>${h}</section>`; }
     return `${backPlus}<section class="card"><h1>💡 Aide et nouveautés</h1><p>ScoreMaster v${V}</p></section>
@@ -535,14 +540,14 @@ const PAGES = {
     const me = Core.me(), all = Core.stats(S.hist), rang = all.findIndex(s => Core.norm(s.nom) === Core.norm(me.nom)), st = all[rang];
     if (location.hash.split("/")[2] === "stats" && st) return `<a class="back" href="#/profil">← Mon profil</a>${profilStats(me, all, rang, st)}`;
     if (location.hash.split("/")[2] === "modifier") return `<a class="back" href="#/profil">← Mon profil</a><section class="card"><h1>✏️ Modifier mon profil</h1>
-      <div class="av big">${avatarHtml(me)}</div>
+      <div class="av big ${avc(me.nom)}">${avatarHtml(me)}</div>
       <label for="photoFile" class="btn">📷 ${me.photo ? "Changer la photo" : "Importer une photo"}</label>
       <input id="photoFile" type="file" accept="image/*" hidden>
       ${me.photo ? `<button class="btn danger" data-a="rmphoto">🗑️ Retirer la photo</button>` : ""}
       <label for="meName" style="margin-top:18px">Mon nom</label><input id="meName" value="${E(me.nom)}" placeholder="Ton prénom" autocomplete="off">
       <label>Ou choisis un avatar</label><div class="emojis">${AVATARS.map(a => `<button data-a="avatar" data-v="${a}" class="${!me.photo && a === me.emoji ? "on" : ""}">${a}</button>`).join("")}</div>
       <button class="btn main" data-a="saveme">💾 Enregistrer</button></section>`;
-    return `${back}<section class="card prof"><div class="av big">${avatarHtml(me)}</div><h1>${me.nom ? E(me.nom) : "Mon profil"}</h1>${st ? `<p>${st.niveau.emoji} ${st.niveau.nom}</p><div class="kpis"><div><b>${st.pg}</b><small>⭐ gloire</small></div><div><b>${st.jouees}</b><small>parties</small></div><div><b>${st.victoires}</b><small>victoires</small></div></div>` : `<p><small>${me.nom ? "Termine une partie sous le nom " + E(me.nom) + " pour voir tes stats." : "Ajoute ton nom pour suivre tes stats."}</small></p>`}</section>
+    return `${back}<section class="card prof"><div class="av big ${avc(me.nom)}">${avatarHtml(me)}</div><h1>${me.nom ? E(me.nom) : "Mon profil"}</h1>${st ? `<p>${st.niveau.emoji} ${st.niveau.nom}</p><div class="kpis"><div><b>${st.pg}</b><small>⭐ gloire</small></div><div><b>${st.jouees}</b><small>parties</small></div><div><b>${st.victoires}</b><small>victoires</small></div></div>` : `<p><small>${me.nom ? "Termine une partie sous le nom " + E(me.nom) + " pour voir tes stats." : "Ajoute ton nom pour suivre tes stats."}</small></p>`}</section>
     <section class="card nav"><a href="#/profil/modifier"><i>✏️</i><span>Modifier mon profil<small>Nom, photo, avatar</small></span><u>›</u></a>${st ? `<a href="#/profil/stats"><i>📊</i><span>Mes statistiques<small>Records, jeux, rivaux</small></span><u>›</u></a>` : ""}<a href="#/succes"><i>🏆</i><span>Mes succès</span><u>›</u></a></section>`;
   },
 
@@ -557,9 +562,8 @@ const PAGES = {
     if (sub === "donnees") return `${backP}<section class="card"><h1>💾 Mes données</h1><p>Garde une copie de tes parties dans un fichier, ou restaure une sauvegarde (les anciennes sauvegardes sont acceptées).</p>
       <div class="row"><span>Parties enregistrées</span><b>${done}</b></div>
       <button class="btn main" data-a="export">📤 Exporter mes parties</button>
-      ${typeof Cloud !== "undefined" && Cloud.active() ? `<button class="btn" data-a="exportall">🗄️ Exporter TOUT (tous les comptes + succès)</button><p class="empty"><small>Un seul fichier : parties et profils de tous les comptes, avec les succès débloqués de chacun. Lecture seule, rien n'est modifié.</small></p>` : ""}
-      <label for="importFile" class="btn">📥 Importer une sauvegarde</label><input id="importFile" type="file" accept=".json,application/json" hidden></section>
-      <section class="card danger"><h2>⚠️ Zone dangereuse</h2><p>La suppression de l'historique est définitive. Pense à exporter avant.</p><button class="btn danger" data-a="wipe">🗑️ Supprimer toutes les parties</button></section>`;
+      <p class="empty"><small>Les actions sensibles (export de tous les comptes, import de sauvegarde, suppression totale) sont réservées à l'administrateur.</small></p>
+      ${window.SM_ADM && SM_ADM.on() ? `<a class="btn" href="#/admin/danger">⚠️ Zone dangereuse (admin)</a>` : ""}</section>`;
     if (sub === "apropos") return `${backP}<section class="card"><h1>📱 À propos</h1>
       <div class="row"><span>Nom</span><b>ScoreMaster</b></div><div class="row"><span>Version</span><b>${Core.VERSION}</b></div>
       <div class="row"><span>Mode actuel</span><b>${MODES[Core.mode()].emoji} ${MODES[Core.mode()].nom}</b></div>
@@ -776,6 +780,7 @@ const ACTIONS = {
   rmphoto: () => { Core.setMe({ ...Core.me(), nom: $("#meName").value.trim(), photo: null }); draw(); },
   saveme: () => { Core.setMe({ ...Core.me(), nom: $("#meName").value.trim() }); location.hash = "#/profil"; },
   exportall: async () => {
+    if (!(window.SM_ADM && SM_ADM.on())) return alert("🔒 Réservé à l'administrateur.");
     if (typeof Cloud === "undefined" || !Cloud.active()) return alert("Connecte-toi à ton compte pour exporter les données de tous les comptes.");
     const btn = document.querySelector('[data-a="exportall"]'), txt = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = "⏳ Export en cours…"; }
     try {
@@ -805,6 +810,7 @@ const ACTIONS = {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   },
   wipe: async () => {
+    if (!(window.SM_ADM && SM_ADM.on())) return alert("🔒 Réservé à l'administrateur.");
     if (!confirm("ATTENTION : supprimer toutes les parties ?")) return;
     await Core.removeAll(); alert("Toutes les parties ont été supprimées."); draw();
   }
@@ -829,6 +835,7 @@ document.addEventListener("change", async e => {
     } catch (err) { alert(err.message); }
   }
   if (t.id === "importFile" && t.files[0]) {
+    if (!(window.SM_ADM && SM_ADM.on())) { t.value = ""; return alert("🔒 Réservé à l'administrateur."); }
     try {
       const data = JSON.parse(await t.files[0].text());
       const games = (data.games || []).map(normalizeGame).filter(Boolean);

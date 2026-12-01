@@ -10,7 +10,7 @@
 //  - Les MODIFICATIONS (partie, réglage/record) ne touchent que TES données ; chacune garde l'ancienne version pour pouvoir l'annuler (↩️).
 (function () {
   "use strict";
-  const E = Core.esc, K = Core.norm, KEY = "sm_admin_v1", LOG = "sm_admin_log", TRY = "sm_admin_try";
+  const E = Core.esc, K = Core.norm, KEY = "sm_admin_v1", LOG = "sm_admin_log", TRY = "sm_admin_try", JR = "sm_admin_journal", AL = "sm_admin_al";
   const CFG = () => window.SM_ADMIN || {};
 
   // ---------- SHA-256 en JavaScript pur (crypto.subtle n'existe pas en http:// sur un NAS) ----------
@@ -45,8 +45,13 @@
   const pseudoOk = () => { const l = CFG().pseudos; if (!l || !l.length) return true; try { return Cloud.active() && l.map(K).includes(K(Cloud.pseudo() || "")); } catch (e) { return false; } };
   const on = () => authorized() && !!rd().on && pseudoOk();
   const opt = k => (rd().o || {})[k] !== 0;                 // chaque bonus est actif par défaut
+  const val = k => (rd().v || {})[k];                        // valeur CHOISIE (niveau, rang de Gloire, cadres) ; undefined = automatique (maximum)
+  // journal des actions (séparé de l'annulation, survit au verrouillage ; 100 lignes max ; jamais envoyé nulle part)
+  const rdJr = () => { try { return JSON.parse(localStorage.getItem(JR)) || []; } catch (e) { return []; } };
+  const jr = txt => { try { const l = rdJr(); l.push({ t: Date.now(), x: String(txt).slice(0, 140) }); while (l.length > 100) l.shift(); localStorage.setItem(JR, JSON.stringify(l)); } catch (e) { } };
+  const alMin = () => { try { return Math.max(0, Math.min(1440, +localStorage.getItem(AL) || 0)); } catch (e) { return 0; } };
   const tries = () => { try { return JSON.parse(localStorage.getItem(TRY)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } };
-  const ADM = window.SM_ADM = { authorized, on, opt, smHash, _fake: new Set() };
+  const ADM = window.SM_ADM = { authorized, on, opt, val, smHash, _fake: new Set() };
 
   // ---------- journal d'annulation (ancienne version de chaque chose modifiée) ----------
   const rdLog = () => { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch (e) { return []; } };
@@ -64,7 +69,8 @@
   Core.stats = function () {
     const out = st1.apply(this, arguments);
     if (!(Core.__adm && !Core.__nostat && on() && opt("gloire") && Core.me().nom)) return out;
-    return out.map(r => mine(r.nom) ? { ...r, niveau: Core.level(1e12) } : r);   // seul le TITRE change : points, classement et courbes restent vrais
+    const g = val("gl"), pts = Number.isInteger(g) && Core.LEVELS[g] ? Core.LEVELS[g][0] : 1e12;   // rang choisi, sinon le maximum
+    return out.map(r => mine(r.nom) ? { ...r, niveau: Core.level(pts) } : r);   // seul le TITRE change : points, classement et courbes restent vrais
   };
   const pf1 = Core.profil;
   Core.profil = function () { const was = Core.__nostat; Core.__nostat = true; try { return pf1.apply(this, arguments); } finally { Core.__nostat = was; } };
@@ -120,33 +126,265 @@
       <input id="admCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code" ${wait ? "disabled" : ""}>
       <button class="btn main" data-a="admcode" ${wait ? "disabled" : ""}>Entrer</button><p id="admMsg" role="status"><small>${E(ST.msg || (wait ? "Trop d'essais : attends " + wait + " s." : ""))}</small></p></section>`;
   }
+  const navi = (href, e, t, d) => `<a href="${href}"><i>${e}</i><span>${t}<small>${d}</small></span><u>›</u></a>`;
   function homePage() {
-    const log = rdLog(), last = log[log.length - 1], lock = CFG().pseudos && CFG().pseudos.length && !pseudoOk();
+    const log = rdLog(), last = log[log.length - 1], lock = CFG().pseudos && CFG().pseudos.length && !pseudoOk(), m = alMin();
     return `${back("#/", "Accueil")}<section class="card"><h1>🛠 Mode admin</h1>
       <button class="sw ${rd().on ? "on" : ""}" data-a="admtoggle" role="switch" aria-checked="${!!rd().on}"><span>Mode admin ${rd().on ? "activé" : "désactivé"}</span><i></i></button>
       ${lock ? `<p class="hint">🔒 Lié à un compte : connecte-toi avec le bon compte pour qu'il s'active.</p>` : ""}
-      <p class="hint">Visible et actif <b>uniquement sur cet appareil</b>. Rien de ce qui suit n'est envoyé aux autres : leur profil, leurs parties et le classement ne changent pas.</p></section>
-      <section class="card"><h2>👁️ Ce que je vois en plus</h2>
-      ${sw("succes", "🏆", "Tous les succès", "débloqués à l'affichage (marqués 🛠)")}${sw("lvl", "🧬", "Niveau Aventure maximal", "niveau 150, titre et anneau au maximum")}${sw("gloire", "⭐", "Rang de Gloire maximal", "seul le titre change, pas tes points")}${sw("quetes", "📜", "Quêtes accomplies", "du jour et de la semaine")}${sw("titres", "🎖️", "Tous les titres", "équipables ; jamais montrés aux autres")}
-      <p class="hint">Ce sont des habillages : tes vraies stats, ton vrai classement et tes sauvegardes restent exacts. Désactive pour revoir l'appli telle que les autres la voient.</p></section>
-      <section class="card nav"><h2>✏️ Modifier</h2>
-      <a href="#/admin/parties"><i>🎲</i><span>Mes parties<small>Changer joueurs, scores, manches, date</small></span><u>›</u></a>
-      <a href="#/admin/donnees"><i>🗄️</i><span>Réglages et records<small>Profil, records, favoris, préférences</small></span><u>›</u></a>
+      <p class="hint">Visible et actif <b>uniquement sur cet appareil</b>. Rien de ce qui suit n'est envoyé aux autres : leur profil, leurs parties et le classement ne changent pas.${m ? ` Verrouillage auto après ${m} min d'inactivité.` : ""}</p></section>
+      <section class="card nav"><h2>Que veux-tu faire ?</h2>
+      ${navi("#/admin/bonus", "🎛️", "Bonus d'affichage", "Niveau, rang de Gloire, cadres, succès, titres…")}
+      ${navi("#/admin/parties", "🎲", "Mes parties", "Chercher, modifier, supprimer")}
+      ${navi("#/admin/joueurs", "👥", "Joueurs", "Renommer, fusionner, supprimer les parties d'un joueur")}
+      ${navi("#/admin/donnees", "🗄️", "Réglages et records", "Profil, records, favoris, préférences")}
+      ${navi("#/admin/connexion", "🔌", "Connexion", "État de Supabase, test de chaque brique, adresse et clé")}
+      ${navi("#/admin/visiteurs", "🌐", "Visiteurs", "Qui a ouvert le site (avec ou sans compte), bannir / débannir")}
+      ${navi("#/admin/bans", "🚫", "Bannis", "Bannir / débannir un joueur (comptes en ligne)")}
+      ${navi("#/admin/export", "📤", "Exporter", "Parties en JSON ou CSV, réglages")}
+      ${navi("#/admin/securite", "🛡️", "Sécurité et journal", "Verrouillage auto, historique des actions")}
+      ${navi("#/admin/danger", "⚠️", "Zone dangereuse", "Export de tous les comptes, import, suppression totale")}
       ${log.length ? `<button class="btn" data-a="admundo">↩️ Annuler la dernière modification (${E(last.label || last.key || "")})</button>` : ""}</section>
       <section class="card"><button class="btn danger" data-a="admlock">🔒 Verrouiller sur cet appareil</button><p class="hint">Oublie le code ici : il faudra le retaper pour revenir.</p></section>`;
   }
+  const TN = { bronze: "Bronze", argent: "Argent", or: "Or", platine: "Platine", emeraude: "Émeraude", diamant: "Diamant", maitre: "Maître", apex: "Apex", divin: "Divin", ultime: "Ultime" };
+  function bonusPage() {
+    const AF = window.AvFrame || { TIERS: [], LT: [] }, sel = (id, cur, opts) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${E(v)}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${E(t)}</option>`).join("")}</select>`;
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🎛️ Bonus d'affichage</h1><h2>👁️ Ce que je vois en plus</h2>
+      ${sw("succes", "🏆", "Tous les succès", "débloqués à l'affichage (marqués 🛠)")}${sw("lvl", "🧬", "Niveau Aventure", "maximum, ou le niveau que tu choisis ci-dessous")}${sw("gloire", "⭐", "Rang de Gloire", "maximum, ou le rang choisi ; seul le titre change")}${sw("quetes", "📜", "Quêtes accomplies", "du jour et de la semaine")}${sw("titres", "🎖️", "Tous les titres", "équipables ; jamais montrés aux autres")}
+      <p class="hint">Ce sont des habillages : tes vraies stats, ton vrai classement et tes sauvegardes restent exacts.</p></section>
+      <section class="card"><h2>🎚️ Mes choix (au lieu du maximum)</h2>
+      <label class="admlab">🧬 Niveau Aventure (1 à ${window.AV_MAXL || 150})<input type="number" id="admLvl" min="1" max="${window.AV_MAXL || 150}" inputmode="numeric" placeholder="Auto = maximum" value="${val("lvl") >= 1 ? val("lvl") : ""}"></label>
+      <label class="admlab">⭐ Rang de Gloire${sel("admGl", Number.isInteger(val("gl")) ? val("gl") : "", [["", "Auto = maximum"], ...Core.LEVELS.map((l, i) => [i, l[2] + " " + l[1] + " · " + l[0] + " pts"])])}</label>
+      <label class="admlab">🔵 Cadre de ligue (anneau proche)${sel("admFrl", val("frl"), [["", "Auto"], ["none", "Aucun"], ...AF.TIERS.map(t => [t[1], TN[t[1]] || t[1]])])}</label>
+      <label class="admlab">🟣 Cadre de niveau (anneau extérieur)${sel("admFrn", val("frn"), [["", "Auto"], ["0", "Aucun"], ...AF.LT.map((t, i) => [String(i + 1), "Palier " + (i + 1) + " · Niv. " + t[0] + "+"])])}</label>
+      <button class="btn main" data-a="admsetv">✅ Appliquer mes choix</button> <button class="btn" data-a="admresetv">↺ Tout en automatique</button>
+      <p class="hint">Le niveau et le rang ne comptent que si leur interrupteur ci-dessus est activé. Les cadres s'appliquent même sans. Regarde le résultat sur l'accueil et ton profil.</p></section>`;
+  }
   function partiesPage() {
-    const mineIds = new Set(Core._lp().map(p => p.id)), l = (Core.hist || []).slice().sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 80);
-    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🎲 Mes parties</h1><p class="hint">Touche une partie pour la modifier. Les parties qui viennent d'un autre compte (🔒) ne sont jamais modifiées.</p></section>
+    ST.draft = null;
+    const q = K(ST.q || ""), mineIds = new Set(Core._lp().map(p => p.id)), all = (Core.hist || []).slice().sort((a, b) => new Date(b.date) - new Date(a.date)),
+      f = q ? all.filter(p => K([p.jeu, (p.joueurs || []).join(" "), dFr(p.date)].join(" ")).includes(q)) : all, l = f.slice(0, 80);
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🎲 Mes parties</h1><p class="hint">Touche une partie pour la modifier ou la supprimer. Les parties qui viennent d'un autre compte (🔒) ne sont jamais modifiées.</p>
+      <input id="admQ" placeholder="Chercher (jeu, joueur, date)" value="${E(ST.q || "")}" autocapitalize="off"><button class="btn" data-a="admsearch">🔎 Chercher</button>
+      <p class="hint">${f.length} partie${f.length > 1 ? "s" : ""}${f.length > 80 ? " (80 affichées : précise la recherche)" : ""}</p></section>
       <section class="card nav">${l.map(p => mineIds.has(p.id) ? `<a href="#/admin/partie/${encodeURIComponent(p.id)}"><i>${p.emoji || "🎲"}</i><span>${E(p.jeu)}<small>${dFr(p.date)} · ${E((p.joueurs || []).join(", "))}${p.fini ? "" : " · en cours"}</small></span><u>›</u></a>` : `<div class="row"><span>🔒 ${p.emoji || ""} ${E(p.jeu)}<small style="display:block;opacity:.7">${dFr(p.date)} · autre compte</small></span></div>`).join("") || "<p class='empty'><small>Aucune partie.</small></p>"}</section>`;
   }
+  // ----- joueurs -----
+  const myGames = () => Core._lp();
+  const hasP = (p, nom) => (p.joueurs || []).some(j => K(j) === K(nom));
+  function playersPage() {
+    const m = new Map(); myGames().forEach(p => (p.joueurs || []).forEach(j => { const k = K(j); if (!k) return; const e = m.get(k) || { nom: j, n: 0 }; e.n++; m.set(k, e); }));
+    const l = [...m.values()].sort((a, b) => b.n - a.n || a.nom.localeCompare(b.nom, "fr")), q = K(ST.pq || ""), f = q ? l.filter(x => K(x.nom).includes(q)) : l;
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>👥 Joueurs</h1><p class="hint">Les joueurs de tes parties. Touche-en un pour le renommer, le fusionner avec un autre ou supprimer ses parties.</p>
+      <input id="admPq" placeholder="Chercher un joueur" value="${E(ST.pq || "")}" autocapitalize="off"><button class="btn" data-a="admpsearch">🔎 Chercher</button></section>
+      <section class="card nav">${f.slice(0, 80).map(x => navi("#/admin/joueur/" + encodeURIComponent(x.nom), "👤", E(x.nom), x.n + " partie" + (x.n > 1 ? "s" : ""))).join("") || "<p class='empty'><small>Aucun joueur.</small></p>"}</section>`;
+  }
+  function playerPage(nom) {
+    const g = myGames().filter(p => hasP(p, nom)), names = [...new Set(myGames().flatMap(p => p.joueurs || []))].filter(n => K(n) !== K(nom)).sort((a, b) => a.localeCompare(b, "fr"));
+    if (!g.length) return `${back("#/admin/joueurs", "Joueurs")}<section class="card"><h1>👤 ${E(nom)}</h1><p>Aucune partie de ce joueur dans tes données.</p></section>`;
+    return `${back("#/admin/joueurs", "Joueurs")}<section class="card"><h1>👤 ${E(nom)}</h1>${noteNas()}<p class="hint">${g.length} partie${g.length > 1 ? "s" : ""} dans tes données.${mine(nom) ? " ⚠️ C'est ton nom de profil : change-le aussi dans ton profil si tu le renommes." : ""}</p>
+      <label class="admlab">Nouveau nom<input id="admRen" list="admNames" value="${E(nom)}" autocapitalize="off"></label><datalist id="admNames">${names.map(n => `<option value="${E(n)}">`).join("")}</datalist>
+      <p class="hint">Si le nom existe déjà, les deux joueurs sont <b>fusionnés</b>. Une partie où les deux jouent ensemble est laissée telle quelle. Les records « best.… » et les favoris ne sont pas renommés.</p>
+      <button class="btn main" data-a="admren" data-v="${E(nom)}">✏️ Renommer / fusionner</button></section>
+      <section class="card"><h2>🗑️ Supprimer</h2><p class="hint">Supprime ses ${g.length} partie${g.length > 1 ? "s" : ""} entières (les autres joueurs de ces parties perdent aussi ces parties). Annulable juste après avec ↩️.</p>
+      <button class="btn danger" data-a="admdelp" data-v="${E(nom)}">🗑️ Supprimer ses parties</button></section>`;
+  }
+  // ----- bannissements (comptes en ligne Supabase) -----
+  const cloudOn = () => { try { return typeof Cloud !== "undefined" && Cloud.active(); } catch (e) { return false; } };
+  const myUid = () => { try { return (Cloud.session() || {}).uid || ""; } catch (e) { return ""; } };
+  function bansPage() {
+    const back1 = back("#/admin", "Mode admin");
+    if (!cloudOn()) return `${back1}<section class="card"><h1>🚫 Bannis</h1><p>Le bannissement agit sur les <b>comptes en ligne</b> (Supabase). Connecte-toi à ton compte (Plus › Mon compte) pour l'utiliser.</p></section>`;
+    if (ST.isAdmin === undefined && !ST.adLoading) { ST.adLoading = true; (async () => { try { const r = await Cloud.rest("GET", "admins?select=user_id"); ST.isAdmin = !!(r && r.length); ST.adErr = ""; await Cloud.loadBans(); } catch (e) { ST.isAdmin = false; ST.adErr = String(e.message || e).slice(0, 160); } ST.adLoading = false; if (/^#\/admin\/bans/.test(location.hash)) draw(); })(); }
+    if (ST.isAdmin === undefined) return `${back1}<section class="card"><h1>🚫 Bannis</h1><p>⏳ Vérification…</p></section>`;
+    if (!ST.isAdmin) return `${back1}<section class="card"><h1>🚫 Bannis</h1><p>Ton compte n'est pas encore déclaré <b>administrateur</b> dans Supabase${ST.adErr ? " (ou le SQL à jour n'a pas été lancé : " + E(ST.adErr) + ")" : ""}.</p>
+      <p class="hint">1. Renvoie les fichiers sur GitHub, puis colle le nouveau <b>supabase.sql</b> dans Supabase › SQL Editor › Run.<br>2. Lance ensuite cette ligne (une seule fois) :</p>
+      <textarea class="admta" rows="3" readonly onclick="this.select()">insert into public.admins (user_id) values ('${E(myUid())}') on conflict do nothing;</textarea>
+      <button class="btn" data-a="admbanrecheck">🔄 Revérifier</button></section>`;
+    const bans = Cloud.bans || [], q = K(ST.bq || ""), me = myUid(), ids = new Set(bans.map(b => b.user_id));
+    const pl = (Cloud.board || []).filter(p => p.user_id !== me && !ids.has(p.user_id) && (!q || K(p.pseudo || "").includes(q))).sort((a, b) => String(a.pseudo).localeCompare(String(b.pseudo), "fr"));
+    return `${back1}<section class="card"><h1>🚫 Bannis <small>(${bans.length})</small></h1>${bans.map(b => `<div class="row"><span>🚫 <b>${E(b.pseudo || "?")}</b><small style="display:block;opacity:.7">${b.banned_at ? dFr(b.banned_at) : ""}${b.reason ? " · " + E(b.reason) : ""}</small></span><button class="btn" data-a="admunban" data-v="${E(b.user_id)}">Débannir</button></div>`).join("") || "<p class='empty'><small>Personne n'est banni.</small></p>"}
+      <button class="btn" data-a="admbanrecheck">🔄 Actualiser</button></section>
+      <section class="card"><h2>➕ Bannir un joueur</h2>
+      <p class="hint">Un joueur banni ne peut plus <b>écrire</b> (parties, profil, réglages), disparaît du classement et ses parties ne sont plus lisibles par les autres. Il voit un message. Il peut être débanni à tout moment.</p>
+      <input id="admReason" placeholder="Motif (facultatif, visible par lui)" maxlength="120" autocapitalize="off">
+      <input id="admBq" placeholder="Chercher un pseudo" value="${E(ST.bq || "")}" autocapitalize="off"><button class="btn" data-a="admbansearch">🔎 Chercher</button>
+      ${pl.slice(0, 40).map(p => `<div class="row"><span>${E(p.avatar && p.avatar.length < 5 ? p.avatar : "👤")} <b>${E(p.pseudo || "?")}</b></span><button class="btn danger" data-a="admban" data-v="${E(p.user_id)}">🚫 Bannir</button></div>`).join("") || "<p class='empty'><small>Aucun joueur.</small></p>"}
+      ${pl.length > 40 ? `<p class="hint">${pl.length - 40} autres : précise la recherche.</p>` : ""}</section>`;
+  }
+  // ----- visiteurs du site : qui a ouvert l'appli (serveur NAS, jeton) + comptes en ligne (Supabase) ; ban / déban -----
+  const VS = { tok: "", list: null, bans: [], err: "", busy: false, off: 0, q: "" };
+  const nasApi = async (p, method, body) => {
+    const r = await fetch(p, { method, headers: { "Content-Type": "application/json", "X-Admin-Token": VS.tok, "X-Visitor": Core.vid() }, body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 403 || r.status === 429) VS.tok = ""; throw new Error(d.error || ("Erreur " + r.status)); } return d;
+  };
+  const loadVisitors = async () => {
+    VS.busy = true; VS.err = "";
+    try { const d = await nasApi("api/admin/visitors", "GET"); VS.list = d.visitors || []; VS.bans = d.bans || []; VS.off = (d.now || Date.now()) - Date.now(); }
+    catch (e) { VS.err = String(e.message || e).slice(0, 160); VS.list = null; }
+    VS.busy = false; if (/^#\/admin\/visiteurs/.test(location.hash)) draw();
+  };
+  const ago = t => { const m = Math.max(0, Math.round((Date.now() + VS.off - t) / 60000)); return m < 1 ? "à l'instant" : m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " j"; };
+  // --- Supabase : visiteurs (comptes et sans compte) enregistrés par la fonction ping_visit() ---
+  const SV = { list: null, err: "", busy: false, q: "" };
+  const agoI = t => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? "à l'instant" : m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " j"; };
+  const loadSV = async () => {
+    SV.busy = true; SV.err = "";
+    try { SV.list = (await Cloud.rest("GET", "visiteurs?select=vid,user_id,pseudo,dev,ip,first,last,n,banned,reason&order=last.desc&limit=500")) || []; await Cloud.loadBans(); }
+    catch (e) { SV.list = null; SV.err = /relation|visiteurs|42P01|404/i.test(String(e.message)) ? "La table « visiteurs » n'existe pas encore : colle le nouveau supabase.sql dans Supabase › SQL Editor › Run." : String(e.message || e).slice(0, 160); }
+    SV.busy = false; if (/^#\/admin\/visiteurs/.test(location.hash)) draw();
+  };
+  function visitorsPage() {
+    const back1 = back("#/admin", "Mode admin");
+    if (cloudOn() && ST.isAdmin === undefined && !ST.adLoading) { ST.adLoading = true; (async () => { try { const r = await Cloud.rest("GET", "admins?select=user_id"); ST.isAdmin = !!(r && r.length); ST.adErr = ""; await Cloud.loadBans(); } catch (e) { ST.isAdmin = false; ST.adErr = String(e.message || e).slice(0, 160); } ST.adLoading = false; if (/^#\/admin\/visiteurs/.test(location.hash)) { if (ST.isAdmin) loadSV(); draw(); } })(); }
+    if (cloudOn() && ST.isAdmin && SV.list === null && !SV.busy && !SV.err) loadSV();
+    // --- A. Supabase
+    let sb;
+    if (!cloudOn()) sb = `<p class="hint">Connecte-toi à ton compte administrateur (Plus › Mon compte) : la liste des visiteurs est stockée dans Supabase.</p>`;
+    else if (ST.isAdmin === undefined) sb = `<p>⏳ Vérification…</p>`;
+    else if (!ST.isAdmin) sb = `<p class="hint">Ton compte n'est pas encore déclaré <b>administrateur</b> dans Supabase. Voir <a href="#/admin/bans">🚫 Bannis</a> : la ligne SQL à lancer s'y trouve.</p>`;
+    else if (!SV.list) sb = `<p>${SV.busy ? "⏳ Chargement…" : "⚠️ " + E(SV.err || "—")}</p><button class="btn" data-a="admsvrefresh">🔄 Réessayer</button>`;
+    else {
+      const q = K(SV.q || ""), t0 = Date.now() - 86400000, all = SV.list, rows = all.filter(v => !q || K((v.pseudo || "") + " " + (v.dev || "") + " " + (v.ip || "")).includes(q)), mine = Core.vid();
+      const today = all.filter(v => Date.parse(v.last) > t0).length, acc = all.filter(v => v.user_id).length;
+      sb = `<p class="hint">${all.length} appareil${all.length > 1 ? "s" : ""} · ${acc} avec compte · ${today} vu${today > 1 ? "s" : ""} dans les dernières 24 h · ${all.filter(v => v.banned).length} banni${all.filter(v => v.banned).length > 1 ? "s" : ""}. Le suivi commence quand chaque appareil ouvre l'appli à jour. Un visiteur sans compte qui efface les données de son navigateur change d'identifiant.</p>
+        <input id="admSr" placeholder="Motif du ban (facultatif, visible par lui)" maxlength="120" autocapitalize="off">
+        <input id="admSq" placeholder="Chercher (pseudo, appareil, IP)" value="${E(SV.q || "")}" autocapitalize="off"><button class="btn" data-a="admsvsearch">🔎</button> <button class="btn" data-a="admsvrefresh">🔄 Actualiser</button>
+        ${rows.slice(0, 80).map(v => { const me = v.vid === mine || (v.user_id && v.user_id === myUid()), onl = Date.now() - Date.parse(v.last) < 300000; return `<div class="row"><span>${onl ? "🟢" : "⚪"} <b>${E(v.pseudo || "Sans compte")}</b>${me ? " (toi)" : ""}${v.banned ? " 🚫" : ""}<small style="display:block;opacity:.7">${E(v.dev || "?")} · vu il y a ${agoI(v.last)} · ${v.n || 1} visite${(v.n || 1) > 1 ? "s" : ""} · 1re : ${dFr(v.first)}${v.ip ? "<br>IP " + E(v.ip) : ""}${v.banned && v.reason ? "<br>Motif : " + E(v.reason) : ""}</small></span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap">${me ? "" : v.banned ? `<button class="btn" data-a="admsvunban" data-v="${E(v.vid)}">Débannir</button>` : `<button class="btn danger" data-a="admsvban" data-v="${E(v.vid)}">🚫 Bannir</button>`}${me ? "" : `<button class="btn" data-a="admsvforget" data-v="${E(v.vid)}" title="Oublier (efface la ligne)">🗑️</button>`}</span></div>`; }).join("") || "<p class='empty'><small>Aucun visiteur.</small></p>"}
+        ${rows.length > 80 ? `<p class="hint">${rows.length - 80} autres : précise la recherche.</p>` : ""}
+        <p class="hint">Bannir un visiteur AVEC compte bloque son compte : il ne peut plus écrire, disparaît du classement et voit ton motif (la base de données refuse, pas seulement l'appli). Un visiteur SANS compte ne peut déjà rien écrire : le ban affiche seulement le bandeau et le marque ici.</p>`;
+    }
+    // --- B. serveur NAS (seulement si tu utilises un NAS)
+    let nas;
+    if (!VS.tok) nas = `<p class="hint">Liste de tous les appareils qui ont ouvert le site sur ton serveur NAS (identifiant anonyme, appareil, dernière visite, adresse IP). Il faut le jeton <b>ADMIN_TOKEN</b> du serveur (il n'est jamais enregistré).</p>
+      ${VS.err ? `<p class="hint">⚠️ ${E(VS.err)}</p>` : ""}<input id="admVtok" type="password" autocomplete="off" autocapitalize="off" placeholder="Jeton ADMIN_TOKEN du serveur"><button class="btn main" data-a="admvok">🔓 Afficher les visiteurs</button>`;
+    else if (!VS.list) nas = `<p>${VS.busy ? "⏳ Chargement…" : "—"}</p>`;
+    else {
+      const q = K(VS.q || ""), t0 = Date.now() + VS.off - 86400000, bset = new Set(VS.bans.map(b => b.key));
+      const all = VS.list, rows = all.filter(v => !q || K((v.pseudo || "") + " " + (v.dev || "") + " " + (v.ip || "")).includes(q));
+      nas = `<p class="hint">${all.length} visiteur${all.length > 1 ? "s" : ""} · ${all.filter(v => v.last > t0).length} vu${all.filter(v => v.last > t0).length > 1 ? "s" : ""} aujourd'hui · ${VS.bans.length} ban${VS.bans.length > 1 ? "s" : ""}. Un appareil = un identifiant anonyme : si la personne efface les données de son navigateur, elle change d'identifiant (bannis alors aussi son adresse IP).</p>
+        <input id="admVr" placeholder="Motif du ban (facultatif, visible par lui)" maxlength="120" autocapitalize="off">
+        <input id="admVq" placeholder="Chercher (pseudo, appareil, IP)" value="${E(VS.q || "")}" autocapitalize="off"><button class="btn" data-a="admvsearch">🔎</button> <button class="btn" data-a="admvrefresh">🔄 Actualiser</button> <button class="btn" data-a="admvlock">🔒 Oublier le jeton</button>
+        ${rows.slice(0, 60).map(v => { const ban = v.banned || bset.has(v.vid); return `<div class="row"><span>${Date.now() + VS.off - v.last < 300000 ? "🟢" : "⚪"} <b>${E(v.pseudo || "Anonyme")}</b>${v.me ? " (toi)" : ""}${ban ? " 🚫" : ""}<small style="display:block;opacity:.7">${E(v.dev || "?")} · vu il y a ${ago(v.last)} · ${v.n || 1} visite${(v.n || 1) > 1 ? "s" : ""} · 1re : ${dFr(v.first)}<br>IP ${E(v.ip || "?")}</small></span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap">${v.me ? "" : ban ? `<button class="btn" data-a="admvunban" data-v="${E(v.vid)}">Débannir</button>` : `<button class="btn danger" data-a="admvban" data-v="${E(v.vid)}">🚫 Bannir</button><button class="btn danger" data-a="admvbanip" data-v="${E(v.vid)}">🚫+IP</button>`}<button class="btn" data-a="admvforget" data-v="${E(v.vid)}" title="Oublier">🗑️</button></span></div>`; }).join("") || "<p class='empty'><small>Aucun visiteur.</small></p>"}
+        ${rows.length > 60 ? `<p class="hint">${rows.length - 60} autres : précise la recherche.</p>` : ""}
+        ${VS.bans.length ? `<h3>🚫 Bannis (${VS.bans.length})</h3>${VS.bans.map(b => `<div class="row"><span>${b.type === "ip" ? "🌐 IP " : "📱 "}<b>${E(b.label || "")}</b><small style="display:block;opacity:.7">${E(b.type === "ip" ? b.key : "appareil")}${b.reason ? " · " + E(b.reason) : ""} · ${dFr(b.t)}</small></span><button class="btn" data-a="admvunbankey" data-v="${E(b.key)}">Débannir</button></div>`).join("")}` : ""}
+        <input id="admVip" placeholder="Bannir une adresse IP précise" autocapitalize="off"><button class="btn danger" data-a="admvbanraw">🚫 Bannir cette IP</button>`;
+    }
+    // --- C. comptes en ligne (liste complète, même sans visite récente)
+    let cl;
+    if (!cloudOn()) cl = `<p class="hint">Connecte-toi à ton compte (Plus › Mon compte) pour voir et gérer les comptes en ligne.</p>`;
+    else if (ST.isAdmin === undefined) cl = `<p>⏳ Vérification…</p>`;
+    else if (!ST.isAdmin) cl = `<p class="hint">Ton compte n'est pas encore déclaré administrateur dans Supabase : voir <a href="#/admin/bans">🚫 Bannis</a>.</p>`;
+    else {
+      const me = myUid(), ids = new Set((Cloud.bans || []).map(b => b.user_id)), pl = (Cloud.board || []).filter(p => p.user_id !== me).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      cl = `<p class="hint">${(Cloud.board || []).length + (Cloud.bans || []).length} compte${(Cloud.board || []).length + (Cloud.bans || []).length > 1 ? "s" : ""} · « vu » = dernière ouverture de l'appli par ce joueur (au plus 1 mise à jour par jour).</p>
+        <input id="admReason" placeholder="Motif du ban (facultatif, visible par lui)" maxlength="120" autocapitalize="off">
+        ${(Cloud.bans || []).map(b => `<div class="row"><span>🚫 <b>${E(b.pseudo || "?")}</b><small style="display:block;opacity:.7">banni ${b.banned_at ? dFr(b.banned_at) : ""}${b.reason ? " · " + E(b.reason) : ""}</small></span><button class="btn" data-a="admunban" data-v="${E(b.user_id)}">Débannir</button></div>`).join("")}
+        ${pl.filter(p => !ids.has(p.user_id)).slice(0, 80).map(p => `<div class="row"><span>${E(p.avatar && p.avatar.length < 5 ? p.avatar : "👤")} <b>${E(p.pseudo || "?")}</b><small style="display:block;opacity:.7">vu ${p.updated_at ? dFr(p.updated_at) : "?"}${p.stats && p.stats.lvl ? " · Niv. " + E(String(p.stats.lvl)) : ""}</small></span><button class="btn danger" data-a="admban" data-v="${E(p.user_id)}">🚫 Bannir</button></div>`).join("") || "<p class='empty'><small>Aucun autre compte.</small></p>"}`;
+    }
+    return `${back1}<section class="card"><h1>🌐 Visiteurs</h1><p class="hint">Qui a ouvert le site, et qui est banni. Réservé à ton compte administrateur Supabase.</p></section>
+      <section class="card"><h2>☁️ Visiteurs (Supabase)</h2>${sb}</section>
+      ${Core.server === true && !cloudOn() ? `<section class="card"><h2>🖥️ Serveur NAS</h2>${nas}</section>` : ""}
+      <details class="card"><summary><b>👥 Tous les comptes</b></summary>${cl}</details>`;
+  }
+  // ----- connexion Supabase : état, test de chaque brique, réglage de l'adresse et de la clé -----
+  const CX = { res: null, busy: false };
+  const CXK = "sm_cloud_cfg";
+  const runChecks = async () => {
+    CX.busy = true; const out = []; const add = (ok, t, hint) => out.push({ ok, t, hint });
+    const c = (typeof Cloud !== "undefined" && Cloud.cfg && Cloud.cfg()) || null;
+    add(!!c, "Adresse et clé Supabase", c ? c.url.replace(/^https?:\/\//, "") : "Remplis le formulaire ci-dessous (ou config.js sur GitHub).");
+    if (c) {
+      add(!!Cloud.session(), "Connecté à ton compte", Cloud.session() ? Cloud.pseudo() : "Plus › Mon compte : connecte-toi avec ton compte administrateur.");
+      const t = async (label, fn, hint) => { try { const r = await fn(); add(true, label, typeof r === "string" ? r : ""); return r; } catch (e) { add(false, label, hint + " (" + String(e.message || e).slice(0, 100) + ")"); return null; } };
+      if (Cloud.session()) {
+        await t("Base joignable (profils)", () => Cloud.rest("GET", "profiles?select=user_id&limit=1").then(() => ""), "Vérifie l'adresse / la clé, et que supabase.sql a été lancé.");
+        const ad = await t("Compte administrateur", async () => { const r = await Cloud.rest("GET", "admins?select=user_id"); if (!(r && r.length)) throw new Error("pas admin"); return "oui"; }, "Lance dans le SQL Editor : insert into public.admins (user_id) values ('" + myUid() + "') on conflict do nothing;");
+        await t("Table des bannis", () => Cloud.rest("GET", "bans?select=user_id&limit=1").then(() => ""), "Relance supabase.sql.");
+        if (ad) await t("Table des visiteurs", () => Cloud.rest("GET", "visiteurs?select=vid&limit=1").then(() => ""), "Relance le nouveau supabase.sql (v2.20.0).");
+      }
+      await t("Fonction de visite (ping_visit)", async () => { const tok = Cloud.session() ? await Cloud.token() : c.key; const r = await fetch(c.url + "/rest/v1/rpc/ping_visit", { method: "POST", headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + tok }, body: JSON.stringify({ p_vid: Core.vid(), p_dev: devName() }) }); if (!r.ok) throw new Error(r.status); return ""; }, "Relance le nouveau supabase.sql (v2.20.0).");
+    }
+    CX.res = out; CX.busy = false; if (/^#\/admin\/connexion/.test(location.hash)) draw();
+  };
+  function connexionPage() {
+    if (!CX.res && !CX.busy) runChecks();
+    const cur = (() => { try { return JSON.parse(localStorage.getItem(CXK)) || {}; } catch (e) { return {}; } })(), fixed = (() => { try { return (window.SM_CLOUD && window.SM_CLOUD.url) || ""; } catch (e) { return ""; } })();
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🔌 Connexion</h1><p class="hint">Test de chaque brique du lien avec Supabase (hébergé sur GitHub Pages, pas de serveur).</p>
+      ${CX.res ? CX.res.map(r => `<div class="row"><span>${r.ok ? "✅" : "❌"} <b>${E(r.t)}</b>${r.hint ? `<small style="display:block;opacity:.75">${E(r.hint)}</small>` : ""}</span></div>`).join("") : "<p>⏳ Test en cours…</p>"}
+      <button class="btn" data-a="admcxrun">🔄 Retester</button></section>
+      <section class="card"><h2>⚙️ Adresse et clé Supabase</h2><p class="hint">${fixed ? "Déjà réglées dans config.js (GitHub) : " + E(fixed.replace(/^https?:\/\//, "")) + ". Ce formulaire sert seulement sur cet appareil." : "Réglage gardé sur cet appareil. Pour tous les appareils, mets-les dans server/public/config.js sur GitHub."} Colle la clé « anon / publishable », <b>jamais</b> la clé service_role.</p>
+      <input id="admCxUrl" placeholder="https://xxxx.supabase.co" value="${E(cur.url || "")}" autocapitalize="off" spellcheck="false"><input id="admCxKey" placeholder="Clé anon / publishable" value="${E(cur.key || "")}" autocapitalize="off" spellcheck="false">
+      <button class="btn main" data-a="admcxsave">💾 Enregistrer</button> <button class="btn" data-a="admcxclear">🗑️ Effacer</button></section>
+      <section class="card"><h2>🧰 À renvoyer sur GitHub après chaque mise à jour</h2><p class="hint">Tout le dossier <b>server/public</b> (sauf supabase.sql et LISEZ-MOI-COMPTES.txt, qui ne doivent PAS y être), puis colle <b>supabase.sql</b> (racine) dans Supabase › SQL Editor › Run, et rouvre l'appli 2 fois.</p></section>`;
+  }
+  Object.assign(ACTIONS, {
+    admcxrun: () => { CX.res = null; draw(); },
+    admcxsave: () => { const u = num("admCxUrl").trim().replace(/\/+$/, ""), k = num("admCxKey").trim(); if (!/^https:\/\/[\w.-]+\.supabase\.(co|in)$/i.test(u)) return alert("L'adresse doit ressembler à https://xxxx.supabase.co"); if (k.length < 20 || /service_role/i.test(k) || (k.split(".").length === 3 && /"role"\s*:\s*"service_role"/.test((() => { try { return atob(k.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")); } catch (e) { return ""; } })()))) return alert("Clé invalide ou clé service_role (interdit)."); try { localStorage.setItem(CXK, JSON.stringify({ url: u, key: k })); } catch (e) { } jr("🔌 Connexion Supabase réglée sur cet appareil"); FX.toast("✅ Enregistré : l'appli va se recharger"); setTimeout(() => location.reload(), 700); },
+    admcxclear: () => { if (!confirm("Effacer le réglage Supabase de cet appareil ?")) return; try { localStorage.removeItem(CXK); } catch (e) { } jr("🔌 Réglage Supabase effacé"); location.reload(); }
+  });
+  // ----- zone dangereuse : tout ce qui est sensible est ICI (et refusé ailleurs si le mode admin n'est pas actif) -----
+  function dangerPage() {
+    const nas = Core.server === true;
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>⚠️ Zone dangereuse</h1><p class="hint">Ces actions sont réservées au mode admin : elles n'existent plus dans les pages publiques, et l'appli les refuse si le mode admin n'est pas actif. Chacune est inscrite au journal.</p>${noteNas()}</section>
+      ${cloudOn() ? `<section class="card"><h2>🗄️ Exporter TOUT</h2><p class="hint">Un seul fichier : parties et profils de tous les comptes, avec les succès. Données personnelles des autres joueurs : garde le fichier pour toi. Lecture seule.</p><button class="btn" data-a="exportall">🗄️ Exporter tous les comptes</button></section>` : ""}
+      <section class="card"><h2>📥 Importer une sauvegarde</h2><p class="hint">Ajoute des parties à ton historique (ça peut fausser tes stats et le classement : c'est pour ça que c'est ici).</p>
+      <label for="importFile" class="btn">📥 Choisir un fichier de sauvegarde</label><input id="importFile" type="file" accept=".json,application/json" hidden></section>
+      <section class="card danger"><h2>🗑️ Supprimer toutes les parties</h2><p class="hint">Définitif. Une sauvegarde JSON est téléchargée automatiquement juste avant. Tu dois taper SUPPRIMER pour confirmer.${nas ? " Sur le NAS, le jeton ADMIN_TOKEN du serveur est aussi demandé." : ""}</p>
+      <button class="btn danger" data-a="wipe">🗑️ Supprimer toutes les parties</button></section>`;
+  }
+  // ----- export -----
+  function exportPage() {
+    const n = myGames().length;
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>📤 Exporter</h1><p class="hint">Un fichier est téléchargé sur cet appareil. Rien n'est envoyé ailleurs. ${n} partie${n > 1 ? "s" : ""} dans tes données.</p>
+      <button class="btn main" data-a="admexp" data-v="json">🎲 Mes parties (JSON, sauvegarde complète)</button>
+      <button class="btn" data-a="admexp" data-v="csv">📊 Mes parties (CSV, pour un tableur)</button>
+      <button class="btn" data-a="admexp" data-v="data">🗄️ Réglages et records (JSON)</button></section>`;
+  }
+  const dl = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); };
+  // ----- sécurité -----
+  const hm = t => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  function securityPage() {
+    const m = alMin(), t = tries(), j = rdJr().slice().reverse().slice(0, 40);
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🛡️ Sécurité</h1>
+      <label class="admlab">⏱️ Verrouillage automatique<select id="admAl">${[[0, "Jamais"], [5, "Après 5 min d'inactivité"], [15, "Après 15 min"], [30, "Après 30 min"], [60, "Après 1 h"], [240, "Après 4 h"]].map(([v, tx]) => `<option value="${v}" ${m === v ? "selected" : ""}>${tx}</option>`).join("")}</select></label>
+      <button class="btn main" data-a="admsetal">✅ Enregistrer</button> <button class="btn danger" data-a="admlock">🔒 Verrouiller maintenant</button>
+      <p class="hint">Le verrouillage oublie le code sur cet appareil. ${t.n ? `Essais ratés en cours : ${t.n}.` : "Aucun essai raté en cours."}</p>
+      <p class="hint">Pour changer le code : <code>node outils/code-admin.js "nouveau code"</code> (voir LISEZ-MOI-ADMIN.txt). Cela déconnecte tous les appareils.</p></section>
+      <section class="card"><h2>📒 Journal des actions</h2><p class="hint">Gardé sur cet appareil seulement (100 lignes max).</p>
+      ${j.map(e => `<div class="row"><span><small style="opacity:.7">${hm(e.t)}</small> ${E(e.x)}</span></div>`).join("") || "<p class='empty'><small>Rien pour l'instant.</small></p>"}
+      ${j.length ? `<button class="btn" data-a="admclearjr">🧹 Vider le journal</button>` : ""}</section>`;
+  }
+  // éditeur visuel : tableau joueurs x manches (le texte JSON reste disponible en « mode avancé »)
+  const jclone = o => JSON.parse(JSON.stringify(o));
+  const toLocal = iso => { const d = new Date(iso); if (isNaN(d)) return ""; const z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "T" + z(d.getHours()) + ":" + z(d.getMinutes()); };
+  function draft(id) { if (!ST.draft || ST.draft.id !== id) { const p = Core._lp().find(x => x.id === id); ST.draft = p ? { id, p: jclone(p) } : null; } return ST.draft; }
+  function grab() {   // recopie ce qui est tapé dans le brouillon avant toute action
+    const d = ST.draft; if (!d) return; const p = d.p;
+    document.querySelectorAll("input[data-adm-n]").forEach(el => { p.joueurs[+el.dataset.admN] = el.value; });
+    document.querySelectorAll("input[data-adm-c]").forEach(el => { const r = +el.dataset.admR, c = +el.dataset.admC; if (p.manches[r]) p.manches[r][c] = el.value === "" ? 0 : (Number.isFinite(Number(el.value)) ? Number(el.value) : el.value); });
+    const dt = document.getElementById("admDate"); if (dt && dt.value) { const x = new Date(dt.value); if (!isNaN(x)) p.date = x.toISOString(); }
+  }
   function gamePage(id) {
-    const p = Core._lp().find(x => x.id === id);
-    if (!p) return `${back("#/admin/parties", "Parties")}<section class="card"><h1>🔒 Partie introuvable</h1><p>Cette partie n'est pas dans tes données (elle appartient peut-être à un autre compte) : je ne la modifie pas.</p></section>`;
+    const d = draft(id);
+    if (!d) return `${back("#/admin/parties", "Parties")}<section class="card"><h1>🔒 Partie introuvable</h1><p>Cette partie n'est pas dans tes données (elle appartient peut-être à un autre compte) : je ne la modifie pas.</p></section>`;
+    const p = d.p; let tot = []; try { tot = Core.totals(p); } catch (e) { }
     return `${back("#/admin/parties", "Parties")}<section class="card"><h1>✏️ ${p.emoji || ""} ${E(p.jeu)}</h1>${noteNas()}
-      <p class="hint">Modifie le texte puis enregistre. L'identifiant (id) ne peut pas changer. Chaque manche = un nombre par joueur, dans l'ordre. Tu pourras annuler (↩️) juste après.</p>
-      <textarea id="admGame" class="admta" rows="18" spellcheck="false" autocapitalize="off">${E(JSON.stringify(p, null, 2))}</textarea>
-      <button class="btn main" data-a="admsave" data-v="${E(id)}">💾 Enregistrer</button></section>`;
+      <p class="hint">Change un nom ou un score, ajoute ou supprime une manche, puis enregistre. Tu pourras annuler (↩️) juste après.</p>
+      <div style="overflow-x:auto"><table class="admgrid"><thead><tr><th>#</th>${p.joueurs.map((n, c) => `<th><input data-adm-n="${c}" value="${E(n)}" aria-label="Joueur ${c + 1}"></th>`).join("")}<th></th></tr></thead>
+      <tbody>${p.manches.map((m, r) => `<tr><td>${r + 1}</td>${p.joueurs.map((_, c) => `<td><input type="number" inputmode="decimal" step="any" data-adm-r="${r}" data-adm-c="${c}" value="${E(m[c] == null ? 0 : m[c])}" aria-label="Manche ${r + 1}, joueur ${c + 1}"></td>`).join("")}<td><button class="btn" data-a="admdelm" data-v="${r}" aria-label="Supprimer la manche ${r + 1}">🗑️</button></td></tr>`).join("")}
+      ${tot.length === p.joueurs.length ? `<tr class="admtot"><td>Σ</td>${tot.map(v => `<td><b>${E(v)}</b></td>`).join("")}<td></td></tr>` : ""}</tbody></table></div>
+      <button class="btn" data-a="admaddm">➕ Ajouter une manche</button>
+      <label class="admlab">Date et heure<input type="datetime-local" id="admDate" value="${toLocal(p.date)}"></label>
+      <button class="sw ${p.fini ? "on" : ""}" data-a="admtogfini" role="switch" aria-checked="${!!p.fini}"><span>Partie terminée</span><i></i></button>
+      <button class="btn main" data-a="admsavev">💾 Enregistrer</button> <button class="btn" data-a="admreset">↺ Annuler mes changements</button> <button class="btn danger" data-a="admdelg" data-v="${E(id)}">🗑️ Supprimer la partie</button></section>
+      <section class="card"><details><summary>🧪 Mode avancé (texte JSON)</summary>
+      <p class="hint">Pour modifier autre chose que les joueurs, les scores, la date et l'état. L'identifiant (id) ne peut pas changer.</p>
+      <textarea id="admGame" class="admta" rows="14" spellcheck="false" autocapitalize="off">${E(JSON.stringify(p, null, 2))}</textarea>
+      <button class="btn main" data-a="admsave" data-v="${E(id)}">💾 Enregistrer le texte</button></details></section>`;
   }
   function dataPage() {
     const all = Core._load(), f = K(ST.f || ""), keys = Object.keys(all).filter(k => all[k] && (!f || K(k).includes(f))).sort();
@@ -162,7 +400,7 @@
   PAGES.admin = function () {
     if (!authorized()) return lockPage();
     const [s, id] = sub();
-    return s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "donnees" ? dataPage() : homePage();
+    return s === "bonus" ? bonusPage() : s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "joueurs" ? playersPage() : s === "joueur" ? playerPage(id) : s === "donnees" ? dataPage() : s === "bans" ? bansPage() : s === "visiteurs" ? visitorsPage() : s === "connexion" ? connexionPage() : s === "danger" ? dangerPage() : s === "export" ? exportPage() : s === "securite" ? securityPage() : homePage();
   };
   window.TABMAP = window.TABMAP || {}; window.TABMAP.admin = "plus";
   if (typeof NEED !== "undefined") NEED.push("admin");
@@ -179,7 +417,7 @@
   const keyEdit = (k, val) => {
     const had = Object.prototype.hasOwnProperty.call(Core._load(), k), before = had ? Core._load()[k].v : null;
     if (!logPush({ kind: "key", key: k, had, before, label: k })) return FX.toast("❌ Pas assez de place pour garder l'ancienne valeur : rien modifié.");
-    Core.set(k, val); FX.toast("✅ « " + k + " » modifié (↩️ annulable)"); draw();
+    Core.set(k, val); jr("Valeur « " + k + " » modifiée"); FX.toast("✅ « " + k + " » modifié (↩️ annulable)"); draw();
   };
 
   // ---------- actions ----------
@@ -189,13 +427,13 @@
       const t = tries(); if (t.until > Date.now()) return;
       if (msg) msg.innerHTML = "<small>⏳ Vérification…</small>"; await new Promise(r => setTimeout(r, 40));
       const ok = smHash(el.value, c.salt, c.iter) === c.hash;
-      if (!ok) { const n = (t.n || 0) + 1; try { localStorage.setItem(TRY, JSON.stringify({ n, until: n >= 5 ? Date.now() + Math.min(3600, 60 * Math.pow(2, n - 5)) * 1000 : 0 })); } catch (e) { } ST.msg = "❌ Code incorrect."; return draw(); }
+      if (!ok) { const n = (t.n || 0) + 1; try { localStorage.setItem(TRY, JSON.stringify({ n, until: n >= 5 ? Date.now() + Math.min(3600, 60 * Math.pow(2, n - 5)) * 1000 : 0 })); } catch (e) { } jr("❌ Code incorrect (essai " + n + ")"); ST.msg = "❌ Code incorrect."; return draw(); }
       try { localStorage.removeItem(TRY); } catch (e) { }
-      wr({ auth: true, on: true, h: c.hash.slice(0, 12), o: {} }); ST.msg = ""; pill(); FX.toast("🛠 Mode admin activé"); draw();
+      wr({ auth: true, on: true, h: c.hash.slice(0, 12), o: {}, seen: Date.now() }); jr("🔓 Connexion réussie"); ST.msg = ""; pill(); FX.toast("🛠 Mode admin activé"); draw();
     },
-    admtoggle: () => { const s = rd(); s.on = !s.on; wr(s); pill(); FX.toast(s.on ? "🛠 Mode admin activé" : "Mode admin désactivé"); draw(); },
-    admopt: k => { const s = rd(); s.o = s.o || {}; s.o[k] = opt(k) ? 0 : 1; wr(s); draw(); },
-    admlock: () => { if (!confirm("Verrouiller le mode admin sur cet appareil ? Il faudra retaper le code.")) return; wr({}); pill(); location.hash = "#/"; draw(); },
+    admtoggle: () => { const s = rd(); s.on = !s.on; wr(s); jr(s.on ? "Mode admin activé" : "Mode admin désactivé"); pill(); FX.toast(s.on ? "🛠 Mode admin activé" : "Mode admin désactivé"); draw(); },
+    admopt: k => { const s = rd(); s.o = s.o || {}; s.o[k] = opt(k) ? 0 : 1; wr(s); jr("Bonus « " + k + " » " + (s.o[k] ? "activé" : "désactivé")); draw(); },
+    admlock: () => { if (!confirm("Verrouiller le mode admin sur cet appareil ? Il faudra retaper le code.")) return; jr("🔒 Verrouillé"); wr({}); pill(); location.hash = "#/"; draw(); },
     admfilt: () => { const el = document.getElementById("admFilt"); ST.f = el ? el.value : ""; draw(); },
     admsave: async id => {
       const el = document.getElementById("admGame"); if (!el || !on()) return; let p;
@@ -203,7 +441,17 @@
       const err = checkGame(p, id); if (err) return alert(err);
       const old = Core._lp().find(x => x.id === id); if (!old) return alert("Cette partie n'est pas dans tes données.");
       if (!logPush({ kind: "game", id, label: old.jeu, before: old })) return alert("Pas assez de place pour garder l'ancienne version : rien n'a été modifié.");
-      await Core.save(p); FX.toast("✅ Partie modifiée (↩️ annulable)"); location.hash = "#/admin/parties"; draw();
+      await Core.save(p); jr("Partie modifiée : " + old.jeu); ST.draft = null; FX.toast("✅ Partie modifiée (↩️ annulable)"); location.hash = "#/admin/parties"; draw();
+    },
+    admaddm: () => { const d = ST.draft; if (!d) return; grab(); d.p.manches.push(d.p.joueurs.map(() => 0)); draw(); },
+    admdelm: r => { const d = ST.draft; if (!d) return; grab(); d.p.manches.splice(+r, 1); draw(); },
+    admtogfini: () => { const d = ST.draft; if (!d) return; grab(); d.p.fini = !d.p.fini; draw(); },
+    admreset: () => { ST.draft = null; draw(); },
+    admsavev: async () => {
+      const d = ST.draft; if (!d || !on()) return; grab(); const p = d.p, err = checkGame(p, d.id); if (err) return alert(err);
+      const old = Core._lp().find(x => x.id === d.id); if (!old) return alert("Cette partie n'est pas dans tes données.");
+      if (!logPush({ kind: "game", id: d.id, label: old.jeu, before: old })) return alert("Pas assez de place pour garder l'ancienne version : rien n'a été modifié.");
+      await Core.save(p); jr("Partie modifiée : " + old.jeu); ST.draft = null; FX.toast("✅ Partie modifiée (↩️ annulable)"); location.hash = "#/admin/parties"; draw();
     },
     admkeysave: k => {
       const el = [...document.querySelectorAll("textarea[data-kv]")].find(x => x.dataset.kv === k); if (!el || !on()) return; let v;
@@ -218,12 +466,158 @@
     admundo: async () => {
       const l = rdLog(), e = l.pop(); if (!e || !on()) return;
       try { localStorage.setItem(LOG, JSON.stringify(l)); } catch (er) { }
-      if (e.kind === "game" && e.before) await Core.save(e.before); else if (e.kind === "key") Core.set(e.key, e.had ? e.before : null);
-      FX.toast("↩️ Annulé : " + (e.label || e.key || "")); draw();
+      if (e.kind === "games" && Array.isArray(e.before)) { for (const g of e.before) await Core.save(g); } else if (e.kind === "game" && e.before) await Core.save(e.before); else if (e.kind === "key") Core.set(e.key, e.had ? e.before : null);
+      jr("↩️ Annulé : " + (e.label || e.key || "")); FX.toast("↩️ Annulé : " + (e.label || e.key || "")); draw();
     }
   });
 
+  // ---------- nouvelles actions (v2.16.0) ----------
+  const num = id => { const el = document.getElementById(id); return el ? el.value : ""; };
+  Object.assign(ACTIONS, {
+    admsearch: () => { ST.q = num("admQ"); draw(); },
+    admpsearch: () => { ST.pq = num("admPq"); draw(); },
+    admsetv: () => {
+      if (!on()) return; const s = rd(); s.v = {};
+      const l = parseInt(num("admLvl"), 10), mx = window.AV_MAXL || 150; if (l >= 1) s.v.lvl = Math.min(mx, l);
+      const g = parseInt(num("admGl"), 10); if (Number.isInteger(g) && Core.LEVELS[g]) s.v.gl = g;
+      const fl = num("admFrl"); if (fl) s.v.frl = fl;
+      const fn = num("admFrn"); if (fn) s.v.frn = fn;
+      if (!Object.keys(s.v).length) delete s.v; wr(s); jr("Choix d'affichage : " + (s.v ? Object.entries(s.v).map(([k, v]) => k + "=" + v).join(", ") : "tout en automatique")); FX.toast("✅ Choix appliqués"); draw();
+    },
+    admresetv: () => { const s = rd(); delete s.v; wr(s); jr("Choix d'affichage remis en automatique"); FX.toast("↺ Tout en automatique"); draw(); },
+    admdelg: async id => {
+      if (!on()) return; const old = Core._lp().find(x => x.id === id); if (!old) return alert("Cette partie n'est pas dans tes données.");
+      if (!confirm("Supprimer cette partie (« " + old.jeu + " ») ? Tu pourras annuler juste après avec ↩️.")) return;
+      if (!logPush({ kind: "games", label: "suppression « " + old.jeu + " »", before: [old] })) return alert("Pas assez de place pour garder l'ancienne version : rien n'a été supprimé.");
+      await Core.remove(id); ST.draft = null; jr("Partie supprimée : " + old.jeu); FX.toast("🗑️ Partie supprimée (↩️ annulable)"); location.hash = "#/admin/parties"; draw();
+    },
+    admren: async nom => {
+      if (!on()) return; const nn = num("admRen").trim(); if (!nn) return alert("Donne un nouveau nom."); if (K(nn) === K(nom) && nn === nom) return;
+      const g = Core._lp().filter(p => hasP(p, nom)), todo = g.filter(p => !(p.joueurs || []).some(j => K(j) === K(nn) && K(nn) !== K(nom))), skipped = g.length - todo.length;
+      if (!todo.length) return alert("Rien à changer" + (skipped ? " : dans toutes ces parties, « " + nn + " » joue déjà." : "."));
+      if (!confirm("Renommer « " + nom + " » en « " + nn + " » dans " + todo.length + " partie(s)" + (skipped ? " (" + skipped + " ignorée(s))" : "") + " ?")) return;
+      if (!logPush({ kind: "games", label: nom + " → " + nn, before: todo })) return alert("Pas assez de place pour garder les anciennes versions : rien n'a été modifié.");
+      for (const p of todo) { const c = jclone(p); c.joueurs = c.joueurs.map(j => K(j) === K(nom) ? nn : j); await Core.save(c); }
+      jr("Joueur renommé : " + nom + " → " + nn + " (" + todo.length + " parties)"); FX.toast("✅ " + todo.length + " partie(s) modifiée(s) (↩️ annulable)"); location.hash = "#/admin/joueur/" + encodeURIComponent(nn); draw();
+    },
+    admdelp: async nom => {
+      if (!on()) return; const g = Core._lp().filter(p => hasP(p, nom)); if (!g.length) return;
+      if (!confirm("Supprimer les " + g.length + " partie(s) de « " + nom + " » ? Annulable juste après avec ↩️.")) return;
+      if (!logPush({ kind: "games", label: "parties de " + nom, before: g })) return alert("Pas assez de place pour garder les anciennes versions : rien n'a été supprimé.");
+      for (const p of g) await Core.remove(p.id);
+      jr("Parties supprimées de " + nom + " (" + g.length + ")"); FX.toast("🗑️ " + g.length + " partie(s) supprimée(s) (↩️ annulable)"); location.hash = "#/admin/joueurs"; draw();
+    },
+    admexp: kind => {
+      if (!authorized()) return; const d = new Date(), tag = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      if (kind === "json") { dl("scoremaster-parties-" + tag + ".json", JSON.stringify(Core._lp(), null, 2), "application/json"); jr("Export JSON des parties"); }
+      else if (kind === "data") { const o = {}; const all = Core._load(); Object.keys(all).forEach(k => { o[k] = all[k].v; }); dl("scoremaster-reglages-" + tag + ".json", JSON.stringify(o, null, 2), "application/json"); jr("Export des réglages"); }
+      else {
+        const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"', rows = [["date", "jeu", "joueur", "total", "terminee"].map(q).join(";")];
+        Core._lp().slice().sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(p => { let t = []; try { t = Core.totals(p); } catch (e) { } (p.joueurs || []).forEach((j, i) => rows.push([q(String(p.date).slice(0, 19).replace("T", " ")), q(p.jeu), q(j), q(t[i] ?? ""), q(p.fini ? "oui" : "non")].join(";"))); });
+        dl("scoremaster-parties-" + tag + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8"); jr("Export CSV des parties");
+      }
+      FX.toast("📤 Fichier téléchargé");
+    },
+    admsetal: () => { const m = Math.max(0, parseInt(num("admAl"), 10) || 0); try { if (m) localStorage.setItem(AL, String(m)); else localStorage.removeItem(AL); } catch (e) { } const s = rd(); if (s.auth) { s.seen = Date.now(); wr(s); } jr("Verrouillage auto : " + (m ? m + " min" : "jamais")); FX.toast(m ? "⏱️ Verrouillage après " + m + " min" : "Verrouillage auto désactivé"); draw(); },
+    admclearjr: () => { if (!confirm("Vider le journal des actions ?")) return; try { localStorage.removeItem(JR); } catch (e) { } jr("Journal vidé"); draw(); }
+  });
+
+  const reloadBans = async () => { try { await Cloud.loadBoard(); } catch (e) { } draw(); };
+  Object.assign(ACTIONS, {
+    admbansearch: () => { ST.bq = num("admBq"); draw(); },
+    admbanrecheck: () => { ST.isAdmin = undefined; ST.adLoading = false; draw(); },
+    admban: async uid => {
+      if (!on() || !ST.isAdmin) return; const pl = (Cloud.board || []).find(p => p.user_id === uid); if (!pl || uid === myUid()) return;
+      const reason = num("admReason").trim().slice(0, 120);
+      if (!confirm("Bannir « " + pl.pseudo + " » ?" + (reason ? "\nMotif : " + reason : ""))) return;
+      try { await Cloud.rest("POST", "bans", { user_id: uid, pseudo: pl.pseudo, reason: reason || null }, { Prefer: "return=minimal" }); }
+      catch (e) { return alert("Échec du bannissement : " + String(e.message || e).slice(0, 200)); }
+      jr("🚫 Banni : " + pl.pseudo + (reason ? " (" + reason + ")" : "")); FX.toast("🚫 " + pl.pseudo + " est banni"); await reloadBans();
+    },
+    admunban: async uid => {
+      if (!on() || !ST.isAdmin) return; const b = (Cloud.bans || []).find(x => x.user_id === uid); if (!b) return;
+      if (!confirm("Débannir « " + b.pseudo + " » ?")) return;
+      try { await Cloud.rest("DELETE", "bans?user_id=eq." + encodeURIComponent(uid)); }
+      catch (e) { return alert("Échec : " + String(e.message || e).slice(0, 200)); }
+      jr("✅ Débanni : " + b.pseudo); FX.toast("✅ " + b.pseudo + " est débanni"); await reloadBans();
+    }
+  });
+
+
+
+  // actions « visiteurs » (Supabase) : compte administrateur obligatoire (la base refuse sinon), chacune inscrite au journal
+  const svById = id => (SV.list || []).find(v => v.vid === id);
+  const svdo = async (label, fn) => { try { await fn(); jr(label); } catch (e) { alert("Échec : " + String(e.message || e).slice(0, 220)); } await loadSV(); };
+  Object.assign(ACTIONS, {
+    admsvrefresh: () => { SV.err = ""; loadSV(); },
+    admsvsearch: () => { SV.q = num("admSq"); draw(); },
+    admsvban: v => { if (!on() || !ST.isAdmin) return; const x = svById(v); if (!x || x.vid === Core.vid() || (x.user_id && x.user_id === myUid())) return; const reason = num("admSr").trim().slice(0, 120); if (!confirm("Bannir « " + (x.pseudo || x.dev || "ce visiteur") + " » ?" + (x.user_id ? "\n(son compte sera bloqué)" : "") + (reason ? "\nMotif : " + reason : ""))) return;
+      svdo("🚫 Visiteur banni : " + (x.pseudo || x.dev || x.vid), async () => { await Cloud.rest("PATCH", "visiteurs?vid=eq." + encodeURIComponent(v), { banned: true, reason: reason || null }, { Prefer: "return=minimal" }); if (x.user_id && x.user_id !== myUid()) await Cloud.rest("POST", "bans?on_conflict=user_id", { user_id: x.user_id, pseudo: x.pseudo || null, reason: reason || null }, { Prefer: "resolution=merge-duplicates,return=minimal" }); }); },
+    admsvunban: v => { if (!on() || !ST.isAdmin) return; const x = svById(v); if (!x) return; if (!confirm("Débannir « " + (x.pseudo || x.dev || "ce visiteur") + " » ?")) return;
+      svdo("✅ Visiteur débanni : " + (x.pseudo || x.dev || x.vid), async () => { await Cloud.rest("PATCH", "visiteurs?vid=eq." + encodeURIComponent(v), { banned: false, reason: null }, { Prefer: "return=minimal" }); if (x.user_id) await Cloud.rest("DELETE", "bans?user_id=eq." + encodeURIComponent(x.user_id)); }); },
+    admsvforget: v => { if (!on() || !ST.isAdmin) return; const x = svById(v); if (!x || x.vid === Core.vid()) return; if (!confirm("Effacer cette ligne de la liste ? (elle réapparaîtra à sa prochaine visite ; un ban éventuel est conservé sur le compte)")) return;
+      svdo("🗑️ Visiteur oublié : " + (x.pseudo || x.dev || x.vid), () => Cloud.rest("DELETE", "visiteurs?vid=eq." + encodeURIComponent(v), undefined, { Prefer: "return=minimal" })); }
+  });
+
+  // actions « visiteurs » (NAS) : jeton du serveur obligatoire, chacune inscrite au journal
+  const vById = id => (VS.list || []).find(v => v.vid === id);
+  const vdo = async (label, fn) => { try { await fn(); } catch (e) { alert("Échec : " + String(e.message || e).slice(0, 200)); } await loadVisitors(); jr(label); };
+  Object.assign(ACTIONS, {
+    admvok: () => { VS.tok = num("admVtok").trim(); if (!VS.tok) return; jr("🌐 Liste des visiteurs consultée"); loadVisitors(); draw(); },
+    admvlock: () => { VS.tok = ""; VS.list = null; draw(); },
+    admvrefresh: () => { loadVisitors(); },
+    admvsearch: () => { VS.q = num("admVq"); draw(); },
+    admvban: v => { if (!on() || !VS.tok) return; const x = vById(v); if (!x) return; const reason = num("admVr").trim().slice(0, 120); if (!confirm("Bannir cet appareil (« " + (x.pseudo || x.dev || "visiteur") + " ») ?" + (reason ? "\nMotif : " + reason : ""))) return; vdo("🚫 Visiteur banni : " + (x.pseudo || x.dev), () => nasApi("api/admin/ban", "POST", { vid: v, reason })); },
+    admvbanip: v => { if (!on() || !VS.tok) return; const x = vById(v); if (!x) return; const reason = num("admVr").trim().slice(0, 120); if (!confirm("Bannir cet appareil ET son adresse IP (" + x.ip + ") ?\nAttention : toutes les personnes derrière la même connexion seront bloquées." + (reason ? "\nMotif : " + reason : ""))) return; vdo("🚫 Visiteur + IP bannis : " + (x.pseudo || x.dev) + " " + x.ip, () => nasApi("api/admin/ban", "POST", { vid: v, withIp: true, reason })); },
+    admvbanraw: () => { if (!on() || !VS.tok) return; const ip = num("admVip").trim(); if (!ip) return; const reason = num("admVr").trim().slice(0, 120); if (!confirm("Bannir l'adresse " + ip + " ?")) return; vdo("🚫 IP bannie : " + ip, () => nasApi("api/admin/ban", "POST", { ip, reason })); },
+    admvunban: v => { if (!on() || !VS.tok) return; const x = vById(v); vdo("✅ Visiteur débanni : " + ((x && (x.pseudo || x.dev)) || v), () => nasApi("api/admin/unban", "POST", { key: v, vid: v })); },
+    admvunbankey: k => { if (!on() || !VS.tok) return; vdo("✅ Ban levé : " + k, () => nasApi("api/admin/unban", "POST", { key: k })); },
+    admvforget: v => { if (!on() || !VS.tok) return; if (!confirm("Oublier ce visiteur (effacé de la liste ; il réapparaîtra à sa prochaine visite) ?")) return; vdo("🗑️ Visiteur oublié", () => nasApi("api/admin/forget", "POST", { vid: v })); }
+  });
+
+  // visite enregistrée une fois par session : dans Supabase (fonction ping_visit, même sans compte) ou, sans Supabase, sur le serveur NAS. Si l'appareil est banni, un bandeau s'affiche.
+  const showBan = reason => { try { const r0 = document.getElementById("root"); if (r0 && !document.getElementById("banBar")) { const b = document.createElement("div"); b.id = "banBar"; b.setAttribute("role", "alert"); b.textContent = "🚫 Cet appareil est suspendu : tes parties ne sont plus enregistrées en ligne." + (reason ? " Motif : " + String(reason).slice(0, 120) : ""); r0.parentNode.insertBefore(b, r0); } } catch (e) { } };
+  const devName = () => { const ua = navigator.userAgent || ""; const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS|Macintosh/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "?"; const br = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "?"; return os + " · " + br; };
+  const pingVisit = async () => {
+    try {
+      if (!/^https?:/.test(location.protocol) || sessionStorage.getItem("sm_vping")) return; sessionStorage.setItem("sm_vping", "1");
+      const c = typeof Cloud !== "undefined" && Cloud.cfg && Cloud.cfg();
+      if (c) {
+        let tok = c.key; try { if (Cloud.session()) tok = await Cloud.token(); } catch (e) { }
+        const r = await fetch(c.url + "/rest/v1/rpc/ping_visit", { method: "POST", headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + tok }, body: JSON.stringify({ p_vid: Core.vid(), p_dev: devName() }) });
+        const d = r.ok ? await r.json() : null; if (d && d.banned) showBan(d.reason); return;
+      }
+      const nm = (() => { try { return Core.me().nom || ""; } catch (e) { return ""; } })();
+      const r = await fetch("api/visit", { method: "POST", headers: { "Content-Type": "application/json", "X-Visitor": Core.vid() }, body: JSON.stringify({ vid: Core.vid(), pseudo: nm }) });
+      const d = (r.ok || r.status === 403) ? await r.json() : null; if (d && (d.banned === true || (d.banned && typeof d.banned === "object"))) showBan(d.reason || (d.banned && d.banned.reason));
+    } catch (e) { }
+  };
+  window.addEventListener("load", () => setTimeout(pingVisit, 1800));
+
+  // actions sensibles : réservées au mode admin, avec journal
+  const exportall0 = ACTIONS.exportall;
+  Object.assign(ACTIONS, {
+    exportall: function () { if (!on()) return alert("🔒 Réservé à l'administrateur."); jr("🗄️ Export de TOUS les comptes"); return exportall0 && exportall0.apply(this, arguments); },
+    wipe: async () => {
+      if (!on()) return alert("🔒 Réservé à l'administrateur.");
+      if (!confirm("ATTENTION : supprimer TOUTES les parties ? C'est définitif (une sauvegarde sera téléchargée avant).")) return;
+      if ((prompt("Tape SUPPRIMER (en majuscules) pour confirmer :") || "").trim() !== "SUPPRIMER") return FX.toast("Annulé : rien n'a été supprimé");
+      let tok = ""; if (Core.server === true) { tok = prompt("Jeton administrateur du serveur (ADMIN_TOKEN) :") || ""; if (!tok) return FX.toast("Annulé : jeton manquant"); }
+      try { const d = new Date(); dl("scoremaster-AVANT-suppression-" + d.toISOString().slice(0, 10) + ".json", JSON.stringify(Core._lp(), null, 2), "application/json"); } catch (e) { return alert("Impossible de créer la sauvegarde : rien n'a été supprimé."); }
+      await Core.removeAll(tok); jr("🗑️ Suppression de TOUTES les parties"); alert("Toutes les parties ont été supprimées (sauvegarde téléchargée)."); location.hash = "#/admin"; draw();
+    }
+  });
+
+  // ---------- verrouillage automatique après inactivité ----------
+  const touch = (() => { let last = 0; return () => { const n = Date.now(); if (n - last < 15000) return; last = n; if (!authorized() || !alMin()) return; const s = rd(); s.seen = n; wr(s); }; })();
+  ["pointerdown", "keydown", "touchstart", "scroll"].forEach(ev => document.addEventListener(ev, touch, { passive: true, capture: true }));
+  function autoLock() {
+    const m = alMin(); if (!m || !authorized()) return; const seen = rd().seen || 0;
+    if (seen && Date.now() - seen > m * 60000) { jr("🔒 Verrouillage automatique (inactif " + m + " min)"); wr({}); pill(); if (/^#\/admin/.test(location.hash)) location.hash = "#/"; try { draw(); } catch (e) { } try { FX.toast("🔒 Mode admin verrouillé (inactivité)"); } catch (e) { } }
+  }
+  autoLock(); setInterval(autoLock, 30000); document.addEventListener("visibilitychange", () => { if (!document.hidden) autoLock(); });
+
   wrapPages(); pill();
-  window.addEventListener("load", () => { wrapPages(); pill(); });
+  window.addEventListener("load", () => { wrapPages(); pill(); if (/^#\/admin/.test(location.hash)) { try { draw(); } catch (e) { } } });   // ouvrir #/admin directement : la page est redessinée une fois admin.js chargé
   window.addEventListener("storage", e => { if (e.key === KEY) { pill(); draw(); } });
 })();

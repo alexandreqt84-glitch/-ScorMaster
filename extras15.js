@@ -128,10 +128,10 @@
   const pc = {};
   function profile(parties, nom) {
     const a = analyse(parties, nom); if (!a) return null;
-    const adm = !!(Core.__adm && window.SM_ADM && SM_ADM.on() && K(nom) === K(me())), ck = K(nom) + "|" + (parties || []).length + "|" + a.base + "|" + dayKey(new Date()) + (adm ? "|admin" : ""); if (pc[ck]) return pc[ck];   // admin : cache à part, le vrai profil n'est jamais touché
+    const adm = !!(Core.__adm && window.SM_ADM && SM_ADM.on() && K(nom) === K(me())), ck = K(nom) + "|" + (parties || []).length + "|" + a.base + "|" + dayKey(new Date()) + (adm ? "|admin" + (SM_ADM.opt("lvl") ? 1 : 0) + (SM_ADM.val ? SM_ADM.val("lvl") : "") : ""); if (pc[ck]) return pc[ck];   // admin : cache à part, le vrai profil n'est jamais touché
     const all = Core.stats(parties), r = all.findIndex(x => K(x.nom) === K(nom)), byR = [0, 0, 0, 0]; let ach = 0, got = 0, tot = 0;
     if (r >= 0) Core.badges(all[r], r, Core.extras(parties, nom)).forEach(b => { tot++; if (b[3]) { got++; byR[b[6]]++; ach += XPA[b[6]]; } });
-    const total = adm && SM_ADM.opt("lvl") ? Math.max(a.base + ach, T(MAXL)) : a.base + ach; return (pc[ck] = { a, ach, got, tot, byR, total, level: levelOf(total), streak: Core.jours(parties, nom), adm });
+    const total = adm && SM_ADM.opt("lvl") ? ((v => v >= 1 ? T(Math.min(MAXL, v | 0)) : Math.max(a.base + ach, T(MAXL)))(SM_ADM.val ? +SM_ADM.val("lvl") || 0 : 0)) : a.base + ach; return (pc[ck] = { a, ach, got, tot, byR, total, level: levelOf(total), streak: Core.jours(parties, nom), adm });
   }
   const me = () => Core.me().nom;
   const tag = nom => { try { const p = profile(S.hist, nom); return p ? " · Niv. " + p.level.n : ""; } catch (e) { return ""; } };
