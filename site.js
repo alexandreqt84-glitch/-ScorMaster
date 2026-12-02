@@ -40,6 +40,7 @@
     ["appli", "🛠️", "Application", "Compte, sauvegarde et réglages", [
       ["compte", "👥", "Mon compte", "Connexion, pseudo et parties récupérées"],
       ["sauvegarde", "💾", "Sauvegarde", "Exporter et importer tes parties"],
+      ["sauvegardes", "🗂️", "Copies automatiques", "Une copie par jour, retrouver une partie supprimée"],
       ["parametres", "⚙️", "Paramètres", "Thème, sons, données"],
       ["aide", "💡", "Aide et nouveautés", "Comment ça marche, nouveautés"]]]
   ];

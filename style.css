@@ -869,3 +869,35 @@ html.scrolling .cdprev .amb::before,html.scrolling .cdprev .amb::after{animation
 #annBar span{flex:1;min-width:0;word-break:break-word}
 #annBar button{flex:none;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:28px;height:28px;font-size:13px;cursor:pointer}
 .admcp{display:flex;align-items:center;gap:10px}.admcp small{display:block;opacity:.7}
+
+/* v2.25.0 : copies automatiques */
+.bkc{margin:8px 0}.bkb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.bkb .btn{flex:1 1 auto}.bkt{display:flex;gap:8px;align-items:center;margin:10px 0}
+.admcpb{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.admcpb .btn{padding:6px 9px;min-width:0}
+
+/* v2.30.0 : plateaux (échecs, dames, bataille navale), blackjack, défi du jour */
+.bd{display:grid;gap:0;max-width:380px;margin:0 auto 12px;border-radius:10px;overflow:hidden;touch-action:manipulation;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.bd button{aspect-ratio:1;border:0;padding:0;margin:0;border-radius:0;font-size:clamp(16px,6.2vw,30px);line-height:1;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;color:inherit}
+.bd .lt{background:#ead9b8}.bd .dk{background:#9b7149}
+.bd .sel{outline:3px solid #facc15;outline-offset:-3px}.bd .lm{box-shadow:inset 0 0 0 100px rgba(250,204,21,.28)}
+.bd .can{box-shadow:inset 0 0 0 2px rgba(34,197,94,.7)}
+.bd .mv::after{content:"";position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(34,197,94,.8);pointer-events:none}
+.bd .wp{color:#fff;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 3px #000}.bd .bp{color:#14141c;text-shadow:0 0 2px #fff,0 0 1px #fff}
+.bd.nv{max-width:340px;gap:1px;background:#0b3a5c}.bd.nv.mini{max-width:220px}
+.bd.nv button{font-size:clamp(10px,3.6vw,16px)}.nv .wt,.nv .ms{background:#1e6a9a}.nv .ms{color:#cfe8ff;font-size:20px}.nv .sh{background:#8895a7}.nv .ht{background:#b91c1c}.nv .sk{background:#4b1111}
+.lvl{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:10px auto}
+.bjr{padding:8px 12px;margin:8px 0;border-radius:14px;background:rgba(0,0,0,.25)}.bjr.now{outline:2px solid #facc15}
+.hand{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:18px;color:#fff}
+.cd{display:inline-block;min-width:38px;padding:6px 4px;border-radius:8px;background:#fff;color:#111;font-weight:700;text-align:center}.cd.rd{color:#c81e1e}.cd.bk{background:#3b4a7a;color:#fff}
+.mmrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;margin:4px 0;border-radius:12px;background:rgba(0,0,0,.25);font-size:24px}
+.mmrow em{font-style:normal;font-size:16px;letter-spacing:2px;color:#e2e8f0}.mmrow.cur{outline:2px solid rgba(255,255,255,.25)}
+.slot,.pal button{border:0;background:rgba(255,255,255,.12);border-radius:12px;font-size:26px;padding:6px 8px;margin-right:4px;cursor:pointer}
+.pal{display:flex;gap:6px;justify-content:center;margin:10px 0}.pal button{font-size:30px;padding:8px 10px}
+.chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}.chip{width:64px;height:64px;border-radius:50%;border:4px dashed rgba(255,255,255,.7);background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.bd .wp{color:#fff!important;text-shadow:-1px -1px 0 #222,1px -1px 0 #222,-1px 1px 0 #222,1px 1px 0 #222,0 2px 4px rgba(0,0,0,.5)!important}
+.bd .bp{color:#17171f!important;text-shadow:0 0 1px #fff,0 1px 2px rgba(255,255,255,.4)!important}
+
+/* v2.31.0 : assistants de manche et photo de la feuille */
+details.x18{padding:12px 16px}details.x18>summary{cursor:pointer;font-weight:700;color:var(--a1,#e11d48)}
+.x18 .line select,.x18 .line input[type=text],.x18 .line input[type=number]{flex:1;min-width:0;padding:10px;border-radius:12px;border:1px solid rgba(0,0,0,.15);font-size:16px}
+.x18chk{display:flex;gap:8px;align-items:center;margin:8px 0}.x18out{margin-top:10px;font-size:14px}
+.x18img{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:10px;background:rgba(0,0,0,.08);cursor:zoom-in}.x18img.big{max-height:none;cursor:zoom-out}
