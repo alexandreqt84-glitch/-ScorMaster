@@ -190,6 +190,26 @@ const Cloud = {
     } catch (e) { /* table absente (SQL pas relancé) ou hors ligne : on ne bloque rien */ }
     Cloud.banBanner();
   },
+  // annonce de l'admin : un bandeau en haut de l'appli, que le joueur peut fermer (il ne revient que si une NOUVELLE annonce est publiée)
+  async loadAnnonce() {
+    try {
+      const k = Cloud.cfg(); if (!k) return; const t = Cloud.session() ? await Cloud.token().catch(() => k.key) : k.key;
+      const r = await fetch(k.url + "/rest/v1/annonces?select=id,texte&order=created_at.desc&limit=1", { headers: { apikey: k.key, Authorization: "Bearer " + t } });
+      if (!r.ok) return; const l = await r.json(); Cloud.ann = (l && l[0]) || null; Cloud.annBar();
+    } catch (e) { }
+  },
+  annBar() {
+    try {
+      const old = document.getElementById("annBar"); if (old) old.remove();
+      const a = Cloud.ann; if (!a || !a.id) return; let seen = ""; try { seen = localStorage.getItem("sm_ann_seen") || ""; } catch (e) { }
+      if (String(seen) === String(a.id)) return; const r = document.getElementById("root"); if (!r) return;
+      const d = document.createElement("div"); d.id = "annBar"; d.setAttribute("role", "status");
+      const s = document.createElement("span"); s.textContent = "📣 " + String(a.texte).slice(0, 400);
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", "Fermer l'annonce"); b.textContent = "✖";
+      b.onclick = () => { try { localStorage.setItem("sm_ann_seen", String(a.id)); } catch (e) { } d.remove(); };
+      d.append(s, b); r.parentNode.insertBefore(d, r);
+    } catch (e) { }
+  },
   banBanner() {
     try {
       const old = document.getElementById("banBar"); if (old) old.remove();
@@ -200,4 +220,5 @@ const Cloud = {
     } catch (e) { }
   }
 };
+try { window.addEventListener("load", () => { setTimeout(() => { try { Cloud.loadAnnonce(); } catch (e) { } }, 1800); setInterval(() => { try { if (!document.hidden) Cloud.loadAnnonce(); } catch (e) { } }, 600000); }); } catch (e) { }
 try { window.addEventListener("load", () => setTimeout(() => { try { Cloud.pushProfile(); } catch (e) { } }, 6000)); } catch (e) { }

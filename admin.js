@@ -133,11 +133,17 @@
       <button class="sw ${rd().on ? "on" : ""}" data-a="admtoggle" role="switch" aria-checked="${!!rd().on}"><span>Mode admin ${rd().on ? "activé" : "désactivé"}</span><i></i></button>
       ${lock ? `<p class="hint">🔒 Lié à un compte : connecte-toi avec le bon compte pour qu'il s'active.</p>` : ""}
       <p class="hint">Visible et actif <b>uniquement sur cet appareil</b>. Rien de ce qui suit n'est envoyé aux autres : leur profil, leurs parties et le classement ne changent pas.${m ? ` Verrouillage auto après ${m} min d'inactivité.` : ""}</p></section>
+      ${dashCard()}
       <section class="card nav"><h2>Que veux-tu faire ?</h2>
       ${navi("#/admin/bonus", "🎛️", "Bonus d'affichage", "Niveau, rang de Gloire, cadres, succès, titres…")}
       ${navi("#/admin/parties", "🎲", "Mes parties", "Chercher, modifier, supprimer")}
       ${navi("#/admin/joueurs", "👥", "Joueurs", "Renommer, fusionner, supprimer les parties d'un joueur")}
       ${navi("#/admin/donnees", "🗄️", "Réglages et records", "Profil, records, favoris, préférences")}
+      ${navi("#/admin/annonce", "📣", "Annonce à tous", "Un message en haut de l'appli chez tous les joueurs")}
+      ${navi("#/admin/comptes", "👥", "Comptes en ligne", "Liste des joueurs : gloire, niveau, cadre, titre")}
+      ${navi("#/admin/depannage", "🔧", "Dépannage des comptes", "Mot de passe oublié, e-mail faux, me rendre admin : SQL prêt à copier")}
+      ${navi("#/cadres", "🖼️", "Cadres et ambiances", "Tous débloqués (si l'option est activée), équiper / retirer")}
+      ${navi("#/titres", "🎖️", "Titres", "Équiper n'importe quel titre (option « Tous les titres »)")}
       ${navi("#/admin/connexion", "🔌", "Connexion", "État de Supabase, test de chaque brique, adresse et clé")}
       ${navi("#/admin/visiteurs", "🌐", "Visiteurs", "Qui a ouvert le site (avec ou sans compte), bannir / débannir")}
       ${navi("#/admin/bans", "🚫", "Bannis", "Bannir / débannir un joueur (comptes en ligne)")}
@@ -317,7 +323,9 @@
     const cur = (() => { try { return JSON.parse(localStorage.getItem(CXK)) || {}; } catch (e) { return {}; } })(), fixed = (() => { try { return (window.SM_CLOUD && window.SM_CLOUD.url) || ""; } catch (e) { return ""; } })();
     return `${back("#/admin", "Mode admin")}<section class="card"><h1>🔌 Connexion</h1><p class="hint">Test de chaque brique du lien avec Supabase (hébergé sur GitHub Pages, pas de serveur).</p>
       ${CX.res ? CX.res.map(r => `<div class="row"><span>${r.ok ? "✅" : "❌"} <b>${E(r.t)}</b>${r.hint ? `<small style="display:block;opacity:.75">${E(r.hint)}</small>` : ""}</span></div>`).join("") : "<p>⏳ Test en cours…</p>"}
-      <button class="btn" data-a="admcxrun">🔄 Retester</button></section>
+      <button class="btn" data-a="admcxrun">🔄 Retester</button> <a class="btn" href="#/admin/depannage">🔧 Dépannage comptes</a></section>
+      <section class="card"><h2>🔄 Synchronisation</h2>${(() => { let p = 0, k = 0; try { p = (Core._pq() || []).length; k = Object.keys(Core.dirty || {}).length; } catch (e) { } const s = Cloud.session(); return `<div class="row"><span>⏳ En attente d'envoi</span><b>${p} partie(s) · ${k} réglage(s)</b></div><div class="row"><span>🔑 Session</span><b>${s ? (Date.now() < s.exp ? "valide" : "à renouveler (automatique)") : "aucune"}</b></div>`; })()}
+      <button class="btn main" data-a="admsyncnow">🔄 Forcer la synchronisation maintenant</button></section>
       <section class="card"><h2>⚙️ Adresse et clé Supabase</h2><p class="hint">${fixed ? "Déjà réglées dans config.js (GitHub) : " + E(fixed.replace(/^https?:\/\//, "")) + ". Ce formulaire sert seulement sur cet appareil." : "Réglage gardé sur cet appareil. Pour tous les appareils, mets-les dans server/public/config.js sur GitHub."} Colle la clé « anon / publishable », <b>jamais</b> la clé service_role.</p>
       <input id="admCxUrl" placeholder="https://xxxx.supabase.co" value="${E(cur.url || "")}" autocapitalize="off" spellcheck="false"><input id="admCxKey" placeholder="Clé anon / publishable" value="${E(cur.key || "")}" autocapitalize="off" spellcheck="false">
       <button class="btn main" data-a="admcxsave">💾 Enregistrer</button> <button class="btn" data-a="admcxclear">🗑️ Effacer</button></section>
@@ -399,10 +407,131 @@
       ${keys.length > 40 ? `<p class="hint">${keys.length - 40} autres : précise le filtre.</p>` : ""}
       <section class="card"><h2>➕ Nouvelle valeur</h2><input id="admNk" placeholder="Nom (ex. best.uno)" autocapitalize="off"><input id="admNv" placeholder="Valeur en JSON (ex. 120)" autocapitalize="off"><button class="btn" data-a="admkeynew">Ajouter</button></section>`;
   }
+
+  // ====================== v2.23.1 : tableau de bord + dépannage des comptes ======================
+  const copyText = async t => { try { await navigator.clipboard.writeText(t); } catch (e) { const x = document.createElement("textarea"); x.value = t; x.style.position = "fixed"; x.style.opacity = "0"; document.body.appendChild(x); x.select(); try { document.execCommand("copy"); } catch (_) { } x.remove(); } try { FX.toast("📋 Copié : colle-le dans le SQL Editor"); } catch (e) { } };
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const sq = s => String(s).replace(/'/g, "''");
+  const sqlAdmin = uid => "insert into public.admins (user_id) values ('" + uid + "') on conflict do nothing;";
+  const sqlPw = (uid, pseudo, pw) => "update auth.users set encrypted_password = extensions.crypt('" + sq(pw) + "', extensions.gen_salt('bf')), email = '" + sq(Cloud.email(pseudo)) + "', email_confirmed_at = coalesce(email_confirmed_at, now()) where id = '" + uid + "' returning email;";
+  const sqlEditor = () => { try { const u = new URL(Cloud.cfg().url); return "https://supabase.com/dashboard/project/" + u.hostname.split(".")[0] + "/sql/new"; } catch (e) { return "https://supabase.com/dashboard"; } };
+  const DEP = { q: "", found: null, msg: "", busy: false, sql: {} };
+
+  // tableau de bord : chiffres en direct (se rafraîchit tout seul au plus une fois par minute)
+  const DASH = { t: 0, busy: false, res: null };
+  async function loadDash() {
+    if (DASH.busy) return; DASH.busy = true; DASH.t = Date.now();
+    const out = [], add = (ok, t, v) => out.push({ ok, t, v });
+    const c = Cloud.enabled();
+    add(!!c, "🔌 Supabase", c ? (Cloud.session() ? "connecté · " + Cloud.pseudo() : "pas connecté (Plus › Mon compte)") : "non configuré");
+    if (c && Cloud.session()) {
+      const q = async (label, fn) => { try { add(true, label, await fn()); } catch (e) { add(false, label, String(e.message || e).slice(0, 70)); } };
+      const cnt = (r, max) => (r ? r.length : 0) + (r && r.length >= max ? "+" : "");
+      await q("👥 Joueurs inscrits", async () => cnt(await Cloud.rest("GET", "profiles?select=user_id&limit=1000"), 1000));
+      await q("🎲 Parties en ligne", async () => cnt(await Cloud.rest("GET", "parties?select=id&limit=1000"), 1000));
+      await q("🖼️ Joueurs avec un cadre", async () => { const r = await Cloud.rest("GET", "profiles?select=stats&limit=1000"); return (r || []).filter(x => x.stats && x.stats.cadre).length + " sur " + (r || []).length; });
+      await q("🚫 Bannis", async () => cnt(await Cloud.rest("GET", "bans?select=user_id&limit=500"), 500));
+      await q("🛡️ Compte administrateur", async () => { const r = await Cloud.rest("GET", "admins?select=user_id"); if (!(r && r.length)) throw new Error("pas admin → 🔧 Dépannage"); return "oui"; });
+    }
+    let pend = 0, dirty = 0; try { pend = (Core._pq() || []).length; dirty = Object.keys(Core.dirty || {}).length; } catch (e) { }
+    add(pend + dirty === 0, "⏳ En attente d'envoi", pend + dirty === 0 ? "rien : tout est synchronisé" : pend + " partie(s) et " + dirty + " réglage(s) pas encore envoyés");
+    DASH.res = out; DASH.busy = false; if (/^#\/admin\/?$/.test(location.hash)) { try { draw(); } catch (e) { } }
+  }
+  function dashCard() {
+    if (!DASH.res && !DASH.busy) loadDash(); else if (DASH.res && Date.now() - DASH.t > 60000 && !DASH.busy) loadDash();
+    const bad = DASH.res ? DASH.res.filter(r => !r.ok).length : 0;
+    return `<section class="card"><h2>📊 État du site ${DASH.res ? (bad ? "· <span style=\"color:#f87171\">" + bad + " problème(s)</span>" : "· <span style=\"color:#4ade80\">tout va bien</span>") : ""}</h2>
+      ${DASH.res ? DASH.res.map(r => `<div class="row"><span>${r.ok ? "✅" : "❌"} <b>${r.t}</b></span><b>${E(String(r.v))}</b></div>`).join("") : "<p>⏳ Chargement…</p>"}
+      <p class="hint">Version <b>${E(Core.VERSION || "")}</b> · ${Cloud.active() ? "en ligne" : "hors ligne"}.</p>
+      <button class="btn" data-a="admdashrefresh">🔄 Actualiser</button> <a class="btn" href="#/admin/depannage">🔧 Dépannage comptes</a></section>`;
+  }
+
+  // dépannage : SQL prêt à copier (mot de passe oublié, e-mail faux, passer admin…)
+  function depannagePage() {
+    const s = Cloud.session(), uid = s && s.uid || "", okUid = UUID.test(uid);
+    const blk = (k, label, sql) => { DEP.sql[k] = sql; return `<div class="row" style="display:block"><b>${label}</b><pre style="white-space:pre-wrap;word-break:break-all;font-size:12px;opacity:.9;background:rgba(255,255,255,.06);padding:8px;border-radius:10px;margin:6px 0">${E(sql)}</pre><button class="btn main" data-a="admdepcopy" data-v="${k}">📋 Copier</button></div>`; };
+    return `${back("#/admin", "Mode admin")}<section class="card"><h1>🔧 Dépannage des comptes</h1>
+      <p class="hint">Les comptes sont gérés par Supabase : certaines réparations se font dans son <b>SQL Editor</b>. Ici, le SQL est déjà écrit pour toi : copie, colle, <b>Run</b>.</p>
+      <a class="btn" href="${E(sqlEditor())}" target="_blank" rel="noopener">🔗 Ouvrir le SQL Editor de Supabase</a></section>
+      <section class="card"><h2>🛡️ Me rendre administrateur</h2>${okUid ? `<p class="hint">Ton compte : <b>${E(Cloud.pseudo())}</b></p>${blk("admin", "Passer mon compte admin", sqlAdmin(uid))}` : "<p>Connecte-toi d'abord (Plus › Mon compte).</p>"}</section>
+      <section class="card"><h2>🔑 Réinitialiser un mot de passe</h2><p class="hint">Cherche le joueur, choisis le nouveau mot de passe (6 caractères minimum), copie le SQL. Il remet aussi l'e-mail interne au bon format.</p>
+      <input id="admDepPseudo" placeholder="Pseudo du joueur" autocapitalize="off" spellcheck="false" value="${E(DEP.q)}">
+      <input id="admDepPw" placeholder="Nouveau mot de passe" autocapitalize="off" spellcheck="false">
+      <button class="btn" data-a="admdepfind">🔎 Trouver</button>
+      ${DEP.msg ? `<p class="hint">${E(DEP.msg)}</p>` : ""}
+      ${(DEP.found || []).map((u, i) => `<div class="row"><span>👤 <b>${E(u.pseudo)}</b><small style="display:block;opacity:.7">${E(u.user_id)}</small></span><button class="btn main" data-a="admdepgen" data-v="${i}">📋 Copier le SQL</button></div>`).join("")}</section>
+      <section class="card"><h2>📋 Voir tous les comptes</h2><p class="hint">Pour retrouver l'identifiant et l'e-mail réel d'un compte.</p>${blk("list", "Liste des comptes", "select id, email, created_at from auth.users order by created_at;")}</section>
+      <section class="card"><h2>🧭 Après avoir lancé un SQL</h2><p class="hint">Dans l'appli : déconnecte-toi, reconnecte-toi, puis ouvre Mode admin › Connexion › Retester.</p></section>`;
+  }
+  Object.assign(ACTIONS, {
+    admdashrefresh: () => { DASH.res = null; DASH.t = 0; draw(); },
+    admdepcopy: k => { if (DEP.sql[k]) copyText(DEP.sql[k]); },
+    admdepfind: async () => {
+      const q = ((document.getElementById("admDepPseudo") || {}).value || "").trim(); DEP.q = q; DEP.pw = ((document.getElementById("admDepPw") || {}).value || ""); DEP.found = null;
+      if (q.length < 2) { DEP.msg = "Écris au moins 2 lettres du pseudo."; return draw(); }
+      DEP.msg = "Recherche…"; draw();
+      try { const r = await Cloud.rest("GET", "profiles?select=user_id,pseudo&pseudo=ilike." + encodeURIComponent("*" + q.replace(/[*%,()]/g, "") + "*") + "&limit=8"); DEP.found = r || []; DEP.msg = DEP.found.length ? "" : "Aucun joueur trouvé avec ce nom."; }
+      catch (e) { DEP.msg = "Erreur : " + String(e.message || e).slice(0, 100); }
+      draw();
+    },
+    admdepgen: i => {
+      const u = (DEP.found || [])[Number(i)], pwEl = document.getElementById("admDepPw"), pw = ((pwEl && pwEl.value) || DEP.pw || "");
+      if (!u || !UUID.test(u.user_id)) return;
+      if (pw.length < 6) return alert("Choisis un mot de passe d'au moins 6 caractères dans le champ « Nouveau mot de passe ».");
+      copyText(sqlPw(u.user_id, u.pseudo, pw)); try { jr("🔑 SQL de réinitialisation généré pour " + u.pseudo); } catch (e) { }
+    },
+    admsyncnow: async () => {
+      try { if (Core.push) await Core.push(); } catch (e) { }
+      try { if (window.Cloud && Cloud.active()) { await Cloud.pushProfile(true); await Cloud.loadBoard(); await Cloud.loadShared(); } } catch (e) { }
+      try { FX.toast("🔄 Synchronisation lancée"); } catch (e) { } DASH.res = null; CX.res = null; draw();
+    }
+  });
+
+
+  // ====================== v2.24.0 : annonce à tous + liste des comptes ======================
+  const ANN = { list: null, msg: "", busy: false }, CPT = { list: null, q: "", msg: "", busy: false };
+  async function loadAnn() { if (ANN.busy) return; ANN.busy = true; try { ANN.list = (await Cloud.rest("GET", "annonces?select=id,texte,created_at,expires_at&order=created_at.desc&limit=20")) || []; ANN.msg = ""; } catch (e) { ANN.list = []; ANN.msg = /42P01|does not exist|annonces/i.test(String(e.message)) ? "La table « annonces » n'existe pas : relance supabase.sql (v2.24) dans Supabase › SQL Editor." : "Erreur : " + String(e.message || e).slice(0, 120); } ANN.busy = false; if (/^#\/admin\/annonce/.test(location.hash)) draw(); }
+  function annoncePage() {
+    const b = back("#/admin", "Mode admin");
+    if (!cloudOn()) return `${b}<section class="card"><h1>📣 Annonce</h1><p>Connecte-toi à ton compte administrateur (Plus › Mon compte) pour publier une annonce.</p></section>`;
+    if (ANN.list === null && !ANN.busy) loadAnn();
+    const now = Date.now();
+    return `${b}<section class="card"><h1>📣 Annonce à tous les joueurs</h1><p class="hint">Un bandeau s'affiche en haut de l'appli chez tout le monde (même sans compte). Chaque joueur peut le fermer ; il ne revient que pour une nouvelle annonce.</p>
+      <textarea id="admAnn" class="admta" rows="3" maxlength="400" placeholder="Ex. Tournoi samedi à 20 h ! 🎉"></textarea>
+      <label class="admlab">Durée<select id="admAnnDur"><option value="1">1 heure</option><option value="24" selected>24 heures</option><option value="168">7 jours</option><option value="0">Jusqu'à suppression</option></select></label>
+      <button class="btn main" data-a="admannpub">📣 Publier</button>${ANN.msg ? `<p class="hint">${E(ANN.msg)}</p>` : ""}</section>
+      <section class="card"><h2>Annonces</h2>${ANN.list === null ? "<p>⏳ Chargement…</p>" : ANN.list.length ? ANN.list.map(a => { const ex = a.expires_at ? new Date(a.expires_at).getTime() : 0, live = !a.expires_at || ex > now; return `<div class="row" style="display:block"><b>${live ? "🟢 En ligne" : "⚪ Expirée"}</b> · <small>${a.created_at ? dFr(a.created_at) : ""}${a.expires_at ? " → " + dFr(a.expires_at) : " · sans fin"}</small><p style="margin:6px 0">${E(a.texte)}</p><button class="btn danger" data-a="admanndel" data-v="${E(String(a.id))}">🗑️ Supprimer</button></div>`; }).join("") : "<p class='empty'><small>Aucune annonce.</small></p>"}<button class="btn" data-a="admannrefresh">🔄 Actualiser</button></section>`;
+  }
+  async function loadCpt() { if (CPT.busy) return; CPT.busy = true; try { CPT.list = (await Cloud.rest("GET", "profiles?select=user_id,pseudo,stats,updated_at&order=updated_at.desc&limit=300")) || []; CPT.msg = ""; } catch (e) { CPT.list = []; CPT.msg = "Erreur : " + String(e.message || e).slice(0, 120); } CPT.busy = false; if (/^#\/admin\/comptes/.test(location.hash)) draw(); }
+  function comptesPage() {
+    const b = back("#/admin", "Mode admin");
+    if (!cloudOn()) return `${b}<section class="card"><h1>👥 Comptes</h1><p>Connecte-toi (Plus › Mon compte) pour voir les comptes en ligne.</p></section>`;
+    if (CPT.list === null && !CPT.busy) loadCpt();
+    const q = K(CPT.q || ""), L = (CPT.list || []).filter(u => !q || K(u.pseudo || "").includes(q));
+    const g = u => ((u.stats && u.stats.cartes && u.stats.cartes.pg) || 0) + ((u.stats && u.stats.autres && u.stats.autres.pg) || 0);
+    return `${b}<section class="card"><h1>👥 Comptes <small>(${CPT.list ? CPT.list.length : "…"})</small></h1>
+      <input id="admCptQ" placeholder="Chercher un pseudo" value="${E(CPT.q || "")}" autocapitalize="off" spellcheck="false"><button class="btn" data-a="admcptsearch">🔎 Chercher</button> <button class="btn" data-a="admcptrefresh">🔄 Actualiser</button>${CPT.msg ? `<p class="hint">${E(CPT.msg)}</p>` : ""}</section>
+      <section class="card">${CPT.list === null ? "<p>⏳ Chargement…</p>" : L.length ? L.map(u => { const s = u.stats || {}; return `<div class="row admcp"><span><b>${E(u.pseudo || "?")}</b><small>⭐ ${g(u)} · ${s.lvl ? "Niv. " + s.lvl + " · " : ""}${s.cadre ? "🖼️ " + E(String(s.cadre)) + " · " : ""}${s.titre ? "🎖️ " + E(String(s.titre).replace(/^[a-z]:/, "")) + " · " : ""}${u.updated_at ? dFr(u.updated_at) : ""}</small></span><a class="btn" href="#/admin/bans">🚫</a></div>`; }).join("") : "<p class='empty'><small>Aucun compte.</small></p>"}</section>
+      <section class="card"><p class="hint">🚫 mène à la page Bannis. Pour un mot de passe oublié : Mode admin › 🔧 Dépannage des comptes.</p></section>`;
+  }
+  Object.assign(ACTIONS, {
+    admannrefresh: () => { ANN.list = null; draw(); },
+    admannpub: async () => {
+      const t = ((document.getElementById("admAnn") || {}).value || "").trim(), h = Number((document.getElementById("admAnnDur") || {}).value || 24);
+      if (!t) return alert("Écris ton message."); if (/[<>]/.test(t)) return alert("Les signes < et > ne sont pas autorisés.");
+      try { await Cloud.rest("POST", "annonces", { texte: t.slice(0, 400), expires_at: h > 0 ? new Date(Date.now() + h * 3600000).toISOString() : null }, { Prefer: "return=minimal" }); jr("📣 Annonce publiée"); ANN.list = null; ANN.msg = "✅ Publiée : les joueurs la verront dans les minutes qui suivent."; try { Cloud.loadAnnonce(); } catch (e) { } }
+      catch (e) { ANN.msg = /42P01|does not exist/i.test(String(e.message)) ? "La table « annonces » n'existe pas : relance supabase.sql (v2.24)." : "Erreur : " + String(e.message || e).slice(0, 120); }
+      draw();
+    },
+    admanndel: async id => { if (!confirm("Supprimer cette annonce ?")) return; try { await Cloud.rest("DELETE", "annonces?id=eq." + encodeURIComponent(id)); jr("📣 Annonce supprimée"); ANN.list = null; ANN.msg = ""; try { Cloud.ann = null; Cloud.annBar(); Cloud.loadAnnonce(); } catch (e) { } } catch (e) { ANN.msg = "Erreur : " + String(e.message || e).slice(0, 120); } draw(); },
+    admcptrefresh: () => { CPT.list = null; draw(); },
+    admcptsearch: () => { CPT.q = ((document.getElementById("admCptQ") || {}).value || "").trim(); draw(); }
+  });
+
   PAGES.admin = function () {
     if (!authorized()) return lockPage();
     const [s, id] = sub();
-    return s === "bonus" ? bonusPage() : s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "joueurs" ? playersPage() : s === "joueur" ? playerPage(id) : s === "donnees" ? dataPage() : s === "bans" ? bansPage() : s === "visiteurs" ? visitorsPage() : s === "connexion" ? connexionPage() : s === "danger" ? dangerPage() : s === "export" ? exportPage() : s === "securite" ? securityPage() : homePage();
+    return s === "bonus" ? bonusPage() : s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "joueurs" ? playersPage() : s === "joueur" ? playerPage(id) : s === "donnees" ? dataPage() : s === "bans" ? bansPage() : s === "visiteurs" ? visitorsPage() : s === "connexion" ? connexionPage() : s === "depannage" ? depannagePage() : s === "annonce" ? annoncePage() : s === "comptes" ? comptesPage() : s === "danger" ? dangerPage() : s === "export" ? exportPage() : s === "securite" ? securityPage() : homePage();
   };
   window.TABMAP = window.TABMAP || {}; window.TABMAP.admin = "plus";
   if (typeof NEED !== "undefined") NEED.push("admin");

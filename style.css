@@ -863,3 +863,9 @@ html.scrolling .cdprev .amb::before,html.scrolling .cdprev .amb::after{animation
 .prof.nocadre .av.big::before,.prof.nocadre .av.big::after{display:none!important}
 
 .gsplit{margin:6px 0 0;opacity:.9}.gsplit b{color:#fbbf24}
+
+/* annonce de l'admin */
+#annBar{display:flex;align-items:flex-start;gap:10px;margin:8px 12px;padding:10px 12px;border-radius:14px;background:linear-gradient(120deg,rgba(99,102,241,.35),rgba(236,72,153,.28));border:1px solid rgba(255,255,255,.28);color:#fff;font-weight:600;line-height:1.35;box-shadow:0 6px 20px rgba(99,102,241,.25)}
+#annBar span{flex:1;min-width:0;word-break:break-word}
+#annBar button{flex:none;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:28px;height:28px;font-size:13px;cursor:pointer}
+.admcp{display:flex;align-items:center;gap:10px}.admcp small{display:block;opacity:.7}
