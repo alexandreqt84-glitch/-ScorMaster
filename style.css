@@ -683,7 +683,7 @@ section.card .btn+.btn{margin-top:8px}
 .prof .pring{margin:10px auto 34px}
 .pring>i{position:absolute;border-radius:var(--rad,50%);pointer-events:none}
 .pring::before{content:"";position:absolute;inset:0;border-radius:var(--rad,50%);clip-path:var(--clip,none);z-index:1}
-.pring::after{content:"";position:absolute;inset:13px;border-radius:var(--rad,50%);clip-path:var(--clip,none);background:radial-gradient(circle at 50% 35%,#2a2038,#120d1a 70%);z-index:1}
+.pring::after{content:"";position:absolute;inset:var(--th,13px);box-shadow:inset 0 0 0 2px rgba(255,255,255,.16),inset 0 10px 20px rgba(0,0,0,.55),inset 0 -6px 12px rgba(255,255,255,.05);border-radius:var(--rad,50%);clip-path:var(--clip,none);background:radial-gradient(circle at 50% 35%,#2a2038,#120d1a 70%);z-index:1}
 .pring .av.big{margin:0!important;position:relative;z-index:3}
 .pring .aura{inset:-12px;z-index:0;background:radial-gradient(circle,transparent 52%,var(--g1,transparent) 66%,transparent 74%);animation:paura 2.8s ease-in-out infinite}
 .pring .r2{inset:-9px;z-index:2;border:2px dashed var(--c2,#fff);opacity:.9;animation:pspin 14s linear infinite reverse;display:none;border-radius:var(--rad,50%)}
@@ -694,7 +694,7 @@ section.card .btn+.btn{margin-top:8px}
 .pring.locked::before{border:3px dashed rgba(255,255,255,.25)}.pring.locked::after{opacity:.5}.pring.locked .av{filter:grayscale(1) brightness(.55)}
 .ptag{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;font-size:13px;font-weight:900;letter-spacing:.5px;padding:4px 14px;border-radius:99px;background:#241a33;border:1px solid rgba(255,255,255,.25);color:#fff}
 .prof.cadre .ptag{background:linear-gradient(90deg,var(--c1),var(--c2));color:#15101d;border:0}
-.cdprev{position:relative;width:96px;height:96px;flex:none}
+.cdprev{position:relative;width:112px;height:112px;flex:none}
 .cdprev .pring{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%) scale(.5)}
 /* profil sans cadre équipé : cadre automatique selon l'activité */
 .prof.fresh .pring::before{border:3px dashed rgba(255,255,255,.3)}
@@ -722,7 +722,7 @@ section.card .btn+.btn{margin-top:8px}
 
 /* ---- v2.21.6 : PERFORMANCES (moins de saccades) ---- */
 /* 1) liste des cadres : aperçus FIGÉS (un seul cadre animé à la fois = celui qu'on touche, ou le cadre équipé) */
-.cdprev{contain:layout paint size}
+.cdprev{contain:layout size}
 .cdprev .pring,.cdprev .pring *,.cdprev .pring::before{animation-play-state:paused!important;will-change:auto!important}
 .ttlrow.eq .cdprev .pring,.ttlrow.eq .cdprev .pring *,.ttlrow.eq .cdprev .pring::before,.cdprev:active .pring,.cdprev:active .pring *,.cdprev:active .pring::before{animation-play-state:running!important}
 /* 2) pendant le défilement et en mode « fluide » : plus d'animation continue ni de flou sur les cadres, les cartes et la barre */
@@ -730,4 +730,136 @@ html.scrolling .pring,html.scrolling .pring *,html.scrolling .pring::before{anim
 html.scrolling .card,html.scrolling .tabs{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.eco .pring,html.eco .pring *,html.eco .pring::before{animation:none!important;will-change:auto!important}
 /* 3) les cartes hors écran ne sont pas dessinées (listes longues : historique, classement, jeux) */
-#root>.card:not(.prof):not(.throne):not(.empty){content-visibility:auto;contain-intrinsic-size:auto 240px}
+/* (retiré : content-visibility coupait certaines cartes, ex. le podium du Roi de la colline) */
+
+/* ---- v2.21.8 : effets spéciaux des cadres (.fx) + ambiances animées du profil (.amb) ---- */
+.pring .fx{display:none;z-index:4;inset:-16px}
+.pring[class*="fx-"] .fx{display:block}
+/* étincelles qui scintillent autour du cadre */
+.pring.fx-sparkle .fx{background:radial-gradient(3px 3px at 8% 30%,var(--c2),transparent),radial-gradient(2.5px 2.5px at 90% 20%,#fff,transparent),radial-gradient(3px 3px at 80% 85%,var(--c2),transparent),radial-gradient(2px 2px at 15% 82%,#fff,transparent),radial-gradient(2.5px 2.5px at 50% 3%,var(--c1),transparent),radial-gradient(2px 2px at 50% 98%,#fff,transparent);animation:ptw 1.6s ease-in-out infinite alternate}
+/* braises qui montent / neige qui tombe (motif répété qui défile : sans à-coup) */
+.pring.fx-rise .fx,.pring.fx-fall .fx{overflow:hidden;border-radius:var(--rad,50%);inset:-10px}
+.pring.fx-rise .fx::before,.pring.fx-fall .fx::before{content:"";position:absolute;left:0;right:0;top:-80px;height:calc(100% + 80px);background-image:radial-gradient(2.5px 2.5px at 20% 25%,var(--c2),transparent),radial-gradient(2px 2px at 70% 10%,#fff,transparent),radial-gradient(3px 3px at 45% 65%,var(--c1),transparent),radial-gradient(2px 2px at 88% 80%,var(--c2),transparent);background-size:100% 80px;will-change:transform}
+.pring.fx-rise .fx::before{animation:pup 2.4s linear infinite}
+.pring.fx-fall .fx::before{animation:pdn 3.2s linear infinite}
+/* reflet qui traverse la photo */
+.pring.fx-shine .fx{inset:37px;border-radius:50%;overflow:hidden}
+.pring.fx-shine .fx::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:50%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-18deg);animation:pshine 2.8s ease-in-out infinite}
+/* ondes qui s'échappent */
+.pring.fx-ripple .fx{inset:13px;border-radius:var(--rad,50%)}
+.pring.fx-ripple .fx::before,.pring.fx-ripple .fx::after{content:"";position:absolute;inset:0;border-radius:var(--rad,50%);border:2px solid var(--c1);opacity:0;animation:pripple 2.6s ease-out infinite}
+.pring.fx-ripple .fx::after{animation-delay:1.3s;border-color:var(--c2)}
+/* photo qui saute façon glitch, et anneau qui grésille */
+.pring.fx-glitch .av.big{animation:pglitch 2.6s steps(1) infinite}
+.pring.fx-flicker::before{animation:pspin var(--sp,5s) linear infinite,pflick 2.2s steps(1) infinite!important}
+.ambprev{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:#171122;border:1px solid rgba(255,255,255,.12)}
+.cdprev:has(.ambprev){width:112px;height:76px}
+/* ambiances : élément .amb = fond animé derrière le contenu de la carte profil */
+.amb{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:0}
+.amb::before,.amb::after{content:"";position:absolute}
+.prof.hasamb{position:relative;overflow:hidden}
+.prof.hasamb>:not(.amb){position:relative;z-index:1}
+.amb-star::before{inset:0;background:radial-gradient(1.5px 1.5px at 10% 18%,#fff,transparent),radial-gradient(2px 2px at 30% 60%,#fde68a,transparent),radial-gradient(1.5px 1.5px at 55% 25%,#fff,transparent),radial-gradient(2px 2px at 75% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 15%,#a5f3fc,transparent),radial-gradient(2px 2px at 20% 90%,#fff,transparent),radial-gradient(1.5px 1.5px at 65% 92%,#fde68a,transparent);animation:ptw 2.2s ease-in-out infinite alternate}
+.amb-neon::before{inset:0;background:radial-gradient(circle at 15% 15%,rgba(255,45,149,.45),transparent 55%),radial-gradient(circle at 85% 85%,rgba(34,211,238,.45),transparent 55%);animation:ptw 3s ease-in-out infinite alternate}
+.amb-braise::before,.amb-neige::before,.amb-matrix::before{left:0;right:0;top:-120px;height:calc(100% + 120px);background-size:100% 120px;will-change:transform}
+.amb-braise::before{background-image:radial-gradient(3px 3px at 15% 20%,#fb923c,transparent),radial-gradient(2px 2px at 40% 70%,#fde047,transparent),radial-gradient(3px 3px at 65% 35%,#ef4444,transparent),radial-gradient(2px 2px at 85% 85%,#fb923c,transparent);animation:pup2 3.4s linear infinite}
+.amb-braise::after{inset:0;background:linear-gradient(0deg,rgba(239,68,68,.28),transparent 55%)}
+.amb-neige::before{background-image:radial-gradient(3px 3px at 12% 20%,#fff,transparent),radial-gradient(2.5px 2.5px at 38% 75%,#e0f2fe,transparent),radial-gradient(3px 3px at 62% 40%,#fff,transparent),radial-gradient(2px 2px at 86% 90%,#bae6fd,transparent),radial-gradient(2px 2px at 92% 30%,#fff,transparent);animation:pdn2 5s linear infinite}
+.amb-ocean::before{left:-80px;right:0;top:0;bottom:0;background:repeating-linear-gradient(105deg,rgba(14,165,233,.22) 0 28px,transparent 28px 56px);animation:pwave 4s linear infinite;will-change:transform}
+.amb-ocean::after{inset:0;background:linear-gradient(0deg,rgba(14,165,233,.3),transparent 60%)}
+.amb-aurore::before{inset:-60%;background:conic-gradient(from 0deg,transparent,rgba(52,211,153,.4),transparent 30%,rgba(167,139,250,.4),transparent 60%,rgba(34,211,238,.4),transparent);animation:pspin 16s linear infinite;will-change:transform}
+.amb-matrix::before{background-image:radial-gradient(1.5px 1.5px at 8% 20%,#4ade80,transparent),radial-gradient(1.5px 1.5px at 30% 60%,#22c55e,transparent),radial-gradient(1.5px 1.5px at 52% 10%,#4ade80,transparent),radial-gradient(1.5px 1.5px at 74% 75%,#86efac,transparent),radial-gradient(1.5px 1.5px at 92% 40%,#22c55e,transparent);animation:pdn2 1.6s linear infinite}
+.amb-matrix::after{inset:0;background:linear-gradient(180deg,rgba(34,197,94,.15),transparent)}
+.amb-orage::before{inset:0;background:radial-gradient(circle at 70% 0,rgba(224,231,255,.9),transparent 60%);opacity:0;animation:pflash 5s steps(1) infinite}
+.amb-orage::after{inset:0;background:linear-gradient(180deg,rgba(30,27,75,.5),transparent)}
+.amb-cosmos::before{inset:-60%;background:conic-gradient(from 0deg,rgba(99,102,241,.4),transparent 25%,rgba(236,72,153,.4) 50%,transparent 75%,rgba(99,102,241,.4));animation:pspin 24s linear infinite;will-change:transform}
+.amb-cosmos::after{inset:0;background:radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 80%,#fff,transparent),radial-gradient(2px 2px at 88% 66%,#f0abfc,transparent);animation:ptw 2s ease-in-out infinite alternate}
+.amb-or::before{top:0;bottom:0;left:-100%;width:60%;background:linear-gradient(105deg,transparent,rgba(250,204,21,.4),transparent);transform:skewX(-15deg);animation:pshine2 4s ease-in-out infinite;will-change:transform}
+.amb-or::after{inset:0;background:radial-gradient(circle at 50% 0,rgba(250,204,21,.25),transparent 65%)}
+@keyframes ptw{from{opacity:.3}to{opacity:1}}
+@keyframes pup{to{transform:translateY(-80px)}}@keyframes pdn{to{transform:translateY(80px)}}
+@keyframes pup2{to{transform:translateY(-120px)}}@keyframes pdn2{to{transform:translateY(120px)}}
+@keyframes pshine{0%{left:-60%}60%,100%{left:120%}}
+@keyframes pshine2{0%{transform:translateX(0) skewX(-15deg)}70%,100%{transform:translateX(420%) skewX(-15deg)}}
+@keyframes pripple{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+@keyframes pwave{to{transform:translateX(56px)}}
+@keyframes pflash{0%,90%,100%{opacity:0}92%{opacity:.7}94%{opacity:0}96%{opacity:.9}}
+@keyframes pglitch{0%,86%,100%{transform:none;filter:none}88%{transform:translate(-3px,1px);filter:hue-rotate(90deg)}92%{transform:translate(3px,-1px);filter:hue-rotate(-90deg) saturate(2)}96%{transform:translate(-1px,2px)}}
+@keyframes pflick{0%,100%{opacity:1}8%{opacity:.4}12%{opacity:1}55%{opacity:.6}58%{opacity:1}}
+/* perfs : aperçus figés (sauf équipé / touché), pause pendant le défilement, rien en mode fluide */
+.cdprev .pring *::before,.cdprev .pring *::after,.cdprev .amb,.cdprev .amb::before,.cdprev .amb::after,.cdprev .pring::before{animation-play-state:paused!important}
+.ttlrow.eq .cdprev .pring *::before,.ttlrow.eq .cdprev .pring *::after,.ttlrow.eq .cdprev .amb::before,.ttlrow.eq .cdprev .amb::after,.cdprev:active .amb::before,.cdprev:active .amb::after,.cdprev:active .pring *::before,.cdprev:active .pring *::after{animation-play-state:running!important}
+html.scrolling .amb::before,html.scrolling .amb::after,html.scrolling .pring *::before,html.scrolling .pring *::after,html.scrolling .pring .fx{animation-play-state:paused!important}
+html.eco .amb::before,html.eco .amb::after,html.eco .pring *::before,html.eco .pring *::after,html.eco .pring .fx,html.eco .pring .av{animation:none!important}
+@media (prefers-reduced-motion:reduce){.amb::before,.amb::after,.pring *::before,.pring *::after,.pring .fx,.pring .av{animation:none!important}}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.seg .btn{margin:0;padding-left:8px;padding-right:8px}
+.ttlrow{align-items:center}
+
+/* avatar dans un cadre équipé : on retire les anciens anneaux de ligue pour ne pas les superposer */
+.pring[class*="cd-"] .av.big,.prof.cadre .av.big{box-shadow:0 0 0 3px rgba(255,255,255,.12)!important;outline:none!important}
+.pring[class*="cd-"] .av.big::before,.pring[class*="cd-"] .av.big::after,.prof.cadre .av.big::before,.prof.cadre .av.big::after{display:none!important}
+
+/* ---- v2.22.0 : TITRES, GLOIRE et listes plus riches ---- */
+.ttl{--rc2:var(--rc);position:relative;padding:1px 10px;letter-spacing:.2px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04))}
+.ttl.r1{box-shadow:0 0 8px color-mix(in srgb,var(--rc) 40%,transparent)}
+.ttl.r2{background:linear-gradient(135deg,color-mix(in srgb,var(--rc) 35%,transparent),rgba(255,255,255,.05));box-shadow:0 0 12px color-mix(in srgb,var(--rc) 55%,transparent)}
+.ttl.r3{color:#fff;border-color:transparent;background:linear-gradient(110deg,#f59e0b,#ef4444,#ec4899,#8b5cf6,#f59e0b);background-size:250% 100%;animation:pttl 5s linear infinite;box-shadow:0 0 14px rgba(245,158,11,.6);text-shadow:0 1px 2px rgba(0,0,0,.45)}
+@keyframes pttl{to{background-position:250% 0}}
+html.scrolling .ttl.r3,html.eco .ttl.r3{animation:none}
+.ttlrow{position:relative;overflow:hidden;background:linear-gradient(120deg,color-mix(in srgb,var(--rc) 14%,transparent),rgba(255,255,255,.04) 60%)}
+.ttlrow::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rc)}
+.ttle{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;flex:none;font-size:28px;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--rc) 45%,#fff),color-mix(in srgb,var(--rc) 30%,#1a1224) 70%);box-shadow:0 0 14px color-mix(in srgb,var(--rc) 55%,transparent),inset 0 2px 4px rgba(255,255,255,.35)}
+.ttlrow.r3.eq,.ttlrow.r3:not(.off){box-shadow:0 0 18px color-mix(in srgb,var(--rc) 30%,transparent)}
+.ttlrow.off .ttle{filter:grayscale(1) brightness(.7)}
+.ttlt em{animation:pblink 1.4s ease-in-out infinite}
+/* rangs de gloire : une carte par rang, couleur par palier */
+.rkrow{--rk:#9aa3b2;display:flex;align-items:center;gap:12px;padding:10px 12px;margin:6px 0;border-radius:14px;border:1px solid color-mix(in srgb,var(--rk) 55%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--rk) 16%,transparent),rgba(255,255,255,.03) 65%)}
+.rkrow>span:nth-child(2){flex:1;min-width:0}.rkrow small{display:block;opacity:.75}
+.rkrow .rke{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;font-size:24px;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--rk) 50%,#fff),color-mix(in srgb,var(--rk) 35%,#1a1224) 70%);box-shadow:0 0 10px color-mix(in srgb,var(--rk) 50%,transparent)}
+.rkrow .rkp{color:var(--rk);white-space:nowrap}
+.rk1{--rk:#34d399}.rk2{--rk:#38bdf8}.rk3{--rk:#a855f7}.rk4{--rk:#f59e0b}.rk5{--rk:#f43f5e}
+.rk5{background:linear-gradient(120deg,rgba(244,63,94,.25),rgba(245,158,11,.18),rgba(168,85,247,.2))}
+
+/* ---- v2.22.1 : AMBIANCES bien visibles (plus fortes, particules plus grosses, 2 couches) ---- */
+.prof.hasamb{background-color:#0d0814}
+.amb{opacity:1}
+.amb-star::before{background:radial-gradient(3px 3px at 10% 16%,#fff,transparent),radial-gradient(4px 4px at 28% 58%,#fde68a,transparent),radial-gradient(3px 3px at 52% 22%,#fff,transparent),radial-gradient(4px 4px at 74% 68%,#fff,transparent),radial-gradient(3px 3px at 90% 14%,#a5f3fc,transparent),radial-gradient(4px 4px at 18% 90%,#fff,transparent),radial-gradient(3px 3px at 64% 92%,#fde68a,transparent),radial-gradient(3px 3px at 90% 50%,#fff,transparent),radial-gradient(3px 3px at 40% 8%,#fde68a,transparent);animation:ptw 1.4s ease-in-out infinite alternate}
+.amb-star::after{inset:0;background:radial-gradient(3px 3px at 22% 34%,#fff,transparent),radial-gradient(4px 4px at 60% 46%,#a5f3fc,transparent),radial-gradient(3px 3px at 82% 84%,#fff,transparent),radial-gradient(3px 3px at 6% 62%,#fde68a,transparent),radial-gradient(4px 4px at 46% 78%,#fff,transparent);animation:ptw 2.1s ease-in-out infinite alternate-reverse}
+.amb-neon::before{background:radial-gradient(circle at 12% 12%,rgba(255,45,149,.85),transparent 60%),radial-gradient(circle at 90% 88%,rgba(34,211,238,.85),transparent 60%);animation:ptw 2s ease-in-out infinite alternate}
+.amb-neon::after{inset:0;box-shadow:inset 0 0 40px 6px rgba(255,45,149,.55),inset 0 0 90px rgba(34,211,238,.35);animation:ptw 2s ease-in-out infinite alternate-reverse}
+.amb-braise::before{background-image:radial-gradient(5px 5px at 15% 20%,#fb923c,transparent),radial-gradient(4px 4px at 40% 70%,#fde047,transparent),radial-gradient(6px 6px at 65% 35%,#ef4444,transparent),radial-gradient(4px 4px at 85% 85%,#fb923c,transparent),radial-gradient(4px 4px at 28% 45%,#fde047,transparent),radial-gradient(5px 5px at 76% 8%,#fb923c,transparent)}
+.amb-braise::after{background:linear-gradient(0deg,rgba(239,68,68,.6),rgba(251,146,60,.18) 55%,transparent);animation:ptw 1.2s ease-in-out infinite alternate}
+.amb-neige::before{background-image:radial-gradient(5px 5px at 12% 20%,#fff,transparent),radial-gradient(4px 4px at 38% 75%,#e0f2fe,transparent),radial-gradient(5px 5px at 62% 40%,#fff,transparent),radial-gradient(4px 4px at 86% 90%,#bae6fd,transparent),radial-gradient(4px 4px at 92% 30%,#fff,transparent),radial-gradient(3px 3px at 24% 52%,#fff,transparent)}
+.amb-neige::after{left:0;right:0;top:-90px;height:calc(100% + 90px);background-image:radial-gradient(3px 3px at 20% 30%,#fff,transparent),radial-gradient(3px 3px at 55% 80%,#dbeafe,transparent),radial-gradient(3px 3px at 80% 15%,#fff,transparent),radial-gradient(2px 2px at 8% 70%,#fff,transparent);background-size:100% 90px;animation:pdn3 3s linear infinite;will-change:transform}
+.amb.amb-neige{background:linear-gradient(180deg,rgba(56,189,248,.28),rgba(186,230,253,.08))}
+.amb-ocean::before{background:repeating-linear-gradient(105deg,rgba(14,165,233,.5) 0 26px,rgba(125,211,252,.15) 26px 52px)}
+.amb-ocean::after{background:linear-gradient(0deg,rgba(14,165,233,.7),rgba(14,165,233,.15) 60%,transparent)}
+.amb-aurore::before{background:conic-gradient(from 0deg,transparent,rgba(52,211,153,.85),transparent 28%,rgba(167,139,250,.85),transparent 58%,rgba(34,211,238,.85),transparent)}
+.amb-aurore::after{inset:0;background:linear-gradient(180deg,rgba(15,23,42,.55),transparent 70%)}
+.amb-matrix::before{background-image:radial-gradient(3px 3px at 8% 20%,#4ade80,transparent),radial-gradient(3px 3px at 22% 55%,#22c55e,transparent),radial-gradient(3px 3px at 38% 8%,#86efac,transparent),radial-gradient(3px 3px at 52% 70%,#4ade80,transparent),radial-gradient(3px 3px at 68% 35%,#22c55e,transparent),radial-gradient(3px 3px at 82% 85%,#86efac,transparent),radial-gradient(3px 3px at 94% 45%,#4ade80,transparent)}
+.amb-matrix::after{inset:0;background:repeating-linear-gradient(90deg,rgba(34,197,94,.22) 0 2px,transparent 2px 22px),linear-gradient(180deg,rgba(34,197,94,.3),transparent 80%)}
+.amb-orage::before{background:radial-gradient(circle at 70% 0,rgba(224,231,255,1),rgba(165,180,252,.4) 40%,transparent 70%);animation:pflash 3.6s steps(1) infinite}
+.amb-orage::after{background:linear-gradient(180deg,rgba(30,27,75,.85),rgba(49,46,129,.35) 70%,transparent)}
+.amb-cosmos::before{background:conic-gradient(from 0deg,rgba(99,102,241,.85),transparent 25%,rgba(236,72,153,.85) 50%,transparent 75%,rgba(99,102,241,.85))}
+.amb-cosmos::after{background:radial-gradient(3px 3px at 20% 30%,#fff,transparent),radial-gradient(4px 4px at 70% 20%,#fff,transparent),radial-gradient(3px 3px at 50% 80%,#fff,transparent),radial-gradient(4px 4px at 88% 66%,#f0abfc,transparent),radial-gradient(3px 3px at 8% 74%,#fff,transparent),radial-gradient(3px 3px at 36% 52%,#a5b4fc,transparent)}
+.amb-or::before{width:70%;background:linear-gradient(105deg,transparent,rgba(250,204,21,.85),transparent)}
+.amb-or::after{background:radial-gradient(circle at 50% 0,rgba(250,204,21,.6),transparent 70%),linear-gradient(0deg,rgba(180,83,9,.4),transparent 60%)}
+@keyframes pdn3{to{transform:translateY(90px)}}
+/* aperçus d'ambiance : toujours animés (peu coûteux), plus grands */
+.cdprev:has(.ambprev){width:132px;height:92px}
+.cdprev .amb,.cdprev .amb::before,.cdprev .amb::after{animation-play-state:running!important}
+.ambprev .amb::before,.ambprev .amb::after{animation-play-state:running!important}
+html.scrolling .cdprev .amb::before,html.scrolling .cdprev .amb::after{animation-play-state:paused!important}
+
+.ttleqw{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.ttlrm,.ttlrow .ttlrm{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.28)!important;color:inherit!important;box-shadow:none!important;padding:6px 12px!important;font-size:12px!important}
+
+/* aucun cadre : l'avatar seul, sans anneau ni étiquette */
+.pring.none{width:auto;height:auto;margin:6px auto 14px}
+.pring.none::before,.pring.none::after,.pring.none>i,.pring.none .ptag{display:none!important}
+.prof.nocadre .av.big{box-shadow:none!important;outline:none!important;border:0!important;animation:none!important}
+.prof.nocadre .av.big::before,.prof.nocadre .av.big::after{display:none!important}
+
+.gsplit{margin:6px 0 0;opacity:.9}.gsplit b{color:#fbbf24}

@@ -151,7 +151,7 @@
   function bonusPage() {
     const AF = window.AvFrame || { TIERS: [], LT: [] }, sel = (id, cur, opts) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${E(v)}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${E(t)}</option>`).join("")}</select>`;
     return `${back("#/admin", "Mode admin")}<section class="card"><h1>🎛️ Bonus d'affichage</h1><h2>👁️ Ce que je vois en plus</h2>
-      ${sw("succes", "🏆", "Tous les succès", "débloqués à l'affichage (marqués 🛠)")}${sw("lvl", "🧬", "Niveau Aventure", "maximum, ou le niveau que tu choisis ci-dessous")}${sw("gloire", "⭐", "Rang de Gloire", "maximum, ou le rang choisi ; seul le titre change")}${sw("quetes", "📜", "Quêtes accomplies", "du jour et de la semaine")}${sw("titres", "🎖️", "Tous les titres", "équipables ; jamais montrés aux autres")}
+      ${sw("succes", "🏆", "Tous les succès", "débloqués à l'affichage (marqués 🛠)")}${sw("lvl", "🧬", "Niveau Aventure", "maximum, ou le niveau que tu choisis ci-dessous")}${sw("gloire", "⭐", "Rang de Gloire", "maximum, ou le rang choisi ; seul le titre change")}${sw("quetes", "📜", "Quêtes accomplies", "du jour et de la semaine")}${sw("titres", "🎖️", "Tous les titres", "équipables ; jamais montrés aux autres")}${sw("cadres", "🖼️", "Tous les cadres et ambiances", "équipables ; jamais montrés aux autres")}
       <p class="hint">Ce sont des habillages : tes vraies stats, ton vrai classement et tes sauvegardes restent exacts.</p></section>
       <section class="card"><h2>🎚️ Mes choix (au lieu du maximum)</h2>
       <label class="admlab">🧬 Niveau Aventure (1 à ${window.AV_MAXL || 150})<input type="number" id="admLvl" min="1" max="${window.AV_MAXL || 150}" inputmode="numeric" placeholder="Auto = maximum" value="${val("lvl") >= 1 ? val("lvl") : ""}"></label>
@@ -303,6 +303,8 @@
       if (Cloud.session()) {
         await t("Base joignable (profils)", () => Cloud.rest("GET", "profiles?select=user_id&limit=1").then(() => ""), "Vérifie l'adresse / la clé, et que supabase.sql a été lancé.");
         const ad = await t("Compte administrateur", async () => { const r = await Cloud.rest("GET", "admins?select=user_id"); if (!(r && r.length)) throw new Error("pas admin"); return "oui"; }, "Lance dans le SQL Editor : insert into public.admins (user_id) values ('" + myUid() + "') on conflict do nothing;");
+        await t("Classement commun (parties lisibles)", async () => { const r = await Cloud.rest("GET", "parties?select=id&limit=1000"); return (r ? r.length : 0) + " partie(s) visibles par tous"; }, "Relance supabase.sql (règle de lecture des parties).");
+        await t("Profils publics (cadres, titres)", async () => { const r = await Cloud.rest("GET", "profiles?select=stats&limit=200"); const n = (r || []).filter(x => x.stats && x.stats.cadre).length; return (r || []).length + " profil(s), " + n + " avec un cadre"; }, "Relance supabase.sql.");
         await t("Table des bannis", () => Cloud.rest("GET", "bans?select=user_id&limit=1").then(() => ""), "Relance supabase.sql.");
         if (ad) await t("Table des visiteurs", () => Cloud.rest("GET", "visiteurs?select=vid&limit=1").then(() => ""), "Relance le nouveau supabase.sql (v2.20.0).");
       }

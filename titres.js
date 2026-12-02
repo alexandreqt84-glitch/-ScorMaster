@@ -62,7 +62,7 @@
   const equipped = () => { const id = eqId(); if (!id) return null; const t = calc(!!Core.__adm).find(x => x.id === id); return t && t.ok ? t : null; };
   // le titre équipé tel que les AUTRES le voient : seulement s'il est vraiment gagné
   const pub = () => { const id = eqId(); if (!id) return null; const t = calc(false).find(x => x.id === id); return t && t.ok ? { e: t.e, n: t.n, r: t.r } : null; };
-  const pill = t => { const r = Math.max(0, Math.min(3, (+t.r) | 0)); return `<span class="ttl" style="--rc:${RC(r)[1]}">${E(String(t.e || "").slice(0, 8))} ${E(String(t.n || "").slice(0, 30))}</span>`; };
+  const pill = t => { const r = Math.max(0, Math.min(3, (+t.r) | 0)); return `<span class="ttl r${r}" style="--rc:${RC(r)[1]}">${E(String(t.e || "").slice(0, 8))} ${E(String(t.n || "").slice(0, 30))}</span>`; };
 
   // ---------- affichage à côté des noms (classement, profil, joueurs) ----------
   function tag(nom) {
@@ -102,9 +102,9 @@
     const shown = v.slice(0, ST.lim), fb = (k, t) => `<button class="${ST.src === k ? "on" : ""}" data-a="ttlsrc" data-v="${k}">${t}</button>`;
     const row = t => {
       const c = RC(t.r), isEq = t.ok && t.id === id, nw = t.ok && !t.fake && seen && !seen.has(t.id);
-      return `<div class="ttlrow ${t.ok ? "" : "off"} ${isEq ? "eq" : ""}" style="--rc:${c[1]}"><span class="ttle">${E(t.e)}</span>
+      return `<div class="ttlrow r${t.r} ${t.ok ? "" : "off"} ${isEq ? "eq" : ""}" style="--rc:${c[1]}"><span class="ttle">${E(t.e)}</span>
         <span class="ttlt"><b>${E(t.n)}</b>${nw ? ' <em>NEW</em>' : ""}${t.fake ? " 🛠" : ""}<small>${E(t.d)}</small><small class="rtag" style="--rc:${c[1]}">${c[0]} · ${SRC[t.src][0]} ${SRC[t.src][1]}${!t.ok && t.pr && t.pr[1] > 1 ? " · " + Math.round(t.pr[0]) + "/" + t.pr[1] : ""}</small></span>
-        ${isEq ? '<b class="ttleq">✔ Équipé</b>' : t.ok ? `<button class="btn main ttlb" data-a="ttlequip" data-v="${E(t.id)}">Équiper</button>` : '<span class="ttllock">🔒</span>'}</div>`;
+        ${isEq ? '<span class="ttleqw"><b class="ttleq">✔ Équipé</b><button class="btn ttlb ttlrm" data-a="ttlunequip">✖ Retirer</button></span>' : t.ok ? `<button class="btn main ttlb" data-a="ttlequip" data-v="${E(t.id)}">Équiper</button>` : '<span class="ttllock">🔒</span>'}</div>`;
     };
     return `${back}<section class="card"><h1>🎖️ Titres</h1><p><b>${got}</b> sur ${l.length} débloqués</p><div class="bar big"><i style="width:${Math.round(100 * got / l.length)}%"></i></div>
       <p>${q ? "Équipé : " + pill(q) : "<small>Aucun titre équipé. Choisis-en un : il s'affichera à côté de ton nom.</small>"}</p>${q ? `<button class="btn" data-a="ttlunequip">Retirer mon titre</button>` : ""}</section>
