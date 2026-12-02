@@ -310,20 +310,30 @@ const PAGES = {
 
   compte: () => {
     if (!Cloud.enabled()) return `${backPlus}<section class="card"><h1>👥 Comptes joueurs</h1><p>Les comptes ne sont pas encore activés sur cette installation. Ton jeu fonctionne normalement, avec les données gardées sur ce téléphone.</p></section>`;
+    if (Cloud.active() && Cloud.resetMode) return `${backPlus}<section class="card"><h1>🔑 Nouveau mot de passe</h1>
+      <p>Tu es connecté grâce au lien reçu par e-mail. Choisis un nouveau mot de passe.</p>
+      <label for="cNew">Nouveau mot de passe</label><input id="cNew" type="password" placeholder="6 caractères minimum" autocomplete="new-password">
+      <p id="cMsg" role="status"><small>${E(Cloud.msg || "")}</small></p>
+      <button class="btn main" data-a="cnewpw">✅ Enregistrer</button> <button class="btn" data-a="cskippw">Plus tard</button></section>`;
     if (Cloud.active()) return `${backPlus}<section class="card"><h1>👤 Mon compte</h1>
       <div class="row"><span>Pseudo</span><b>${E(Cloud.pseudo())}</b></div>
       <div class="row"><span>Sauvegarde</span><b>${Core.server === false ? "📱 Hors ligne (envoi au retour du réseau)" : "☁️ En ligne"}</b></div>
       <small>Tes parties, favoris, profil et records sont rattachés à ton compte : retrouve-les sur n'importe quel téléphone en te connectant.</small>
+      <section class="card" style="margin:10px 0"><h2>✉️ E-mail de récupération</h2><p class="hint">Facultatif : avec un e-mail, tu pourras retrouver ton mot de passe si tu l'oublies. <b>Ensuite, tu te connecteras avec cet e-mail</b> (ton pseudo reste ton nom dans l'appli).</p>
+        <input id="cAddMail" type="email" placeholder="ton@email.com" autocomplete="email" autocapitalize="off"><p id="cMsg" role="status"><small>${E(Cloud.msg || "")}</small></p>
+        <button class="btn" data-a="caddmail">✉️ Ajouter mon e-mail</button></section>
       <a class="btn main" href="#/general">🌍 Classement général</a>
       <button class="btn" data-a="sync">🔄 Synchroniser maintenant</button>
       <button class="btn" data-a="logout">🚪 Se déconnecter</button></section>`;
     return `${backPlus}<section class="card"><h1>👥 Mon compte</h1>
       <p>Crée ton compte pour retrouver tes parties sur tous tes appareils et apparaître au classement général.</p>
-      <label for="cPseudo">Pseudo</label><input id="cPseudo" placeholder="Ton pseudo" autocomplete="username" autocapitalize="off" maxlength="20">
+      <label for="cPseudo">Pseudo (ou e-mail pour te connecter)</label><input id="cPseudo" placeholder="Ton pseudo" autocomplete="username" autocapitalize="off" maxlength="60">
       <label for="cPass" style="margin-top:12px">Mot de passe</label><input id="cPass" type="password" placeholder="6 caractères minimum" autocomplete="current-password">
+      <label for="cMail" style="margin-top:12px">E-mail <small>(facultatif, pour retrouver ton mot de passe)</small></label><input id="cMail" type="email" placeholder="ton@email.com" autocomplete="email" autocapitalize="off">
       <p id="cMsg" role="status"><small>${E(Cloud.msg || "")}</small></p>
       <button class="btn main" data-a="login">🔑 Se connecter</button>
       <button class="btn" data-a="signup">✨ Créer mon compte</button>
+      <button class="btn" data-a="cforgot">❓ Mot de passe oublié</button>
       <small>Tes données d'avant la connexion sur ce téléphone seront rattachées à ton compte.</small></section>`;
   },
 
@@ -561,7 +571,7 @@ const PAGES = {
   parametres: () => {
     const done = S.hist.filter(p => p.fini).length, sub = location.hash.split("/")[2], backP = `<a class="back" href="#/parametres">← Paramètres</a>`;
     const sync = Core.status === "ok" && !Core.pending() ? "✅ À jour" : Core.status === "off" ? "📱 Sur le téléphone" + (Core.pending() ? " (" + Core.pending() + " en attente)" : "") : "⏳ En cours…";
-    if (sub === "prefs") return `${backP}<section class="card"><h1>🎛️ Préférences</h1><p><small>Touche un réglage pour l'activer ou le couper.</small></p>${[["sound", "🔊", "Sons des jeux"], ["haptic", "📳", "Vibrations légères"], ["fond", "✨", "Fond et effets animés"], ["confetti", "🎉", "Confettis de victoire"], ["grand", "🔠", "Texte plus grand"], ["veille", "💡", "Écran allumé pendant une partie"]]
+    if (sub === "prefs") return `${backP}<section class="card"><h1>🎛️ Préférences</h1><p><small>Touche un réglage pour l'activer ou le couper.</small></p>${[["sound", "🔊", "Sons des jeux"], ["haptic", "📳", "Vibrations légères"], ["fond", "✨", "Fond et effets animés"], ["confetti", "🎉", "Confettis de victoire"], ["grand", "🔠", "Texte plus grand"], ["veille", "💡", "Écran allumé pendant une partie"], ["assist", "🧮", "Assistants de manche (Tarot, Cribbage, Skyjo)"], ["photo", "📷", "Photo de la feuille de score"]]
       .map(([k, e, t]) => `<button class="sw ${Core.opt(k) ? "on" : ""}" data-a="opt" data-v="${k}" role="switch" aria-checked="${!!Core.opt(k)}"><span>${e} ${t}</span><i></i></button>`).join("")}</section>`;
     if (sub === "sauvegarde") return `${backP}<section class="card"><h1>☁️ Synchronisation</h1><p>Tes favoris, préférences, profil et records sont gardés sur ton téléphone, et copiés sur le serveur s'il y en a un.</p>
       <div class="row"><span>État</span><b>${sync}</b></div><div class="row"><span>Favoris</span><b>${Core.favs().length}</b></div>
@@ -668,10 +678,29 @@ const authDo = async kind => {
   const msg = $("#cMsg"), say = x => { Cloud.msg = x; if (msg) msg.innerHTML = "<small>" + E(x) + "</small>"; };
   const p = $("#cPseudo").value, w = $("#cPass").value; say("⏳ Un instant…");
   document.querySelectorAll('[data-a="login"],[data-a="signup"]').forEach(b => b.disabled = true);
-  try { await Cloud[kind](p, w); Cloud.msg = ""; FX.apply(); FX.toast("✅ Connecté : " + Cloud.pseudo()); S.hist = Core.hist; S.force = true; draw(); }
+  try { await Cloud[kind](p, w, kind === "signup" ? (($("#cMail") || {}).value || "") : undefined); Cloud.msg = ""; FX.apply(); FX.toast("✅ Connecté : " + Cloud.pseudo()); S.hist = Core.hist; S.force = true; draw(); }
   catch (e) { say("❌ " + (navigator.onLine === false ? "Pas de connexion Internet." : e.message)); document.querySelectorAll('[data-a="login"],[data-a="signup"]').forEach(b => b.disabled = false); }
 };
+const mailMsg = x => { Cloud.msg = x; const m = $("#cMsg"); if (m) m.innerHTML = "<small>" + E(x) + "</small>"; };
 const ACTIONS = {
+  cforgot: async () => {
+    const m = (($("#cMail") || {}).value || "").trim() || (Cloud.isMail((($("#cPseudo") || {}).value || "").trim()) ? $("#cPseudo").value.trim() : "");
+    if (!Cloud.isMail(m)) return mailMsg("Écris ton e-mail dans la case « E-mail », puis touche « Mot de passe oublié ».");
+    mailMsg("⏳ Envoi…");
+    try { await Cloud.recover(m); mailMsg("📧 Si un compte existe avec cet e-mail, un lien vient de partir (regarde aussi les indésirables). Ouvre-le sur ce téléphone."); }
+    catch (e) { mailMsg("❌ " + (/rate|seconds|limit/i.test(e.message) ? "Trop de demandes : réessaie dans quelques minutes." : e.message)); }
+  },
+  caddmail: async () => {
+    const m = (($("#cAddMail") || {}).value || "").trim(); mailMsg("⏳ Un instant…");
+    try { await Cloud.addEmail(m); mailMsg("✅ E-mail enregistré. Si Supabase t'envoie un message de confirmation, ouvre-le. Connecte-toi ensuite avec " + m.toLowerCase() + "."); }
+    catch (e) { mailMsg("❌ " + e.message); }
+  },
+  cnewpw: async () => {
+    mailMsg("⏳ Un instant…");
+    try { await Cloud.setPassword((($("#cNew") || {}).value || "")); Cloud.msg = ""; FX.toast("✅ Mot de passe changé"); draw(); }
+    catch (e) { mailMsg("❌ " + e.message); }
+  },
+  cskippw: () => { Cloud.resetMode = false; Cloud.msg = ""; draw(); },
   login: () => authDo("login"),
   signup: () => authDo("signup"),
   logout: async () => {

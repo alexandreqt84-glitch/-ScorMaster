@@ -146,7 +146,11 @@
       ${navi("#/titres", "🎖️", "Titres", "Équiper n'importe quel titre (option « Tous les titres »)")}
       ${navi("#/admin/connexion", "🔌", "Connexion", "État de Supabase, test de chaque brique, adresse et clé")}
       ${navi("#/admin/visiteurs", "🌐", "Visiteurs", "Qui a ouvert le site (avec ou sans compte), bannir / débannir")}
-      ${navi("#/admin/bans", "🚫", "Bannis", "Bannir / débannir un joueur (comptes en ligne)")}
+      ${navi("#/admin/bans", "🚫", "Bannis", "Bannir (définitif ou temporaire) / débannir un joueur")}
+      ${navi("#/admin/noirs", "⛔", "Pseudos interdits", "Liste noire : mots refusés à l'inscription")}
+      ${navi("#/admin/signalements", "🚩", "Signalements", "Joueurs signalés par les autres")}
+      ${navi("#/admin/suspects", "🔍", "Scores suspects", "Parties qui sortent de l'ordinaire")}
+      ${navi("#/admin/stats", "📈", "Stats du site", "Visiteurs, comptes, jeux les plus joués")}
       ${navi("#/admin/export", "📤", "Exporter", "Parties en JSON ou CSV, réglages")}
       ${navi("#/admin/securite", "🛡️", "Sécurité et journal", "Verrouillage auto, historique des actions")}
       ${navi("#/admin/danger", "⚠️", "Zone dangereuse", "Export de tous les comptes, import, suppression totale")}
@@ -210,11 +214,12 @@
       <button class="btn" data-a="admbanrecheck">🔄 Revérifier</button></section>`;
     const bans = Cloud.bans || [], q = K(ST.bq || ""), me = myUid(), ids = new Set(bans.map(b => b.user_id));
     const pl = (Cloud.board || []).filter(p => p.user_id !== me && !ids.has(p.user_id) && (!q || K(p.pseudo || "").includes(q))).sort((a, b) => String(a.pseudo).localeCompare(String(b.pseudo), "fr"));
-    return `${back1}<section class="card"><h1>🚫 Bannis <small>(${bans.length})</small></h1>${bans.map(b => `<div class="row"><span>🚫 <b>${E(b.pseudo || "?")}</b><small style="display:block;opacity:.7">${b.banned_at ? dFr(b.banned_at) : ""}${b.reason ? " · " + E(b.reason) : ""}</small></span><button class="btn" data-a="admunban" data-v="${E(b.user_id)}">Débannir</button></div>`).join("") || "<p class='empty'><small>Personne n'est banni.</small></p>"}
+    return `${back1}<section class="card"><h1>🚫 Bannis <small>(${bans.length})</small></h1>${bans.map(b => `<div class="row"><span>🚫 <b>${E(b.pseudo || "?")}</b><small style="display:block;opacity:.7">${b.banned_at ? dFr(b.banned_at) : ""}${b.until ? " · jusqu'au " + dFr(b.until) : " · définitif"}${b.reason ? " · " + E(b.reason) : ""}</small></span><button class="btn" data-a="admunban" data-v="${E(b.user_id)}">Débannir</button></div>`).join("") || "<p class='empty'><small>Personne n'est banni.</small></p>"}
       <button class="btn" data-a="admbanrecheck">🔄 Actualiser</button></section>
       <section class="card"><h2>➕ Bannir un joueur</h2>
       <p class="hint">Un joueur banni ne peut plus <b>écrire</b> (parties, profil, réglages), disparaît du classement et ses parties ne sont plus lisibles par les autres. Il voit un message. Il peut être débanni à tout moment.</p>
       <input id="admReason" placeholder="Motif (facultatif, visible par lui)" maxlength="120" autocapitalize="off">
+      <label class="admlab">Durée<select id="admBanDur"><option value="0">Définitif</option><option value="1">1 heure</option><option value="24">24 heures</option><option value="168">7 jours</option><option value="720">30 jours</option></select></label>
       <input id="admBq" placeholder="Chercher un pseudo" value="${E(ST.bq || "")}" autocapitalize="off"><button class="btn" data-a="admbansearch">🔎 Chercher</button>
       ${pl.slice(0, 40).map(p => `<div class="row"><span>${E(p.avatar && p.avatar.length < 5 ? p.avatar : "👤")} <b>${E(p.pseudo || "?")}</b></span><button class="btn danger" data-a="admban" data-v="${E(p.user_id)}">🚫 Bannir</button></div>`).join("") || "<p class='empty'><small>Aucun joueur.</small></p>"}
       ${pl.length > 40 ? `<p class="hint">${pl.length - 40} autres : précise la recherche.</p>` : ""}</section>`;
@@ -413,7 +418,7 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const sq = s => String(s).replace(/'/g, "''");
   const sqlAdmin = uid => "insert into public.admins (user_id) values ('" + uid + "') on conflict do nothing;";
-  const sqlPw = (uid, pseudo, pw) => "update auth.users set encrypted_password = extensions.crypt('" + sq(pw) + "', extensions.gen_salt('bf')), email = '" + sq(Cloud.email(pseudo)) + "', email_confirmed_at = coalesce(email_confirmed_at, now()) where id = '" + uid + "' returning email;";
+  const sqlPw = (uid, pseudo, pw) => "update auth.users set encrypted_password = extensions.crypt('" + sq(pw) + "', extensions.gen_salt('bf')), email = case when email like '%@scoremaster.app' then '" + sq(Cloud.email(pseudo)) + "' else email end, email_confirmed_at = coalesce(email_confirmed_at, now()) where id = '" + uid + "' returning email;";
   const sqlEditor = () => { try { const u = new URL(Cloud.cfg().url); return "https://supabase.com/dashboard/project/" + u.hostname.split(".")[0] + "/sql/new"; } catch (e) { return "https://supabase.com/dashboard"; } };
   const DEP = { q: "", found: null, msg: "", busy: false, sql: {} };
 
@@ -511,8 +516,8 @@
     const g = u => ((u.stats && u.stats.cartes && u.stats.cartes.pg) || 0) + ((u.stats && u.stats.autres && u.stats.autres.pg) || 0);
     return `${b}<section class="card"><h1>👥 Comptes <small>(${CPT.list ? CPT.list.length : "…"})</small></h1>
       <input id="admCptQ" placeholder="Chercher un pseudo" value="${E(CPT.q || "")}" autocapitalize="off" spellcheck="false"><button class="btn" data-a="admcptsearch">🔎 Chercher</button> <button class="btn" data-a="admcptrefresh">🔄 Actualiser</button>${CPT.msg ? `<p class="hint">${E(CPT.msg)}</p>` : ""}</section>
-      <section class="card">${CPT.list === null ? "<p>⏳ Chargement…</p>" : L.length ? L.map(u => { const s = u.stats || {}; return `<div class="row admcp"><span><b>${E(u.pseudo || "?")}</b><small>⭐ ${g(u)} · ${s.lvl ? "Niv. " + s.lvl + " · " : ""}${s.cadre ? "🖼️ " + E(String(s.cadre)) + " · " : ""}${s.titre ? "🎖️ " + E(String(s.titre).replace(/^[a-z]:/, "")) + " · " : ""}${u.updated_at ? dFr(u.updated_at) : ""}</small></span><a class="btn" href="#/admin/bans">🚫</a></div>`; }).join("") : "<p class='empty'><small>Aucun compte.</small></p>"}</section>
-      <section class="card"><p class="hint">🚫 mène à la page Bannis. Pour un mot de passe oublié : Mode admin › 🔧 Dépannage des comptes.</p></section>`;
+      <section class="card">${CPT.list === null ? "<p>⏳ Chargement…</p>" : L.length ? L.map(u => { const s = u.stats || {}; return `<div class="row admcp"><span><b>${E(u.pseudo || "?")}</b><small>⭐ ${g(u)} · ${s.lvl ? "Niv. " + s.lvl + " · " : ""}${s.cadre ? "🖼️ " + E(String(s.cadre)) + " · " : ""}${s.titre ? "🎖️ " + E(String(s.titre).replace(/^[a-z]:/, "")) + " · " : ""}${u.updated_at ? dFr(u.updated_at) : ""}</small></span><span class="admcpb">${u.user_id === myUid() ? "" : `<button class="btn" data-a="admcptren" data-v="${E(u.user_id)}" title="Renommer">✏️</button><button class="btn" data-a="admcptrst" data-v="${E(u.user_id)}" title="Remettre à zéro">♻️</button><button class="btn danger" data-a="admcptdel" data-v="${E(u.user_id)}" title="Supprimer">🗑️</button><a class="btn" href="#/admin/bans">🚫</a>`}</span></div>`; }).join("") : "<p class='empty'><small>Aucun compte.</small></p>"}</section>
+      <section class="card"><p class="hint">✏️ renomme (le joueur se connecte ensuite avec son NOUVEAU pseudo) · ♻️ efface ses parties, réglages et statistiques (le compte reste) · 🗑️ supprime le compte et tout ce qui le concerne · 🚫 mène à la page Bannis. Un compte administrateur est protégé. Mot de passe oublié : Mode admin › 🔧 Dépannage des comptes.</p></section>`;
   }
   Object.assign(ACTIONS, {
     admannrefresh: () => { ANN.list = null; draw(); },
@@ -528,10 +533,62 @@
     admcptsearch: () => { CPT.q = ((document.getElementById("admCptQ") || {}).value || "").trim(); draw(); }
   });
 
+  // ----- liste noire de pseudos : un mot interdit (contenu dans le pseudo) = inscription / changement refusé (SQL : pseudo_noirs, pseudo_ok) -----
+  const NOI = { list: null, busy: false, msg: "" };
+  const errTxt = e => { const m = String((e && e.message) || e); try { const j = JSON.parse(m); return String(j.message || j.hint || m).slice(0, 160); } catch (x) { return m.slice(0, 160); } };
+  async function loadNoirs() { if (NOI.busy) return; NOI.busy = true; try { NOI.list = (await Cloud.rest("GET", "pseudo_noirs?select=mot,added_at&order=mot.asc&limit=500")) || []; NOI.msg = ""; } catch (e) { NOI.list = []; NOI.msg = /42P01|does not exist|pseudo_noirs/i.test(String(e.message)) ? "La table « pseudo_noirs » n'existe pas : relance supabase.sql (lot 2)." : "Erreur : " + errTxt(e); } NOI.busy = false; if (/^#\/admin\/noirs/.test(location.hash)) draw(); }
+  function noirsPage() {
+    const b = back("#/admin", "Mode admin");
+    if (!cloudOn()) return `${b}<section class="card"><h1>⛔ Pseudos interdits</h1><p>Connecte-toi à ton compte administrateur (Plus › Mon compte).</p></section>`;
+    if (NOI.list === null && !NOI.busy) loadNoirs();
+    return `${b}<section class="card"><h1>⛔ Pseudos interdits <small>(${NOI.list ? NOI.list.length : "…"})</small></h1>
+      <p class="hint">Un pseudo qui <b>contient</b> un de ces mots (majuscules ignorées) est refusé à l'inscription, et la base le refuse aussi si quelqu'un contourne l'appli. Les comptes déjà créés ne sont pas touchés : pour eux, utilise ✏️ Renommer dans Comptes.</p>
+      <input id="admNoir" placeholder="Mot interdit (2 à 30 caractères)" maxlength="30" autocapitalize="off" spellcheck="false"><button class="btn main" data-a="admnoiradd">➕ Interdire</button>${NOI.msg ? `<p class="hint">${E(NOI.msg)}</p>` : ""}</section>
+      <section class="card">${NOI.list === null ? "<p>⏳ Chargement…</p>" : NOI.list.length ? NOI.list.map(n => `<div class="row"><span>⛔ <b>${E(n.mot)}</b></span><button class="btn" data-a="admnoirdel" data-v="${E(n.mot)}">Retirer</button></div>`).join("") : "<p class='empty'><small>Aucun mot interdit.</small></p>"}</section>`;
+  }
+  Object.assign(ACTIONS, {
+    admnoiradd: async () => {
+      if (!on()) return; const m = num("admNoir").trim().toLowerCase();
+      if (m.length < 2 || m.length > 30 || /[<>"]/.test(m)) { NOI.msg = "Mot invalide (2 à 30 caractères, sans < > \")."; return draw(); }
+      try { await Cloud.rest("POST", "pseudo_noirs?on_conflict=mot", { mot: m }, { Prefer: "resolution=merge-duplicates,return=minimal" }); jr("⛔ Pseudo interdit ajouté : " + m); NOI.msg = ""; }
+      catch (e) { NOI.msg = /42P01|does not exist/i.test(String(e.message)) ? "Relance supabase.sql (lot 2) : la table n'existe pas." : "Échec : " + errTxt(e); }
+      NOI.list = null; draw();
+    },
+    admnoirdel: async m => {
+      if (!on() || !confirm("Retirer « " + m + " » de la liste ?")) return;
+      try { await Cloud.rest("DELETE", "pseudo_noirs?mot=eq." + encodeURIComponent(m)); jr("⛔ Pseudo interdit retiré : " + m); NOI.msg = ""; } catch (e) { NOI.msg = "Échec : " + errTxt(e); }
+      NOI.list = null; draw();
+    },
+    // gestion des comptes : fonctions SQL réservées à l'admin (refusent soi-même et les autres admins)
+    admcptren: async uid => {
+      if (!on()) return; const u = (CPT.list || []).find(x => x.user_id === uid); if (!u || uid === myUid()) return;
+      const np = (prompt("Nouveau pseudo pour « " + u.pseudo + " » (2 à 20 caractères).\nIl se connectera ensuite avec ce nouveau pseudo (même mot de passe).", u.pseudo) || "").trim();
+      if (!np || np === u.pseudo) return;
+      try { await Cloud.rest("POST", "rpc/admin_rename_account", { p_uid: uid, p_pseudo: np.slice(0, 20), p_email: Cloud.email(np) }); }
+      catch (e) { return alert("Échec : " + (/42883|does not exist/i.test(String(e.message)) ? "relance supabase.sql (lot 2)." : errTxt(e))); }
+      jr("✏️ Compte renommé : " + u.pseudo + " → " + np); FX.toast("✏️ Renommé en " + np); CPT.list = null; try { await Cloud.loadBoard(); } catch (e) { } draw();
+    },
+    admcptrst: async uid => {
+      if (!on()) return; const u = (CPT.list || []).find(x => x.user_id === uid); if (!u || uid === myUid()) return;
+      if (!confirm("Remettre « " + u.pseudo + " » à zéro ?\nSes parties en ligne, ses réglages et ses statistiques sont effacés (le compte reste). Impossible à annuler.")) return;
+      try { await Cloud.rest("POST", "rpc/admin_reset_account", { p_uid: uid }); }
+      catch (e) { return alert("Échec : " + (/42883|does not exist/i.test(String(e.message)) ? "relance supabase.sql (lot 2)." : errTxt(e))); }
+      jr("♻️ Compte remis à zéro : " + u.pseudo); FX.toast("♻️ " + u.pseudo + " remis à zéro"); CPT.list = null; try { await Cloud.loadBoard(); } catch (e) { } draw();
+    },
+    admcptdel: async uid => {
+      if (!on()) return; const u = (CPT.list || []).find(x => x.user_id === uid); if (!u || uid === myUid()) return;
+      if (!confirm("SUPPRIMER le compte « " + u.pseudo + " » ?\nCompte, profil, parties et réglages en ligne disparaissent définitivement.")) return;
+      if ((prompt("Pour confirmer, écris le pseudo exact : " + u.pseudo) || "").trim() !== u.pseudo) return alert("Pseudo différent : suppression annulée.");
+      try { await Cloud.rest("POST", "rpc/admin_delete_account", { p_uid: uid }); }
+      catch (e) { return alert("Échec : " + (/42883|does not exist/i.test(String(e.message)) ? "relance supabase.sql (lot 2)." : errTxt(e))); }
+      jr("🗑️ Compte supprimé : " + u.pseudo); FX.toast("🗑️ " + u.pseudo + " supprimé"); CPT.list = null; try { await Cloud.loadBoard(); } catch (e) { } draw();
+    }
+  });
+
   PAGES.admin = function () {
     if (!authorized()) return lockPage();
     const [s, id] = sub();
-    return s === "bonus" ? bonusPage() : s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "joueurs" ? playersPage() : s === "joueur" ? playerPage(id) : s === "donnees" ? dataPage() : s === "bans" ? bansPage() : s === "visiteurs" ? visitorsPage() : s === "connexion" ? connexionPage() : s === "depannage" ? depannagePage() : s === "annonce" ? annoncePage() : s === "comptes" ? comptesPage() : s === "danger" ? dangerPage() : s === "export" ? exportPage() : s === "securite" ? securityPage() : homePage();
+    return s === "bonus" ? bonusPage() : s === "parties" ? partiesPage() : s === "partie" ? gamePage(id) : s === "joueurs" ? playersPage() : s === "joueur" ? playerPage(id) : s === "donnees" ? dataPage() : s === "bans" ? bansPage() : s === "noirs" ? noirsPage() : s === "visiteurs" ? visitorsPage() : s === "connexion" ? connexionPage() : s === "depannage" ? depannagePage() : s === "annonce" ? annoncePage() : s === "comptes" ? comptesPage() : s === "danger" ? dangerPage() : s === "export" ? exportPage() : s === "securite" ? securityPage() : homePage();
   };
   window.TABMAP = window.TABMAP || {}; window.TABMAP.admin = "plus";
   if (typeof NEED !== "undefined") NEED.push("admin");
@@ -659,11 +716,13 @@
     admbanrecheck: () => { ST.isAdmin = undefined; ST.adLoading = false; draw(); },
     admban: async uid => {
       if (!on() || !ST.isAdmin) return; const pl = (Cloud.board || []).find(p => p.user_id === uid); if (!pl || uid === myUid()) return;
-      const reason = num("admReason").trim().slice(0, 120);
-      if (!confirm("Bannir « " + pl.pseudo + " » ?" + (reason ? "\nMotif : " + reason : ""))) return;
-      try { await Cloud.rest("POST", "bans", { user_id: uid, pseudo: pl.pseudo, reason: reason || null }, { Prefer: "return=minimal" }); }
-      catch (e) { return alert("Échec du bannissement : " + String(e.message || e).slice(0, 200)); }
-      jr("🚫 Banni : " + pl.pseudo + (reason ? " (" + reason + ")" : "")); FX.toast("🚫 " + pl.pseudo + " est banni"); await reloadBans();
+      const reason = num("admReason").trim().slice(0, 120), hrs = Math.max(0, Number(num("admBanDur")) || 0), until = hrs ? new Date(Date.now() + hrs * 3600000).toISOString() : null;
+      const dtxt = hrs ? (hrs < 24 ? hrs + " h" : Math.round(hrs / 24) + " j") : "définitif";
+      if (!confirm("Bannir « " + pl.pseudo + " » (" + dtxt + ") ?" + (reason ? "\nMotif : " + reason : ""))) return;
+      const row = { user_id: uid, pseudo: pl.pseudo, reason: reason || null, until };
+      try { await Cloud.rest("POST", "bans?on_conflict=user_id", row, { Prefer: "resolution=merge-duplicates,return=minimal" }); }
+      catch (e) { if (hrs && /until/i.test(String(e.message || e))) return alert("Ban temporaire impossible : relance supabase.sql dans Supabase (colonne « until » absente)."); return alert("Échec du bannissement : " + String(e.message || e).slice(0, 200)); }
+      jr("🚫 Banni (" + dtxt + ") : " + pl.pseudo + (reason ? " (" + reason + ")" : "")); FX.toast("🚫 " + pl.pseudo + " est banni"); await reloadBans();
     },
     admunban: async uid => {
       if (!on() || !ST.isAdmin) return; const b = (Cloud.bans || []).find(x => x.user_id === uid); if (!b) return;

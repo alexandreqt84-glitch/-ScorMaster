@@ -63,22 +63,62 @@ const Cloud = {
     if (!Core.me().nom) Core.setMe({ ...Core.me(), nom: s.pseudo });
     await Core.sync(); await Core.list(); Cloud.pushProfile(true); return s;
   },
-  async signup(pseudo, pw) {
-    pseudo = (pseudo || "").trim();
+  // liste noire de pseudos (fonction SQL pseudo_ok, appelable sans compte). En cas de problème (SQL pas relancé, hors ligne) : on laisse passer, la base refuse de toute façon un pseudo interdit.
+  async pseudoOk(pseudo) {
+    try {
+      const c = Cloud.cfg(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch(c.url + "/rest/v1/rpc/pseudo_ok", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key }, body: JSON.stringify({ p: pseudo }) });
+        if (!r.ok) return true; return (await r.json()) !== false;
+      } finally { clearTimeout(to); }
+    } catch (e) { return true; }
+  },
+  isMail: x => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(x || "").trim()),
+  // pseudo libre ? (fonction SQL pseudo_dispo, sans compte). En cas de problème : on laisse passer, la base garde son index d'unicité.
+  async pseudoLibre(pseudo) {
+    try {
+      const c = Cloud.cfg(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch(c.url + "/rest/v1/rpc/pseudo_dispo", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key }, body: JSON.stringify({ p: pseudo }) });
+        if (!r.ok) return true; return (await r.json()) !== false;
+      } finally { clearTimeout(to); }
+    } catch (e) { return true; }
+  },
+  async signup(pseudo, pw, mail) {
+    pseudo = (pseudo || "").trim(); mail = (mail || "").trim().toLowerCase();
     if (pseudo.length < 2 || pseudo.length > 20) throw new Error("Le pseudo doit faire 2 à 20 caractères.");
     if (!/[a-z0-9]/i.test(Core.norm(pseudo))) throw new Error("Le pseudo doit contenir des lettres ou des chiffres.");
     if ((pw || "").length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères.");
-    let d; try { d = await Cloud._auth("signup", { email: Cloud.email(pseudo), password: pw, data: { pseudo } }); }
-    catch (e) { throw new Error(/already|registered|exists/i.test(e.message) ? "Ce pseudo est déjà pris." : e.message); }
+    if (mail && !Cloud.isMail(mail)) throw new Error("Cet e-mail n'a pas l'air valide.");
+    if (!(await Cloud.pseudoOk(pseudo))) throw new Error("Ce pseudo n'est pas autorisé. Choisis-en un autre.");
+    if (mail && !(await Cloud.pseudoLibre(pseudo))) throw new Error("Ce pseudo est déjà pris.");
+    let d; try { d = await Cloud._auth("signup", { email: mail || Cloud.email(pseudo), password: pw, data: { pseudo } }); }
+    catch (e) { throw new Error(/already|registered|exists/i.test(e.message) ? (mail ? "Cet e-mail est déjà utilisé (ou ce pseudo est pris)." : "Ce pseudo est déjà pris.") : e.message); }
     if (!d.access_token) throw new Error("Compte créé mais la confirmation par e-mail est activée dans Supabase : désactive « Confirm email » (voir LISEZ-MOI-COMPTES.txt).");
     return Cloud._after(d, pseudo);
   },
   async login(pseudo, pw) {
-    pseudo = (pseudo || "").trim(); if (!pseudo || !pw) throw new Error("Pseudo et mot de passe requis.");
-    let d; try { d = await Cloud._auth("token?grant_type=password", { email: Cloud.email(pseudo), password: pw }); }
-    catch (e) { throw new Error(/invalid|credentials/i.test(e.message) ? "Pseudo ou mot de passe incorrect." : e.message); }
+    pseudo = (pseudo || "").trim(); if (!pseudo || !pw) throw new Error("Pseudo (ou e-mail) et mot de passe requis.");
+    const mail = Cloud.isMail(pseudo);
+    let d; try { d = await Cloud._auth("token?grant_type=password", { email: mail ? pseudo.toLowerCase() : Cloud.email(pseudo), password: pw }); }
+    catch (e) { throw new Error(/invalid|credentials/i.test(e.message) ? "Pseudo (ou e-mail) ou mot de passe incorrect. Si tu as ajouté un e-mail à ton compte, connecte-toi avec cet e-mail." : e.message); }
     return Cloud._after(d, null);
   },
+  // ----- e-mail facultatif : mot de passe oublié, ajout d'un e-mail, nouveau mot de passe -----
+  async _authUser(body) {
+    const c = Cloud.cfg(), t = await Cloud.token(), r = await fetch(c.url + "/auth/v1/user", { method: "PUT", headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + t }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.msg || d.error_description || d.message || d.error || ("Erreur " + r.status)); return d;
+  },
+  async recover(mail) {
+    mail = (mail || "").trim().toLowerCase(); if (!Cloud.isMail(mail)) throw new Error("Écris l'e-mail de ton compte.");
+    await Cloud._auth("recover", { email: mail, redirect_to: location.origin + location.pathname }); return true;   // réponse identique que le compte existe ou non
+  },
+  async addEmail(mail) {
+    mail = (mail || "").trim().toLowerCase(); if (!Cloud.isMail(mail)) throw new Error("Cet e-mail n'a pas l'air valide.");
+    const d = await Cloud._authUser({ email: mail }); return d;
+  },
+  async setPassword(pw) { if ((pw || "").length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères."); await Cloud._authUser({ password: pw }); Cloud.resetMode = false; return true; },
+  resetMode: false,
   logout() { try { localStorage.removeItem(Cloud.SK); } catch (e) {} Cloud._wipeLocal(); try { localStorage.removeItem(Cloud.UK); } catch (e) {} },
   // ----- passerelle utilisée par Core (mêmes chemins que l'ancien serveur) -----
   async call(url, method, bodyText) {
@@ -184,8 +224,10 @@ const Cloud = {
   bans: [], banned: null,
   async loadBans() {
     try {
-      const rows = await Cloud.rest("GET", "bans?select=user_id,pseudo,reason,banned_at&order=banned_at.desc&limit=500"); Cloud.bans = Array.isArray(rows) ? rows : [];
-      const s = Cloud.session(), me = s && Cloud.bans.find(b => b.user_id === s.uid); Cloud.banned = me ? { reason: me.reason || "" } : null;
+      const q = "bans?select=user_id,pseudo,reason,banned_at&order=banned_at.desc&limit=500";
+      let rows; try { rows = await Cloud.rest("GET", q.replace("banned_at&", "banned_at,until&")); } catch (e) { rows = await Cloud.rest("GET", q); }   // colonne « until » absente = SQL pas encore relancé
+      Cloud.bans = (Array.isArray(rows) ? rows : []).filter(b => !b.until || new Date(b.until).getTime() > Date.now());   // un ban temporaire échu ne compte plus
+      const s = Cloud.session(), me = s && Cloud.bans.find(b => b.user_id === s.uid); Cloud.banned = me ? { reason: me.reason || "", until: me.until || null } : null;
       if (Array.isArray(Cloud.board) && Cloud.bans.length) { const ids = new Set(Cloud.bans.map(b => b.user_id)); Cloud.board = Cloud.board.filter(p => !ids.has(p.user_id)); }   // les bannis disparaissent du classement
     } catch (e) { /* table absente (SQL pas relancé) ou hors ligne : on ne bloque rien */ }
     Cloud.banBanner();
@@ -215,10 +257,23 @@ const Cloud = {
       const old = document.getElementById("banBar"); if (old) old.remove();
       if (!Cloud.banned || !Cloud.active()) return; const r = document.getElementById("root"); if (!r) return;
       const d = document.createElement("div"); d.id = "banBar"; d.setAttribute("role", "alert");
-      d.textContent = "🚫 Ton compte est suspendu : tes parties ne sont plus enregistrées en ligne et tu n'apparais plus dans le classement." + (Cloud.banned.reason ? " Motif : " + String(Cloud.banned.reason).slice(0, 120) : "");
+      d.textContent = "🚫 Ton compte est suspendu : tes parties ne sont plus enregistrées en ligne et tu n'apparais plus dans le classement." + (Cloud.banned.until ? " Fin de la suspension : " + new Date(Cloud.banned.until).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + "." : "") + (Cloud.banned.reason ? " Motif : " + String(Cloud.banned.reason).slice(0, 120) : "");
       r.parentNode.insertBefore(d, r);
     } catch (e) { }
   }
 };
 try { window.addEventListener("load", () => { setTimeout(() => { try { Cloud.loadAnnonce(); } catch (e) { } }, 1800); setInterval(() => { try { if (!document.hidden) Cloud.loadAnnonce(); } catch (e) { } }, 600000); }); } catch (e) { }
 try { window.addEventListener("load", () => setTimeout(() => { try { Cloud.pushProfile(); } catch (e) { } }, 6000)); } catch (e) { }
+
+// retour du lien « mot de passe oublié » : Supabase renvoie vers l'appli avec #access_token=…&type=recovery → on connecte la personne puis on lui propose un nouveau mot de passe
+(function () {
+  try {
+    const h = location.hash || ""; if (!/access_token=/.test(h) || !/type=recovery/.test(h)) return;
+    const q = new URLSearchParams(h.replace(/^#\/?/, "")), tok = q.get("access_token"); if (!tok) return;
+    let pl = {}; try { pl = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) { }
+    history.replaceState(null, "", location.pathname + location.search + "#/compte");
+    const d = { access_token: tok, refresh_token: q.get("refresh_token") || "", expires_in: Number(q.get("expires_in")) || 3600, user: { id: pl.sub, user_metadata: pl.user_metadata || {} } };
+    Cloud.resetMode = true;
+    window.addEventListener("load", () => setTimeout(async () => { try { await Cloud._after(d, (pl.user_metadata || {}).pseudo || null); } catch (e) { Cloud.msg = "Lien invalide ou expiré : refais « Mot de passe oublié »."; Cloud.resetMode = false; } try { draw(); } catch (e) { } }, 400));
+  } catch (e) { }
+})();

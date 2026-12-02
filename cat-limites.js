@@ -76,4 +76,19 @@ window.LIM = {
   ecarte: 3,                                            // [règle] roi 1 + plis 1 ... ou « vole » 2 + roi 1
   motus: 2,                                             // [règle] 1 point, 2 si trouvé en 3 essais ou moins
   marelle: 1,                                           // [règle] 1 point par case réussie
+  // ---------- Lot v2.29.1 (cat-ajouts4.js) ----------
+  durak: 1, "cockroach-poker": 1, "crocodile-dentiste": 1, sardines: 1, "quatre-coins": 1, "jeu-moulin": 1, bomberman: 1, worms: 1, "counter-strike": 1, // [règle] 1 point par partie ou manche
+  schnapsen: 3,                                         // [règle] 1, 2 ou 3 points de partie par donne
+  "fox-forest": 9,                                      // [règle] 6 points de manche + 3 trésors
+  "sleeping-queens": 20,                                // [règle] une reine vaut 5 à 20 points
+  tarneeb: 13,                                          // [règle] 13 plis au maximum
+  barbu: 220,                                           // [règle] salade : Barbu 50 + dernier 25 + dames 40 + cœurs 65 + plis 40
+  "big-two": 26,                                        // [règle] 13 cartes, doublées à partir de 10
+  regicide: 12,                                         // [règle] 12 figures
+  "forza-gt": 10,                                       // [règle] 10 points pour la 1re place
+  "mini-golf": 10,                                      // [règle] 6 coups maximum par trou en général
+  "escalade-bloc": 3,                                   // [règle] 3 points par bloc au maximum
+  "elastique": 5,                                       // [règle] 5 niveaux
+  "blind-test": 2,                                      // [règle] titre + artiste
+  kahoot: 1000,                                         // [règle] 1000 points par question au maximum
 };
