@@ -1,3 +1,13 @@
+ScoreMaster — v2.31.0 : assistants de manche (Tarot, Cribbage, Skyjo) et photo de la feuille, a activer dans Plus > Parametres > Preferences (extras18.js). Suite : REPRISE.txt.
+
+ScoreMaster — v2.30.0 : 5 jeux jouables dans l'appli (Echecs, Dames, Bataille navale, Blackjack, Defi du jour) dans server/public/play-jeux4.js. Suite : REPRISE.txt.
+
+ScoreMaster — v2.29.1 : variantes (cat-variantes-4.js) et limites de points pour les 42 jeux de la v2.29.0. Suite : REPRISE.txt.
+
+ScoreMaster — v2.29.0 : 42 nouveaux jeux (cartes, plateau et duel, jeux video et sport, enfants / quiz / soiree) dans server/public/cat-ajouts4.js. Regles resumees : a verifier avec la boite. Suite : REPRISE.txt (session 38).
+
+ScoreMaster — v2.25.0 : sauvegardes automatiques (Plus > Application > Copies automatiques) : une copie datee par jour sur le telephone, retrouver une partie supprimee ou tout remettre comme un jour donne. Fichier ajoute : server/public/extras17.js. Suite du travail : voir REPRISE.txt (session 38).
+
 ScoreMaster — v2.9.1 : tu peux changer la couleur de chaque joueur sur la courbe « Évolution des scores » (touche le rond de couleur sous le graphique ; mémorisé sur ton téléphone).
 
 ScoreMaster — v2.9.0 : (1) à la création d'une partie, tu peux lier un joueur à son compte pour que la partie compte aussi pour lui ; (2) les variantes se cumulent (cases à cocher) + une règle libre. Détail : LISEZ-MOI-COMPTES.txt.

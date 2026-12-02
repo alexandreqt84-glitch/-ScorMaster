@@ -46,3 +46,11 @@ Parties à plusieurs, version simple (v2.10.1)
  - Après avoir créé son compte : Plus > Mon compte > « 🔎 Retrouver mes parties » cherche les parties des autres comptes où ton nom apparaît
    sans être lié à toi (notées par un ami avant). Tu coches celles qui sont à toi et tu les récupères : elles deviennent TES parties (historique, stats, niveau, succès).
    La recherche se lance aussi toute seule juste après la création du compte. Tu peux chercher avec un autre nom (surnom) si tes amis t'ont écrit autrement.
+
+--- v2.28.0 : e-mail facultatif et mot de passe oublie ---
+1. Relance supabase.sql (SQL Editor > Run).
+2. Supabase > Authentication > URL Configuration : mets l'adresse de ton site dans « Site URL » et dans « Redirect URLs ».
+3. Les e-mails : le service par defaut de Supabase envoie tres peu de messages par heure. Pour un usage reel, ajoute un SMTP (Authentication > SMTP).
+Cote joueur : a l'inscription (ou dans Mon compte), il peut ajouter un e-mail. Il se connecte alors avec cet e-mail. « Mot de passe oublie » envoie un lien qui ouvre l'appli sur un formulaire de nouveau mot de passe.
+Un compte sans e-mail ne peut pas recuperer son mot de passe tout seul : utilise Mode admin > Depannage des comptes.
+

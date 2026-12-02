@@ -379,3 +379,118 @@ ARRÊT PRÉCIS (session 3) : tout le plan ci-dessus est FAIT, sauf un essai à l
 === SESSION 37 (v2.21.0, TERMINÉE) : PHOTO DE PROFIL VISIBLE PAR TOUS ===
  [x] cloud.js : Cloud.thumb (vignette JPEG 72 px, < 12 Ko) publiée dans profiles.stats.photo avec le profil ; app.js : avHtml(p) (classement, profils, #/general, face()) n'accepte que data:image jpeg/png/webp ; core.js : Core.clean laisse passer ces vignettes.
  [x] supabase.sql : limite de stats portée à 40 000 octets (À RELANCER). Testé avec faux Supabase (tests/photo-test.js). Chaque joueur doit rouvrir l'appli une fois pour que sa photo soit publiée.
+
+
+=== SESSION 38 (v2.25.0, EN COURS) : AMELIORATIONS CHOISIES PAR QCM ===
+Methode demandee : travailler PETIT A PETIT, tester chaque lot, et AVANT la fin des credits envoyer le zip complet + cet etat precis pour continuer.
+NOTE : les versions 2.21.1 a 2.24.0 (cadres.js = cadres de profil, admin.js = tableau de bord, depannage des comptes, annonce a tous, liste des comptes)
+ n'etaient pas decrites dans ce fichier ; elles existent deja dans le code. Ne pas les refaire.
+
+CHOIX DE L'UTILISATEUR (QCM), par ordre de priorite :
+ 1. COMPTES, SAUVEGARDE, ADMIN
+    [x] Sauvegarde automatique datee + restauration (v2.25.0, extras17.js, page #/sauvegardes, hub Application > Copies automatiques). TESTE (Playwright, serveur statique) : OK.
+    [x] Mot de passe oublie par e-mail (v2.28.0) (e-mail FACULTATIF a l'inscription ; aujourd'hui le pseudo sert d'e-mail interne, voir Cloud.email(pseudo)). Deja existant : depannage admin par SQL (admin.js v2.23.1).
+    [x] Ban TEMPORAIRE (jusqu'a une date) : table bans de supabase.sql + admin.js (#/admin/bans) + cloud.js (Cloud.loadBans / banBanner).
+    [x] LISTE NOIRE de pseudos a l'inscription (table SQL + controle cote cloud.js signup).
+    [x] Admin : GERER LES COMPTES (renommer, reinitialiser, supprimer) - la liste des comptes existe deja (admin.js v2.24.0, CPT).
+    [x] Admin : annonce a tous en bandeau (DEJA FAIT en v2.24.0, table annonces).
+    [x] Admin : MODERATION (signalements de joueurs, scores suspects) - v2.27.0.
+    [x] Admin : STATS DU SITE (visiteurs par jour, comptes, jeux les plus joues) - v2.27.0 (le tableau de bord existant ne faisait que l'etat de sante).
+ 2. JEUX
+    [x] Nouveaux jeux dans 4 categories (v2.29.0, cat-ajouts4.js, 42 jeux : 9 cartes, 12 plateau/duel, 13 video+sport, 8 enfants/quiz/soiree). Aucun doublon id/nom (verifie).
+    [ ] Variantes (cat-variantes-*.js) et limites de points (cat-limites.js) pour les jeux qui n'en ont pas.
+    [x] Jeux jouables : Blackjack, Echecs, Dames, Bataille navale, Defi du jour (v2.30.0, play-jeux4.js).
+    [x] Assistants de manche (Tarot, Cribbage, Skyjo) + photo de la feuille : OPTIONNELS, interrupteurs dans Parametres > Preferences (v2.31.0, extras18.js).
+ 3. PARTIES EN DIRECT : lien pour regarder les scores (lecture seule) + QR code pour rejoindre. Conseil donne : commencer par spectateur en lecture seule via Supabase (table + lecture publique d'une partie par code court), saisie par plusieurs telephones plus tard.
+ 4. AMIS : messages entre joueurs, defis envoyes a un ami, notifications (nouvelle partie, defi).
+ 5. EN PLUS (non classes) :
+    [ ] Succes secrets et plus difficiles ; recompenses de fin de saison (mois) (saisons.js).
+    [ ] Graphiques de stats plus complets ; comparer deux joueurs cote a cote ; historique des revanches (saisons.js, rivalites).
+    [ ] Accessibilite : texte, contraste, daltonisme ; themes de couleurs au choix ; mode ultra leger anti-lag (extras11.js = fluidite) ; appli aussi en anglais.
+    [ ] Accueil plus simple et epure (PAS personnalisable) ; tutoriel au premier lancement ; recherche dans l'Aide (app.js, page #/aide).
+ PAS CHOISIS : niveau par jeu (Elo), cadres/titres personnalisables, liste d'amis a suivre, groupes/ligues prives, appli en dehors de ce qui est liste.
+
+LOT 1 TERMINE (v2.25.0) : sauvegardes automatiques.
+ - extras17.js (NOUVEAU, branche dans index.html apres extras16.js et dans sw.js FILES) : IndexedDB "sm_backups", 1 copie auto/jour (14 max), copies manuelles / "avant restauration" (10 max),
+   contenu = parties + reglages + couleurs courbe + tournoi + mode (JAMAIS session, cle, code admin). Interrupteur localStorage sm_autobk="0".
+   Restauration : "parties manquantes" (Core.save, marche avec un compte) ou "tout remettre" (seulement sans compte, copie "avant" gardee). window.SMBackup expose take/all/addMissing/restoreAll.
+ - site.js : entree "Copies automatiques" dans le hub Application. style.css (.bkc .bkb .bkt). sw.js 2.25.0-pwa76, core.js et extras3.js v2.25.0.
+ - Teste (Playwright 430 px, serveur statique) : copie auto, copie manuelle, recuperation des parties manquantes, restauration complete, aucune erreur JS. PAS teste avec un compte Supabase.
+ - Piege vu au test : avec server.js, Core.list() remplace les parties locales par celles du serveur (une partie locale non envoyee disparait) : pour tester, utiliser un serveur statique ou envoyer les parties au serveur.
+LOTS 2 (v2.26.0) ET 3 (v2.27.0) TERMINES : voir plus bas. PROCHAINE ETAPE : priorite 2 (jeux : cat-ajouts4.js, variantes, limites, jeux jouables), 3, 4, 5 dans l'ordre ci-dessus.
+ Rappel : coche [x] ici au fur et a mesure. Renvoyer sur GitHub tous les fichiers modifies, rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 2 (v2.26.0, TERMINE) : ban temporaire + pseudos interdits + gestion des comptes ===
+ [x] supabase.sql (bloc « LOT 2 » en fin de fichier, relancable, A RELANCER) : colonne bans.until (vide = definitif) ; is_banned() ignore un ban echu ;
+     table pseudo_noirs (mot en minuscules, admin seulement) + fonction pseudo_ok(p) appelable sans compte + triggers sur profiles (refus d'un pseudo interdit, admin exempte, simple upsert d'un profil existant non bloque) ;
+     fonctions admin_rename_account(uid, pseudo, email) / admin_reset_account(uid) / admin_delete_account(uid) (security definer, is_admin() obligatoire, refusent soi-meme et les autres admins ; delete supprime aussi auth.users).
+ [x] cloud.js : loadBans lit « until » (repli sans la colonne si le SQL n'est pas relance), ne garde que les bans actifs, Cloud.banned.until ; bandeau avec « Fin de la suspension » ; Cloud.pseudoOk(p) (RPC pseudo_ok, laisse passer en cas d'erreur) appele par signup().
+ [x] admin.js : #/admin/bans = menu de duree (definitif, 1 h, 24 h, 7 j, 30 j) + « jusqu'au » dans la liste (le POST fait un upsert on_conflict=user_id : rebannir change la duree) ;
+     #/admin/noirs (NOUVEAU : ajouter / retirer un mot) ; #/admin/comptes : boutons ✏️ renommer (change aussi l'e-mail interne = Cloud.email(nouveau pseudo), le joueur se connecte avec le NOUVEAU pseudo), ♻️ remise a zero, 🗑️ suppression (pseudo a retaper) ; journal admin. style.css (.admcpb). core.js 2.26.0, extras3.js v2.26.0, sw.js 2.26.0-pwa77.
+ Teste : outils-tests/lot2-test.js (Playwright + faux Supabase ; lancer : NODE_PATH=<node_modules global> node outils-tests/lot2-test.js <dossier du zip>) -> 24/24 OK, aucune erreur JS. PAS teste sur un vrai Postgres / vrai Supabase (SQL ecrit sans pouvoir l'executer).
+ PIEGES vus : config.js du zip contient l'URL Supabase reelle -> un test doit intercepter **/config.js et bloquer les service workers, sinon il vise la vraie base ; un test qui plante laisse un server.js sur le port (le tuer avant de relancer). sb-test.js (ancien) echoue deja a l'etape #admSr (avant ce lot, non corrige).
+ A FAIRE par l'utilisateur : relancer supabase.sql dans Supabase (SQL Editor > Run) ; renvoyer sur GitHub admin.js, cloud.js, style.css, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI-ADMIN.txt, supabase.sql ; rouvrir l'appli 2 fois.
+ Limites : le renommage change l'e-mail interne : si le joueur utilisait son ancien pseudo pour se connecter, il doit prendre le nouveau ; la liste noire teste « contient le mot » (pas de variantes type l33t) ; pas de ban par date precise (durees fixes).
+
+=== SESSION 38, LOT 3 (v2.27.0, TERMINE) : moderation + stats du site ===
+ [x] supabase.sql (bloc « LOT 3 », relancable, A RELANCER) : table signalements (reporter, cible, motifs, traite) ; un joueur connecte et non banni peut en ENVOYER (max 5/heure, pas contre soi) ; lecture / traitement / suppression : admin seulement.
+ [x] moderation.js (NOUVEAU, charge apres admin.js dans index.html + sw.js FILES) :
+     - fiche d'un joueur en ligne (#/joueur/u:<uid>) : carte « 🚩 Signaler ce joueur » (menu de motifs, ACTIONS.sigsend) ;
+     - #/admin/signalements (a traiter / traites, ✅ traite, 🗑️, liens Bannir et Fiche) ;
+     - #/admin/suspects : analyse des 1000 dernieres parties lisibles (score >= 100000, score illisible, > 300 manches, > 30 joueurs, partie finie sans manche, 2 joueurs au meme nom). INDICES seulement, aucune sanction automatique ;
+     - #/admin/stats : comptes, appareils connus, vus aujourd'hui, visiteurs / nouveaux appareils / parties par jour (14 j), 10 jeux les plus joues (table visiteurs + parties lisibles).
+     admin.js : 3 entrees de menu. core.js 2.27.0, extras3.js v2.27.0, sw.js 2.27.0-pwa78.
+ Teste : outils-tests/lot3-test.js (14/14) + lot2-test.js (24/24, non-regression), faux Supabase, aucune erreur JS. PAS teste sur un vrai Postgres.
+ Limites : stats calculees sur les 1000 dernieres parties et 2000 derniers appareils (pas un historique complet) ; le signalement n'est visible que si le SQL est relance ; pas de notification a l'admin (il ouvre la page).
+ A FAIRE par l'utilisateur : relancer supabase.sql ; renvoyer sur GitHub moderation.js (nouveau), admin.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 4 (v2.28.0, TERMINE) : e-mail facultatif + mot de passe oublie ===
+ Principe (sans serveur) : Supabase n'envoie le lien de recuperation qu'a l'e-mail du compte. Un compte AVEC e-mail reel se connecte donc avec cet e-mail (le pseudo reste son nom dans l'appli) ;
+ un compte SANS e-mail garde l'ancien systeme (pseudo -> pseudo@scoremaster.app) et ne peut pas recuperer son mot de passe seul (depannage admin par SQL : admin.js > Depannage).
+ [x] cloud.js : Cloud.isMail, pseudoLibre (RPC pseudo_dispo), signup(pseudo, pw, mail) (e-mail facultatif, utilise comme e-mail d'auth, pseudo en metadonnees), login accepte pseudo OU e-mail, recover(mail) (POST auth/v1/recover, redirect_to = site),
+     addEmail(mail) (PUT auth/v1/user), setPassword(pw), resetMode ; a la fin du fichier : retour du lien (#access_token=...&type=recovery) -> connexion (Cloud._after), jeton retire de l'adresse, formulaire « Nouveau mot de passe ».
+ [x] app.js (page #/compte) : champ e-mail facultatif, bouton « Mot de passe oublie », carte « E-mail de recuperation » (comptes connectes), formulaire nouveau mot de passe ; actions cforgot, caddmail, cnewpw, cskippw ; authDo passe l'e-mail a signup.
+ [x] supabase.sql (bloc LOT 4, A RELANCER) : pseudo_dispo(p) ; admin_rename_account ne remplace l'e-mail de connexion QUE s'il est de forme interne. admin.js : le SQL de depannage mot de passe garde aussi un vrai e-mail.
+ core.js 2.28.0, extras3.js v2.28.0, sw.js 2.28.0-pwa79. Teste : outils-tests/lot4-test.js (16/16) + lots 2 et 3 sans regression, faux Supabase. PAS teste avec un vrai Supabase ni un vrai e-mail.
+ A FAIRE par l'utilisateur : relancer supabase.sql ; dans Supabase > Authentication > URL Configuration : mettre l'adresse du site dans « Site URL » ET « Redirect URLs » (sinon le lien ouvre la mauvaise page) ; verifier que l'envoi d'e-mails fonctionne
+   (le service d'e-mail par defaut de Supabase est tres limite : quelques e-mails par heure ; pour un vrai usage, configurer un SMTP dans Authentication > SMTP) ; renvoyer cloud.js, app.js, admin.js, core.js, extras3.js, sw.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Limites : ajouter un e-mail a un compte existant change son identifiant de connexion (il ne se connecte plus par pseudo) ; si « Confirm email » est active dans Supabase, un message de confirmation est envoye ; le renommage admin d'un compte a e-mail ne change pas l'e-mail.
+ Idees : champ pseudo + e-mail dans la meme connexion avec memoire du dernier identifiant ; lien « supprimer mon compte » (RGPD).
+
+=== SESSION 38, LOT 5 (v2.29.0, TERMINE) : 42 nouveaux jeux (cat-ajouts4.js) ===
+ Cartes : Durak, Barbu, Tarneeb, Big Two, Reines endormies, Le Renard dans la foret, Cafard Poker, Regicide, Schnapsen.
+ Plateau/duel : Terraforming Mars, Everdell, Root, Railroad Ink, Cartographes, Star Realms, Hanamikoji, Splendor Duel, Agricola, Jeu du moulin, Mah-jong.
+ Video/sport : Bomberman, Worms, Course auto, FPS en equipe, Arcade retro, Mini-golf, Laser game, Paintball, Baseball, Hockey sur glace, Cricket, Escalade (bloc), Course a pied.
+ Enfants/quiz/soiree : Blind test, Quiz en ligne, Ni oui ni non, Crocodile Dentiste, Billes, Jeu d'elastique, Quatre coins, Sardines, Pub quiz.
+ Branche dans index.html (apres cat-ajouts3.js) et sw.js FILES ; core.js 2.29.0, extras3.js v2.29.0, sw.js 2.29.0-pwa80. Catalogue : 369 jeux (112 cartes, 257 autres) avant les fichiers variantes.
+ Teste : syntaxe, doublons, champs obligatoires, ouverture de #/jeu/<id> (Playwright), aucune erreur JS. Regles RESUMEES de memoire : a verifier avec les boites (surtout Mah-jong, Cartographes, Everdell, scores d'escalade et de course a pied = regles maison).
+ A FAIRE par l'utilisateur : renvoyer sur GitHub cat-ajouts4.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE (priorite 2, suite) : variantes (cat-variantes-4.js) + limites de points (cat-limites.js) pour les nouveaux jeux ; puis jeux jouables (Blackjack, Echecs/Dames, Bataille navale, Defi du jour) ; puis photo + assistants (optionnels) ; puis priorites 3, 4, 5.
+
+=== SESSION 38, LOT 6 (v2.29.1, TERMINE) : variantes + limites des 42 nouveaux jeux ===
+ cat-variantes-4.js (NOUVEAU, branche dans index.html et sw.js) : variantes de 32 jeux de cat-ajouts4.js. cat-limites.js : bloc « Lot v2.29.1 » (plafonds de saisie par manche pour 22 jeux).
+ core.js 2.29.1, extras3.js v2.29.1, sw.js 2.29.1-pwa81. Teste : syntaxe, ids valides, ouverture de l'appli (Playwright), aucune erreur JS. Variantes = regles courantes resumees, a verifier avec les boites.
+ A FAIRE par l'utilisateur : renvoyer cat-variantes-4.js (nouveau), cat-limites.js, index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : jeux jouables (Blackjack, Echecs/Dames, Bataille navale, Defi du jour ; modele play-solo.js / play-party.js), puis photo + assistants (optionnels), puis priorites 3, 4, 5.
+
+=== SESSION 38, LOT 7 (v2.30.0, TERMINE) : 5 jeux jouables (play-jeux4.js) ===
+ play-jeux4.js (NOUVEAU, branche dans index.html apres play-variantes.js et dans sw.js) + bloc CSS « v2.30.0 » en fin de style.css (.bd plateaux, .chips, .bjr/.cd cartes, .mmrow defi). Les jeux existants du catalogue (blackjack, echecs, dames, bataille-navale) recoivent play ; le Defi du jour est cree (id defi-du-jour, solo).
+ - ECHECS : regles completes (roque, prise en passant, echec/mat, pat, 50 coups, materiel insuffisant simple) ; moteur VERIFIE par perft officiel (20/400/8902/197281, Kiwipete, position 3). 1 joueur = contre l'IA (blancs), niveaux Facile/Normal/Fort = profondeur 2/3/4 (Fort ~1 s) ; 2 joueurs = meme telephone. Limites : promotion toujours en dame, pas de nulle par repetition, plateau non retourne pour les noirs.
+ - DAMES 10x10 francaises : prise obligatoire et majoritaire, pions qui prennent en arriere, dames volantes ; IA profondeur 2/4/7 ; nulle apres 50 coups de dames sans prise. Limite : si plusieurs prises finissent sur la meme case, la premiere est choisie. Pas teste contre une vraie partie humaine de reference.
+ - BATAILLE NAVALE : contre l'IA seulement (flotte 5-4-3-3-2, melange avant de commencer, IA qui chasse puis acheve). 
+ - BLACKJACK : 1 a 4 joueurs contre la banque, 100 jetons chacun (score = jetons), mises 5-100, blackjack 3:2, doubler, banque tire jusqu'a 17, sabot de 6 jeux. Pas de split ni d'assurance.
+ - DEFI DU JOUR : code de 4 couleurs (6 possibles), meme code pour tous le meme jour (graine = date), 10 essais, 1 partie « officielle » par jour (localStorage sm_daily_AAAA-MM-JJ), serie sm_daily_streak, entrainement avec code au hasard.
+ Catalogue : min/max de blackjack (1-4), echecs, dames (1-2), bataille-navale (1-1) ajustes pour le jeu en appli. core.js 2.30.0, extras3.js v2.30.0, sw.js 2.30.0-pwa82.
+ Teste : Playwright 400 px (coups d'echecs et mat du berger a 2 joueurs, dames 2 joueurs et IA, navale, blackjack a 2, defi), aucune erreur JS ; moteurs testes en Node. Les parties ne sont PAS enregistrees dans le cloud autrement que par le bouton habituel.
+ A FAIRE par l'utilisateur : renvoyer play-jeux4.js (nouveau), style.css, index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : saisie par PHOTO + assistants de manche (optionnels, interrupteur dans Parametres), puis priorites 3 (parties en direct), 4 (amis), 5.
+
+=== SESSION 38, LOT 8 (v2.31.0, TERMINE) : assistants de manche + photo de la feuille (extras18.js) ===
+ Deux interrupteurs ETEINTS par defaut dans Plus > Parametres > Preferences : « Assistants de manche » (opt assist) et « Photo de la feuille de score » (opt photo). app.js (liste des preferences), core.js (OPTS), extras18.js (NOUVEAU, branche apres extras17.js dans index.html et sw.js), style.css (bloc v2.31.0).
+ - TAROT (3 a 5 joueurs) : preneur, partenaire (5 j.), contrat (petite/garde/garde sans/garde contre), bouts, points, petit au bout, poignee, chelem -> calcule (25+ecart)xcoef + petit au bout + poignee + chelem et REMPLIT les cases (3 j. : x2 ; 4 j. : x3 ; 5 j. : preneur x2 + partenaire x1, ou seul x4). L'utilisateur valide ensuite lui-meme.
+ - CRIBBAGE : 4 cartes + retournee (ex 5H 5D 5S JC / 5C), crèche ou non -> quinzes, paires, suites, couleur, valet ; AJOUTE le total au joueur choisi. Verifie : 29, 28, 12.
+ - SKYJO : 12 cartes par joueur (3 lignes de 4), colonnes de 3 identiques retirees, doublement du joueur qui a fini s'il n'a pas strictement le plus bas -> remplit les cases.
+ - PHOTO : prise/choix d'une image affichee au-dessus de la manche (zoom au toucher), gardee en memoire seulement (perdue si on quitte l'appli). PAS de lecture automatique des chiffres (pas d'OCR hors ligne, pas d'acces reseau pour une bibliotheque) : c'est une aide a la saisie.
+ Teste : outils-tests/assist-test.js (23 verifications de calcul, node outils-tests/assist-test.js <dossier du zip>) + Playwright 400 px (assistants, remplissage des cases, photo, prefs), aucune erreur JS. Les regles de Tarot sont celles du Tarot francais standard : a comparer avec tes habitudes de table (poignees, petit au bout).
+ A FAIRE par l'utilisateur : renvoyer extras18.js (nouveau), app.js, core.js, extras3.js, index.html, sw.js, style.css, outils-tests/assist-test.js, REPRISE.txt ; rouvrir l'appli 2 fois ; activer les interrupteurs dans les preferences.
+ PROCHAINE ETAPE : priorite 3 (parties en direct : lien spectateur en lecture seule via Supabase + QR code), puis 4 (amis : messages, defis, notifications), puis 5.

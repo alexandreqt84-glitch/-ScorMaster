@@ -135,3 +135,16 @@ LIMITES (honnêtement)
  Testé : faux Supabase (Playwright) ; PAS le SQL sur un vrai Postgres (si Supabase affiche une erreur au Run, envoie-moi le message exact).
 
 v2.21.0 — PHOTOS DE PROFIL VISIBLES PAR TOUS : ta photo est publiée en petite vignette (72 px) avec ton profil ; tout le monde la voit dans le classement et sur ta fiche. Chaque joueur doit rouvrir l'appli une fois. Relance supabase.sql (limite de taille du profil).
+
+--- v2.26.0 : ban temporaire, pseudos interdits, gestion des comptes ---
+Relance supabase.sql dans Supabase (SQL Editor > Run), puis rouvre l'appli 2 fois.
+* Mode admin > Bannis : choisis une duree (definitif, 1 h, 24 h, 7 j, 30 j) avant de bannir. A la fin de la duree, le joueur revient tout seul.
+* Mode admin > Pseudos interdits : un pseudo qui CONTIENT un de ces mots est refuse a l'inscription (la base le refuse aussi). Les comptes deja crees ne sont pas touches.
+* Mode admin > Comptes : ✏️ renommer (le joueur se connecte ensuite avec son NOUVEAU pseudo), ♻️ remettre a zero (parties, reglages, stats), 🗑️ supprimer (il faut retaper le pseudo). Ton compte et les autres admins sont proteges.
+
+--- v2.27.0 : moderation et stats ---
+Relance supabase.sql, renvoie moderation.js (nouveau fichier) et les autres fichiers, rouvre l'appli 2 fois.
+* Les joueurs peuvent signaler quelqu'un depuis sa fiche (🚩). Mode admin > Signalements : marquer traite, supprimer, aller bannir.
+* Mode admin > Scores suspects : parties aux chiffres anormaux. Ce sont des indices a verifier, rien n'est sanctionne automatiquement.
+* Mode admin > Stats du site : visiteurs par jour, nouveaux appareils, parties par jour, jeux les plus joues.
+
