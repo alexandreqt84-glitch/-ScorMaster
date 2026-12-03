@@ -283,7 +283,7 @@ const PAGES = {
         <small>${st ? st.niveau.emoji + " " + st.niveau.nom + (typeof Aventure !== "undefined" ? Aventure.tag(me.nom) : "") + " · " + st.pg + " ⭐" + (rang >= 0 ? " · #" + (rang + 1) + (rang === 0 ? " 👑" : "") : "") : me.nom ? "Joue ta première partie !" : "Crée ton profil pour suivre tes stats"}</small></div></div>
       ${jours >= 2 ? `<div class="flame">🔥 <b>${jours}</b> jours de jeu d'affilée</div>` : ""}
       <a class="btn main" href="#/nouvelle">🎮 Nouvelle partie</a>
-      <div class="row2"><button class="btn" data-a="surprise">🎲 Surprise-moi</button><a class="btn" href="${me.nom ? "#/classement" : "#/profil"}">${me.nom ? (rang === 0 ? "👑 Mon trône" : "⚔️ Classement") : "👤 Mon profil"}</a></div></section>
+      <div class="row2"><button class="btn" data-a="surprise">🎲 Surprends-moi</button><a class="btn" href="${me.nom ? "#/classement" : "#/profil"}">${me.nom ? (rang === 0 ? "👑 Mon trône" : "⚔️ Classement") : "👤 Mon profil"}</a></div></section>
     ${S.cur ? `<section class="card"><h2>Partie en cours</h2><p>${S.cur.emoji} ${E(S.cur.jeu)} · ${S.cur.manches.length} manche(s)</p>
       <a class="btn main" href="#/partie">▶️ Reprendre la partie</a></section>` : ""}
     ${dj ? `<section class="card daily"><h2>🌟 Jeu du jour</h2><div class="dj"><span class="djicon">${dj.emoji}</span><div><b>${E(dj.name)}</b><small>${dj.solo ? "Solo · bats ton record" : nbJoueurs(dj)}${dj.play ? " · jouable ici" : ""}</small></div></div>
