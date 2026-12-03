@@ -1,3 +1,7 @@
+ScoreMaster — v2.42.0 : appli en anglais (phase 1) : bouton EN/FR en haut à gauche ; menus et écrans principaux traduits (lang-en.js, extras27.js). Suite : REPRISE.txt.
+
+
+ScoreMaster — v2.41.0 : accueil épuré (extras26.js) : Aventure en version courte, Jeu du jour sur une ligne, 4 raccourcis. Suite : REPRISE.txt.
 ScoreMaster — v2.32.0 : lisibilite (Face a face, barres), e-mail de recuperation corrige (SQL lot 5), signalements ameliores + Mes signalements et retours, tableau de bord et retours cote admin, guide « Comment ca marche ». IMPORTANT : relancer supabase.sql (lot 5). Suite : REPRISE.txt.
 
 ScoreMaster — v2.31.0 : assistants de manche (Tarot, Cribbage, Skyjo) et photo de la feuille, a activer dans Plus > Parametres > Preferences (extras18.js). Suite : REPRISE.txt.
@@ -155,7 +159,7 @@ ScoreMaster — VERSION 1.3.0
     Petits messages de confirmation (manche ajoutée, favori, enregistré…).
 
   + Écran allégé, plus de pages : barre d'onglets Accueil / Jouer / Classement / Profil / Plus.
-    Accueil : salut selon l'heure, série de jours de jeu, « Nouvelle partie », « Surprise-moi », jeu du jour, haut du classement, dernières parties.
+    Accueil : salut selon l'heure, série de jours de jeu, « Nouvelle partie », « Surprends-moi », jeu du jour, haut du classement, dernières parties.
     Jouer (#/nouvelle) : choix du jeu et réglage de la partie.   Plus : Jeux et règles, Historique, Statistiques, Succès, Aide, Paramètres.
     Statistiques : activité des 7 derniers jours, jeux les plus joués, Cartes vs Autres jeux.   Succès : 11 succès avec barre de progression.
     Aide : calcul de la gloire, niveaux, astuces, nouveautés.

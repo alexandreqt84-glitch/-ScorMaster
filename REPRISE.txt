@@ -569,3 +569,95 @@ LOTS 2 (v2.26.0) ET 3 (v2.27.0) TERMINES : voir plus bas. PROCHAINE ETAPE : prio
  Test : outils-tests/graph-test.js (sans profil, 14 fausses parties, 24 rectangles SVG, pas de debordement a 400 px, entree du hub) OK, aucune erreur JS. Pas d'essai sur telephone. sw.js 2.40.0-pwa94.
  A FAIRE par l'utilisateur : renvoyer extras25.js (nouveau), site.js, extras12.js, index.html, sw.js, core.js, extras3.js, outils-tests/graph-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
  Reste de la priorite 5 : anglais (gros chantier : tous les textes), accueil epure.
+
+=== SESSION 38, LOT 20 (v2.41.0, TERMINE) : accueil epure ===
+ extras26.js (NOUVEAU, apres extras25.js dans index.html + sw.js) : enveloppe PAGES[""] en dernier ; PAS de reglage (version unique). Ordre : bonjour/Nouvelle partie, partie en cours, L'Aventure, Dernieres parties, Jeu du jour, Raccourcis.
+ L'Aventure : sans profil = carte courte + « Creer mon profil » ; avec profil = niveau/XP/serie, SANS la liste des quetes (elles restent dans #/aventure). Jeu du jour sur une ligne (bouton ▶️). Carte « Dernieres parties » masquee si vide. Raccourcis : Que jouer ?, Historique, Succes, Tout voir (Soirees et Outils restent dans Plus). Si la structure de l'accueil change, le code ne touche a rien (securite).
+ Test : outils-tests/accueil-test.js (nouveau joueur, avec profil + 5 parties, raccourcis, pas de debordement a 400 px, ▶️ -> #/nouvelle) OK, aucune erreur JS ; tuto, saison, graph, aide OK. NOTE : acces-test.js et msg-test.js expirent (clic sur un bouton) dans cet environnement MEME sur le zip v2.40.0 d'origine : probleme du test, pas de l'appli. sw.js 2.41.0-pwa95.
+ A FAIRE par l'utilisateur : renvoyer extras26.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/accueil-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+ LOT 20 (suite)  CORRECTION ORTHO : « Surprise-moi » etait faux -> « Surprends-moi » (app.js). : extras26.js met aussi un trait d'union insecable dans « Surprends-moi », « dis-moi », « celui-ci »... (plus de coupure en fin de ligne) et les boutons .row2 restent sur une ligne.
+ Reste de la priorite 5 : anglais (gros chantier : tous les textes ; a decouper en lots : menus/navigation d'abord). Tout le reste du QCM est fait.
+
+=== SESSION 38, LOT 21 (v2.42.0, TERMINE) : appli en anglais, PHASE 1 ===
+ lang-en.js (NOUVEAU, dictionnaire FR->EN : window.SM_EN exact + window.SM_EN_RE motifs) et extras27.js (NOUVEAU, moteur) ; charges apres extras25.js (lang-en.js, extras26.js, extras27.js) dans index.html + sw.js. sw.js 2.42.0-pwa97.
+ Bouton « EN / FR » rond en haut a gauche de l'en-tete ; choix garde dans localStorage sm_lang ; <html lang> mis a jour. Traduction A L'AFFICHAGE (observateur sur le body) : le texte d'origine est memorise pour revenir en francais. Texte inconnu = reste en francais. API : window.SMLang.get/set/tr.
+ TRADUIT (phase 1) : en-tete, onglets, accueil, Nouvelle partie, Classement, Profil, menu Plus et 4 rubriques, Parametres, Statistiques, Historique, Que jouer ?, Aide (titres des sujets), Joueurs, comptes.
+ PAS TRADUIT (phase 2 a faire) : noms et regles des jeux (cat-*.js), textes longs de l'Aide, page Aventure/succes (noms), Soirees/Outils, Admin, messages d'erreur et toasts, fenetres (tutoriel, bilan de saison), Mon compte (formulaires). Pour ajouter : completer SM_EN dans lang-en.js (cle = texte FR sans emoji de debut) ; pour un texte avec nombre, ajouter un motif dans SM_EN_RE. Voir les textes manquants : fr -> en, ouvrir chaque page et chercher le francais restant.
+ Test : outils-tests/langue-test.js (bascule EN, 6 pages, memorisation apres rechargement, retour FR) OK, aucune erreur JS. Vu a l'ecran (400 px). Pas teste sur telephone.
+ A FAIRE par l'utilisateur : renvoyer lang-en.js et extras27.js (nouveaux), index.html, sw.js, core.js, extras3.js, outils-tests/langue-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : phase 2 de l'anglais (Aide longue, Succes/Aventure, Soirees/Outils, toasts, fenetres), par petits lots.
+
+=== SESSION 38, LOT 22 (v2.43.0, TERMINE) : anglais, PHASE 2 ===
+ lang-en2.js (NOUVEAU, charge juste apres lang-en.js) : complete window.SM_EN et SM_EN_RE. Traduit : Aventure (quetes, XP, raretes), Succes (categories), Records, Activite, Recap du mois, Bilan de l'annee, Duels, Rivalites, Saisons, Gages, Outils (des, pile ou face, ordre, PV), Preparer une soiree, Sauvegarde, Copies automatiques, Accessibilite, Vitrine, Liste d'envies. Textes non traduits sur ces pages : 530 -> ~217.
+ RESTE (phase 3) : NOMS ET DESCRIPTIONS des 90 succes, des 150 grades d'Aventure (core.js / extras15.js), des 262 titres, phrases longues (aide, explications de sauvegarde, bilan de rivalite), noms des jeux et regles (cat-*.js), noms des jeux dans « Preparer une soiree », Admin, toasts. Methode : lister le francais restant avec un script Playwright qui garde les textes ou SMLang.tr(texte)==null, puis completer lang-en2.js / un lang-en3.js.
+ Test : langue-test.js OK, aucune erreur JS. sw.js 2.43.0-pwa98.
+ A FAIRE par l'utilisateur : renvoyer lang-en2.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 23 (v2.44.0, TERMINE) : anglais, PHASE 3a ===
+ lang-en3.js (NOUVEAU, apres lang-en2.js) : rangs de Gloire (noms + phrases), noms et descriptions des succes, 150 grades d'Aventure (noms + phrases), quetes, sources d'XP, mois abreges. Motifs : « Atteindre N points de Gloire », « Jouer N parties », etc.
+ RESTE (phase 3b) : les 262 TITRES (titres.js : titres d'Aventure/Succes/Saison, deja en partie couverts car memes noms que les grades), phrases longues (Aide, sauvegarde, rivalites, bilans), noms et regles des jeux (cat-*.js), admin, toasts, fenetres (tutoriel, bilan de saison).
+ sw.js 2.44.0-pwa99. A FAIRE par l'utilisateur : renvoyer lang-en3.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 24 (v2.45.0, TERMINE) : anglais, PHASE 3b ===
+ lang-en4.js (NOUVEAU, apres lang-en3.js) : titres (noms + conditions), saisons (mois en toutes lettres et abreges), rivalites, tutoriel, accueil/site (menus), app.js (partie en cours, reglages, toasts, erreurs d'enregistrement), cloud.js (erreurs de compte). extras27.js : un motif (fonction) qui renvoie null est maintenant ignore ; un texte de plusieurs phrases est traduit phrase par phrase quand une phrase est connue.
+ NON traduit : alert()/confirm() natifs du navigateur (ex. « Supprimer cette partie ? »), textes longs de l'Aide, noms et regles des jeux (cat-*.js), Admin (admin.js, extras19.js, moderation.js), Messages/Defis (extras21.js), assistants de manche (extras18.js), Direct (extras20.js), page Sauvegardes (phrases longues).
+ Test : langue-test.js, tuto-test.js OK ; verif a l'ecran en EN du tutoriel, titres et saisons. sw.js 2.45.0-pwa100.
+ PROCHAINE ETAPE (phase 3c) : extras21 (messages), extras18, extras20, extras13/14 puis Aide longue ; cat-*.js en dernier (gros : plusieurs milliers de textes de regles).
+ A FAIRE par l'utilisateur : renvoyer lang-en4.js (nouveau), extras27.js, lang-en2.js, lang-en3.js, index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 25 (v2.46.0, TERMINE) : anglais, PHASE 3c ===
+ lang-en5.js (NOUVEAU, apres lang-en4.js dans index.html + sw.js) : Messages et defis (extras21), Direct (extras20), Que jouer / soirees (extras13 : titres de bilan), Tournoi / Equipes / 22 gages (extras14), branchement des comptes (extras14), assistants de manche tarot et crib (extras18 : libelles). N'ecrase jamais une traduction deja presente.
+ alert() / confirm() / prompt() natifs : enveloppes (lang-en5.js) ; en « EN » le message est traduit s'il est dans le dictionnaire, sinon il reste en francais.
+ CORRECTIF extras27.js (moteur) : tr1 normalise les traits d'union insecables (U+2011, pose par extras26 dans « Connecte-toi », « dis-moi »...) et les espaces insecables avant la recherche : ces textes n'etaient JAMAIS traduits jusque-la.
+ Test : outils-tests/lang5-test.js (NOUVEAU : messages, soirees, outils, compte en EN ; alert traduit en EN et inchange en FR ; aucune erreur JS) OK ; langue-test.js OK. Vu en texte seulement, pas d'essai a l'ecran du telephone.
+ PAS ENCORE TRADUIT (phase 3d) : Admin (admin.js, extras19.js, moderation.js), page Sauvegardes (phrases longues), Aide longue (corps des sujets), phrases dynamiques des assistants de manche (resultats tarot/crib), titre des notifications du navigateur (« Defi de ... »), puis NOMS ET REGLES DES JEUX (cat-*.js : plusieurs milliers de textes ; a decouper par fichier).
+ A FAIRE par l'utilisateur : renvoyer lang-en5.js (nouveau), extras27.js, index.html, sw.js, core.js, extras3.js, outils-tests/lang5-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : phase 3d (Aide longue + Sauvegardes, puis Admin), cat-*.js en dernier.
+
+=== SESSION 38, LOT 26 (v2.47.0, TERMINE) : anglais, PHASE 3d (Aide + Sauvegardes + dates) ===
+ lang-en6.js (NOUVEAU, apres lang-en5.js dans index.html + sw.js) : corps des 11 sujets de l'Aide + Nouveautes, page « Sauvegardes automatiques » (extras17), guide « Comment ca marche » ajoute a l'Aide (extras19 : Face a face, Signaler, Ecrire a l'administrateur, E-mail de recuperation, Assistants, Jeux dans l'appli), page « Mes signalements et retours » (extras19) et aide e-mail sur Mon compte.
+ DATES : lang-en6.js enveloppe Date.prototype.toLocaleString / toLocaleDateString / toLocaleTimeString : « fr-FR » ou « fr » devient « en-GB » quand la langue est EN (couvre les ~20 fichiers d'un coup).
+ Test : outils-tests/lang6-test.js (NOUVEAU : 12 pages d'Aide + sauvegardes + messig + compte en EN, compte le francais restant) -> 0 francais restant, aucune erreur JS ; lang5-test.js et langue-test.js OK. Texte seulement, pas d'essai sur telephone.
+ PAS ENCORE TRADUIT (phase 3e) : ADMIN (admin.js, extras19.js pages admin : tableau de bord, retours, signalements ; moderation.js ; extras19 guide admin), assistants de manche : phrases de resultat tarot/crib (extras18), titre des notifications du navigateur (« Defi de ... »), puis NOMS ET REGLES DES JEUX (cat-*.js : plusieurs milliers de textes, a decouper fichier par fichier).
+ A FAIRE par l'utilisateur : renvoyer lang-en6.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/lang6-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : phase 3e (Admin), puis cat-*.js.
+
+=== SESSION 38, LOT 27 (v2.48.0, TERMINE) : anglais, PHASE 3e (noms de jeux) ===
+ lang-en7.js (NOUVEAU, apres lang-en6.js dans index.html + sw.js) : noms des jeux du catalogue (383 jeux ; seuls les noms qui different en anglais sont traduits, ex. Échecs->Chess, Bataille navale->Battleship, Les Aventuriers du Rail->Ticket to Ride) et les 31 categories (Plis->Trick-taking, Mots->Words...). Verifie a l'ecran en EN : #/jeux, #/nouvelle, #/cesoir.
+ CHOIX : l'ADMIN n'est PAS traduit (reserve a l'utilisateur seul, francophone ; ~250 textes dans extras19.js, moderation.js, admin.js : a faire seulement si demande).
+ PAS ENCORE TRADUIT (phase 3f) : VARIANTES des jeux (cat-variantes*.js : « Partie en 501 », « Belote coinchee »...), REGLES / scoring / vainqueur de chaque jeu (cat-*.js, plusieurs milliers de textes, a decouper fichier par fichier), phrases de resultat des assistants tarot/crib (extras18), titre des notifications du navigateur (« Defi de ... »), texte « 112 jeux en mode Cartes, tries par categorie » (page #/jeux).
+ Test : outils-tests/lang7-test.js (NOUVEAU) + langue-test, lang5-test, lang6-test OK, aucune erreur JS. Texte seulement, pas d'essai sur telephone.
+ A FAIRE par l'utilisateur : renvoyer lang-en7.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/lang7-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : phase 3f : variantes puis regles, un fichier cat-*.js a la fois (commencer par cat-cartes.js et cat-populaires.js).
+
+=== SESSION 38, LOT 28 (v2.49.0, TERMINE) : anglais, PHASE 3f (lot 1 : regles des jeux de cartes) ===
+ lang-en8.js (NOUVEAU, apres lang-en7.js dans index.html + sw.js) : « But et deroulement », « Comptage des points » et « Fin de partie » + libelles rapides des 39 jeux de cartes de cat-cartes.js (25 jeux : Belote, Coinche, Tarot, Skyjo, Uno, Phase 10, Rami, President, Coeurs, Pique, Scopa, Briscola, Poker, Blackjack, Cribbage, Canasta, Mille Bornes, 6 qui prend, Huit americain, Wizard, Pouilleux, Bataille, Menteur, Gin Rummy, Euchre) et cat-populaires.js (14 jeux : Trio, Flip 7, Hanabi, The Mind, Love Letter, Cambio, Rikiki, Whist, Bridge, Five Crowns, Sushi Go!, Papayoo, Exploding Kittens, Cards Against Humanity). 282 textes. Methode : textes extraits automatiquement des fichiers cat-*.js (cles exactes), traduits a la main ; n'ecrase jamais une traduction existante. Version 2.49.0 (core.js, extras3.js), sw.js 2.49.0-pwa104.
+ Test : outils-tests/lang8-test.js (NOUVEAU : ouvre les 18 categories de cartes en EN, 688 paragraphes lus, 0 texte de ce lot reste en francais ; retour FR OK) ; langue-test.js et lang7-test.js OK, aucune erreur JS. Texte seulement, pas d'essai sur telephone.
+ PAS ENCORE TRADUIT (phase 3g) : regles des jeux « Autres » (cat-plus.js, cat-autres.js, cat-famille.js, cat-ajouts*.js, cat-populaires2.js ; ~1700 textes), VARIANTES (cat-variantes*.js, cat-variantes-pop.js : « Partie en 501 », « Belote coinchee »... leurs noms et regles), regles des assistants tarot/crib, titre des notifications (« Defi de ... »), texte « 112 jeux en mode Cartes » de #/jeux. L'Admin reste volontairement en francais.
+ Methode pour la suite : node extrait les textes d'un ou plusieurs cat-*.js (window.CAT_CARTES / CAT_AUTRES a initialiser en []), les traduire dans l'ordre (fichier idx|texte), puis generer lang-en9.js (meme gabarit que lang-en8.js), le brancher apres lang-en8.js dans index.html + sw.js.
+ A FAIRE par l'utilisateur : renvoyer lang-en8.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/lang8-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : phase 3g = variantes des jeux de cartes (cat-variantes.js, cat-variantes-pop.js) puis regles des jeux « Autres ».
+
+=== SESSION 38, LOT 29 (v2.50.0, TERMINE) : anglais, PHASE 3g (variantes) ===
+ lang-en9.js (NOUVEAU, apres lang-en8.js dans index.html + sw.js) : noms et regles de toutes les VARIANTES (cat-variantes.js, -3, -4, cat-variantes-pop.js : ~560 textes, « Partie en 501 », « Belote coinchee »...), objectifs de manche (OBJ : phases de Phase 10, contrats...), libelles de passe du Coeurs, noms de manches des jeux de devinettes. Version 2.50.0, sw.js 2.50.0-pwa105.
+ Test : outils-tests/lang9-test.js (NOUVEAU : 612 textes de variantes ; seuls restent des noms identiques en anglais : Capot, Nil, Omaha, Samba, Oklahoma, Duo, Palifico, Popout, Blitz...) ; langue-test, lang7-test, lang8-test OK, aucune erreur JS. Texte seulement, pas d'essai sur telephone.
+ PAS ENCORE TRADUIT (phase 3h) : REGLES (but, comptage, fin) des jeux « Autres » (cat-plus.js, cat-autres.js, cat-famille.js, cat-ajouts*.js, cat-populaires2.js : ~1700 textes), regles des assistants tarot/crib, titre des notifications (« Defi de ... »), « 112 jeux en mode Cartes » (#/jeux). Admin reste en francais. Methode : voir lot 28 (extraction node des chaines, traduction idx|texte, generation lang-en10.js).
+ A FAIRE par l'utilisateur : renvoyer lang-en9.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/lang9-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 30 (v2.51.0, TERMINE) : anglais, PHASE 3h, partie 1 ===
+ lang-en10.js (NOUVEAU, apres lang-en9.js dans index.html + sw.js) : regles (but, comptage, fin) des jeux de cat-populaires2.js (26 jeux : Quacks, Brass, Wingspan, Pandemic, Skull, Azul...) et de cat-plus.js (Monopoly, Risk, Azul, Splendor, Dixit, Codenames, Perudo, Boggle, Cornhole, Just Dance...). 199 textes. sw.js 2.51.0-pwa106.
+ Test : outils-tests/lang10-test.js (NOUVEAU : compte les textes de regles encore non traduits) -> 1087 sur 1571 restent en francais, dans 295 jeux ; lang8/lang9 OK, aucune erreur JS. Texte seulement.
+ RESTE (phase 3h, parties suivantes) : cat-autres.js (~196 textes), cat-famille.js (~197), cat-ajouts.js (~222), cat-ajouts2.js (~338), cat-ajouts3.js (~280), cat-ajouts4.js (~226) ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Methode : ext3.js (extrait les chaines non encore dans SM_EN : node ext3.js cat-xxx.js > x.json), traduction « idx|texte » dans un .txt, gen.js (x.json x.txt lang-enNN.js version titre) -> brancher apres le precedent. Ces 3 scripts sont dans le zip sous outils-tests/ (ext3.js, gen.js).
+ A FAIRE par l'utilisateur : renvoyer lang-en10.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/lang10-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 31 (v2.52.0, TERMINE) : anglais, PHASE 3h, partie 2 ===
+ lang-en11.js (NOUVEAU, apres lang-en10.js dans index.html + sw.js) : regles de cat-autres.js (Yams, Farkle, Scrabble, Rummikub, Qwirkle, Carcassonne, Catan, Dominos, Trivial Pursuit, Molkky, Petanque, Flechettes, Bowling, sports, Time's Up, Pictionary, Mario Kart...) et cat-famille.js (Qwixx, Zombie Dice, Can't Stop, Sequence, Blokus, Takenoko, Yaniv, Tichu, Jaipur, Lost Cities, Set...). 349 textes. sw.js 2.52.0-pwa107.
+ Test : lang10-test.js (reste en francais : voir sa sortie), lang8/lang9/langue OK, aucune erreur JS.
+ RESTE (phase 3h, suite) : cat-ajouts.js, cat-ajouts2.js, cat-ajouts3.js, cat-ajouts4.js (~1070 textes) ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Methode : cd server/public ; node ../outils-tests/ext3.js cat-ajoutsN.js > x.json ; traduire « idx|texte » ; gen (voir lot 30 : outils-tests/gen.js, ou le script du lot 31 qui fusionne plusieurs fichiers).
+ A FAIRE par l'utilisateur : renvoyer lang-en11.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 32 (v2.53.0, TERMINE) : anglais, PHASE 3h, partie 3 ===
+ lang-en12.js (NOUVEAU, apres lang-en11.js dans index.html + sw.js) : regles de cat-ajouts.js (421, Bunco, Shut the box, Des chiffres et des lettres, Pierre-feuille-ciseaux, Karaoke, Jackbox, Among Us, Fall Guys, jeux de combat, Spikeball, Pickleball, Snooker, Machi Koro, Citadelles, Wavelength, Rummy 500, Monopoly Deal, Munchkin, Pokemon, Magic, 31, Dominion...). 222 textes. sw.js 2.53.0-pwa108.
+ RESTE (phase 3h) : cat-ajouts2.js (338 textes), cat-ajouts3.js (280), cat-ajouts4.js (226) ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Dans cat-ajouts2.js, quelques textes courts (fun, air, enfants, tete, coop, apero) sont des etiquettes internes : ne pas les traduire. Methode : cd server/public ; node ../../ext3.js cat-ajoutsN.js > x.json (ext3.js est a la racine du dossier de travail ; copie dans outils-tests/ext3.js) ; traduire « idx|texte » ; generer lang-enNN.js.
+ A FAIRE par l'utilisateur : renvoyer lang-en12.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
