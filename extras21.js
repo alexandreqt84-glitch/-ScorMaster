@@ -20,10 +20,12 @@
     D.busy = false; const n = D.list.filter(m => m.a === me() && !m.lu);
     D.unread = n.length; document.title = (n.length ? "(" + n.length + ") " : "") + document.title.replace(/^\(\d+\) /, "");
     n.forEach(m => { if (!D.seen.has(m.id)) { D.seen.add(m.id); if (!D.first) notify(m); } }); D.first = false;
-    if (/^#\/messages/.test(location.hash)) { const u = here(); if (u && n.some(m => m.de === u)) { R("PATCH", "messages?a=eq." + me() + "&de=eq." + u + "&lu=eq.false", { lu: true }).catch(() => {}); } draw(); }
+    if (/^#\/messages/.test(location.hash)) { const u = here(); if (u && n.some(m => m.de === u)) { R("PATCH", "messages?a=eq." + me() + "&de=eq." + u + "&lu=eq.false", { lu: true }).catch(() => {}); } (window.SMMsg && SMMsg.onload ? SMMsg.onload() : draw()); }
   }
   function notify(m) {
-    const t = (m.type === "defi" ? "🎯 Défi de " : "💬 ") + (m.de_pseudo || "un joueur") + (m.type === "defi" ? " : " + (m.jeu || "") : "");
+    const en = window.SMLang && SMLang.get() === "en", jeu = en && m.jeu ? (SMLang.tr(m.jeu) || m.jeu) : (m.jeu || "");
+    const t = en ? (m.type === "defi" ? "🎯 Challenge from " : "💬 ") + (m.de_pseudo || "a player") + (m.type === "defi" ? ": " + jeu : "")
+      : (m.type === "defi" ? "🎯 Défi de " : "💬 ") + (m.de_pseudo || "un joueur") + (m.type === "defi" ? " : " + (m.jeu || "") : "");
     try { FX.toast(t); } catch (e) {}
     try { if (window.Notification && Notification.permission === "granted") new Notification("ScoreMaster", { body: t + (m.texte ? "\n" + m.texte : "") }); } catch (e) {}
   }
@@ -69,4 +71,5 @@
     const k = decodeURIComponent(location.hash.slice(2).split("/")[1] || ""); if (!k.startsWith("u:") || k.slice(2) === me()) return h;
     return h + `<section class="card"><a class="btn main" href="#/messages/${E(k.slice(2))}">💬 Écrire / défier</a></section>`;
   };
+  window.SMMsg = { D, load, nameOf, me, on, blk };   // v2.59.0 : utilisé par extras29.js (vraie messagerie)
 })();
