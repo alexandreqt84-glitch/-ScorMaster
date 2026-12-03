@@ -1,3 +1,15 @@
+ScoreMaster — v2.60.0 : messagerie : répondre à un message (citation) et réactions emoji (toucher une bulle). IMPORTANT : relancer supabase.sql (lot 10). Suite : REPRISE.txt.
+
+
+ScoreMaster — v2.59.1 : messagerie traduite en anglais (lang-en18.js) + pastille de messages non lus sur l'onglet Plus. Suite : REPRISE.txt.
+
+
+ScoreMaster — v2.59.0 : vraie messagerie (#/messages) : liste de conversations, contacts (tous les comptes), discussions en bulles avec lu/non lu, GROUPES de discussion (créer, ajouter/retirer des membres, renommer, quitter). extras29.js + extras21.js. IMPORTANT : relancer supabase.sql (lot 9). Suite : REPRISE.txt.
+
+
+ScoreMaster — v2.58.0 : page Confidentialité et données (#/confidentialite) + bouton « Supprimer mon compte » dans Mon compte (extras28.js, lang-en17.js). IMPORTANT : relancer supabase.sql (lot 8). Suite : REPRISE.txt.
+
+
 ScoreMaster — v2.42.0 : appli en anglais (phase 1) : bouton EN/FR en haut à gauche ; menus et écrans principaux traduits (lang-en.js, extras27.js). Suite : REPRISE.txt.
 
 

@@ -1,0 +1,108 @@
+SCOREMASTER v2.60.0-pwa117 — TOUT CE QUE TU DOIS FAIRE (resume complet)
+Genere le 3 decembre 2026. Fichier a garder / transferer avec le zip « jeux-scores-v2_57_0-pwa113-complet.zip ».
+
+=====================================================================
+ETAPE 1 — GITHUB (le site)
+=====================================================================
+Le plus simple : le zip « pour-github-v2_58_0.zip » contient exactement ce qu'il faut. Decompresse-le et envoie son contenu sur GitHub
+(remplacer les fichiers existants). Tu n'as ainsi rien a trier.
+
+Si tu preferes n'envoyer que ce qui a change (travail du 1er au 3 decembre) :
+  server/public/ :
+    admin.js, app.js, cloud.js, core.js, extras3.js, extras12.js, extras19.js, extras20.js,
+    extras21.js, extras22.js, extras23.js, extras24.js, extras25.js, extras26.js, extras27.js,
+    index.html, lisible.css, moderation.js, site.js, style.css, sw.js,
+    lang-en.js, lang-en2.js, lang-en3.js, lang-en4.js, lang-en5.js, lang-en6.js, lang-en7.js,
+    lang-en8.js, lang-en9.js, lang-en10.js, lang-en11.js, lang-en12.js, lang-en13.js,
+    lang-en14.js, lang-en15.js, lang-en16.js, lang-en17.js, extras28.js
+  (index.html et sw.js listent tous les fichiers : ils doivent etre envoyes AVEC les nouveaux fichiers.)
+  Racine du projet : supabase.sql, REPRISE.txt, LISEZ-MOI.txt, LISEZ-MOI-ADMIN.txt
+  outils-tests/ : facultatif (tests, pas utiles au site).
+
+A SUPPRIMER sur GitHub s'ils y sont encore (ils seraient telechargeables par tout le monde) :
+    server/public/supabase.sql
+    server/public/LISEZ-MOI-COMPTES.txt
+(Les copies a la racine du projet suffisent.)
+
+=====================================================================
+ETAPE 2 — SUPABASE (la base des comptes)
+=====================================================================
+1. Supabase > SQL Editor > New query.
+2. Colle TOUT le contenu de supabase.sql (celui de la RACINE du zip) > Run.
+   Il est relancable sans risque, meme s'il a deja ete lance. Il doit afficher « Success ».
+   Il contient les lots 1 a 8 (bans temporaires, signalements, e-mail de recuperation,
+   retours, parties en direct, messages et defis, SUPPRESSION DE COMPTE = lot 8 NOUVEAU).
+   Si Supabase affiche une erreur : copie le message exact, il aidera a corriger.
+3. Supabase > Authentication > URL Configuration : mets l'adresse de ton site dans
+   « Site URL » ET dans « Redirect URLs » (sinon le lien du mail ouvre la mauvaise page).
+4. E-mails : le service par defaut de Supabase est tres limite (quelques mails par heure).
+   Pour un vrai usage : Authentication > SMTP.
+5. Verifie que tu es admin (Mode admin > Connexion : la ligne « insert into public.admins … »
+   est donnee si besoin).
+
+=====================================================================
+ETAPE 3 — NAS (seulement si tu utilises encore un NAS)
+=====================================================================
+Le site est sur GitHub Pages + Supabase : le NAS n'est utile que si tu l'utilises vraiment.
+Dans ce cas, redemarre-le avec les 2 variables d'environnement (voir LISEZ-MOI-ADMIN.txt,
+partie v2.19.0). Sinon, ignore cette etape.
+
+=====================================================================
+ETAPE 4 — SUR TON TELEPHONE
+=====================================================================
+1. Rouvre l'appli DEUX fois (la 1re installe la nouvelle version, la 2e l'affiche).
+2. Chaque joueur doit aussi rouvrir l'appli une fois (pour publier sa photo de profil).
+3. Mode admin > Connexion : tout doit etre coche vert (✅).
+
+=====================================================================
+ETAPE 5 — A VERIFIER A L'ECRAN (je n'ai pu tester que par programme, pas sur un vrai telephone)
+=====================================================================
+ [ ] Bouton FR / EN en haut a gauche : tout passe en anglais, puis revient en francais.
+ [ ] Regles des jeux en anglais (ex. Belote, Tarot, Catan) et variantes.
+ [ ] Page d'un jeu (Plus > Jeux et regles > une categorie) : « Limit per round (automatic) » en EN.
+ [ ] Aventure, Defis, Soirees, Sauvegardes, Mes donnees en EN.
+ [ ] Parties en cours, messages recus, defis (notification « Challenge from … »).
+ [ ] Assistants de manche (Tarot, Cribbage, Skyjo) : phrases de resultat en EN.
+ [ ] NOUVEAU : Mon compte > Confidentialite (lire la page) ; avec un compte de TEST : « Supprimer mon compte » (le compte doit disparaitre ; le SQL n'a pas pu etre execute ici).
+ [ ] Comptes : connexion, mot de passe oublie (e-mail), signalement d'un joueur, messages.
+ Si un texte reste en francais : note la page et le texte exact, je l'ajoute dans lang-en16.js.
+
+=====================================================================
+CE QUI RESTE VOLONTAIREMENT COMME CELA
+=====================================================================
+ - L'Admin reste en francais (reserve a toi, ~250 textes ; a traduire seulement si tu le demandes).
+ - Noms de jeux a parenthese francaise en EN (Awale (Oware), Tag (chat perche)…), prenoms : voulus.
+ - Les regles des jeux sont des resumes : a verifier avec les boites de jeu.
+
+=====================================================================
+IDEES POUR LA SUITE (rien d'obligatoire)
+=====================================================================
+ 1. Traduire l'Admin en anglais ; export des donnees d'un joueur (RGPD) ; suppression de compte depuis l'Admin.
+ 2. Ajouter des jeux (catalogue cat-*.js), des variantes ou des limites de points.
+ 3. Corrections au fil de l'eau apres ton essai sur telephone.
+ Pour reprendre : dis a Claude « continue a partir de REPRISE.txt » et joins le zip.
+
+=====================================================================
+CE QUI A ETE FAIT DANS CETTE SESSION
+=====================================================================
+ - Verification du projet : syntaxe de tous les .js OK ; tests de traduction OK, 0 erreur JS.
+ - NOUVEAU v2.58.0 : page Confidentialite + bouton Supprimer mon compte (extras28.js, lot 8 SQL, anglais lang-en17.js, test rgpd-test.js).
+ - Correctif anglais : « Limite par manche (automatique) : » n'etait jamais traduit
+   (le moteur retirait le « : » final). Cle ajoutee dans lang-en16.js. sw.js passe en 2.57.0-pwa113.
+ - REPRISE.txt mis a jour.
+
+
+=====================================================================
+NOUVEAU v2.59.0 — MESSAGERIE (groupes)
+=====================================================================
+1. Supabase > SQL Editor : relance TOUT supabase.sql (racine du zip). Il contient maintenant le LOT 9 (groupes de discussion). « Success » attendu.
+2. GitHub : envoie extras29.js et lang-en18.js (nouveaux), extras21.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt.
+3. Rouvre l'appli 2 fois, puis Plus > Entre amis > Messages. Essaie avec 2 ou 3 comptes de test.
+
+
+=====================================================================
+NOUVEAU v2.60.0 — MESSAGERIE (reponses + reactions)
+=====================================================================
+1. Supabase > SQL Editor : relance TOUT supabase.sql (lot 10 ajoute les reponses et les reactions).
+2. GitHub : extras29.js, lang-en18.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt.
+3. Rouvre l'appli 2 fois ; touche un message pour reagir, repondre, copier ou supprimer.

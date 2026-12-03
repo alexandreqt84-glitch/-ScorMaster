@@ -661,3 +661,88 @@ LOTS 2 (v2.26.0) ET 3 (v2.27.0) TERMINES : voir plus bas. PROCHAINE ETAPE : prio
  lang-en12.js (NOUVEAU, apres lang-en11.js dans index.html + sw.js) : regles de cat-ajouts.js (421, Bunco, Shut the box, Des chiffres et des lettres, Pierre-feuille-ciseaux, Karaoke, Jackbox, Among Us, Fall Guys, jeux de combat, Spikeball, Pickleball, Snooker, Machi Koro, Citadelles, Wavelength, Rummy 500, Monopoly Deal, Munchkin, Pokemon, Magic, 31, Dominion...). 222 textes. sw.js 2.53.0-pwa108.
  RESTE (phase 3h) : cat-ajouts2.js (338 textes), cat-ajouts3.js (280), cat-ajouts4.js (226) ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Dans cat-ajouts2.js, quelques textes courts (fun, air, enfants, tete, coop, apero) sont des etiquettes internes : ne pas les traduire. Methode : cd server/public ; node ../../ext3.js cat-ajoutsN.js > x.json (ext3.js est a la racine du dossier de travail ; copie dans outils-tests/ext3.js) ; traduire « idx|texte » ; generer lang-enNN.js.
  A FAIRE par l'utilisateur : renvoyer lang-en12.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 33 (v2.54.0, TERMINE) : anglais, PHASE 3h, partie 4 ===
+ lang-en13.js (NOUVEAU, apres lang-en12.js dans index.html + sw.js) : regles de cat-ajouts2.js (Fortnite, Splatoon, Tetris, rugby, foot, Code Names-like, Mysterium, Scotland Yard, escape games, Wordle, Othello, Go, Abalone, Quarto, Awale, Hive, Santorini, Crokinole, Avalon, L'ile interdite, Magic Maze, jeux d'enfants, jeux a boire, casino, Escoba, Omaha, Baccarat, Bezique, Diamant, 6 qui prend-like, Coloretto, The Crew, Fluxx, Speed, Halli Galli, Uno Flip, Yu-Gi-Oh, Lorcana, Coup...). 292 textes. Etiquettes internes (fun, air, enfants, tete, coop, apero, fam) volontairement non traduites. sw.js 2.54.0-pwa109.
+ Test : lang10-test : 390 textes de regles restent en francais (130 jeux) ; lang8/lang9/langue OK, aucune erreur JS.
+ RESTE (phase 3h) : cat-ajouts3.js, cat-ajouts4.js, + ce que lang10-test signale encore ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Methode : cd server/public ; node ../../ext3.js cat-ajoutsN.js > x.json (ou outils-tests/ext3.js), traduire « idx|texte », generer lang-enNN.js.
+ A FAIRE par l'utilisateur : renvoyer lang-en13.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 34 (v2.55.0, TERMINE) : anglais, PHASE 3h, partie 5 ===
+ lang-en14.js (NOUVEAU, apres lang-en13.js dans index.html + sw.js) : regles de cat-ajouts3.js (Poker dice, Pickomino, Stratego, Quoridor, Twister, jeux de cour, sports, Pinochle, Skull King, Ecarte, Dutch Blitz, Spoons, Sette e mezzo, Scopone, Pisti, Joking Hazard, Time Bomb, Rami 51...). 239 textes. sw.js 2.55.0-pwa110.
+ RESTE (phase 3h) : cat-ajouts4.js (226 textes : Terraforming Mars, Everdell, Root, Railroad Ink, Star Realms, Agricola, Mah-jong, jeux video, sports...) + ce que lang10-test signale encore ; puis assistants tarot/crib, notifications « Defi de ... », « 112 jeux en mode Cartes ». Methode : cd server/public ; node ../../ext3.js cat-ajouts4.js > j4.json (ou outils-tests/ext3.js) ; traduire « idx|texte » ; generer lang-en15.js.
+ A FAIRE par l'utilisateur : renvoyer lang-en14.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 35 (v2.56.0, TERMINE) : anglais, PHASE 3h TERMINEE (toutes les regles) ===
+ lang-en15.js (NOUVEAU, apres lang-en14.js dans index.html + sw.js) : regles de cat-ajouts4.js (Terraforming Mars, Everdell, Root, Railroad Ink, Star Realms, Agricola, Mah-jong, jeux video, sports, Durak, Barbu, Tarneeb, Big Two, Schnapsen...) + regles des mini-jeux integres (2048, demineur, memory, taquin, pendu, mastermind, plus ou moins, snake, lights-out, reflexes, pierre-feuille-ciseaux, loup-garou, undercover, code du jour). 250 textes. sw.js 2.56.0-pwa111.
+ Test : outils-tests/lang10-test.js -> 0 texte de regle restant en francais sur 1571 (0 jeu). lang8/lang9/langue OK, aucune erreur JS. Texte seulement.
+ RESTE (phase 3i) : phrases des assistants tarot/crib (comptage guide), titre des notifications (« Defi de ... »), texte « 112 jeux en mode Cartes » de #/jeux, + verification visuelle finale en anglais (parcourir les ecrans pour reperer les textes encore en francais). Admin reste volontairement en francais.
+ A FAIRE par l'utilisateur : renvoyer lang-en15.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 36 (v2.57.0, TERMINE) : anglais, PHASE 3i (ecrans restants) ===
+ lang-en16.js (NOUVEAU, apres lang-en15.js dans index.html + sw.js) : textes d'ecran encore en francais reperes par un parcours automatique : Outils (PV, ordre de jeu), Defis de la semaine (+ titres Debutant... Legende, formules « Du X au Y », « Prochain titre »), Regles maison, Envies, Soirees, Saisons, Par jeu, Sauvegarde, Mes donnees, Aventure (lignes d'XP), Historique (note/souvenir), Partie en direct, TV, Joueurs (« N partie(s) · N 🏆 »), etc. + motifs dynamiques (regex, placees en TETE de SM_EN_RE) + messages de resultat des assistants Tarot / Cribbage / Skyjo (Contrat reussi/chute, quinzes/paires/suites, Totaux...).
+ extras21.js : la notification « Defi de ... » est maintenant « Challenge from ... » en anglais (le nom du jeu est traduit aussi).
+ outils-tests/crawl-en.js (NOUVEAU) : parcourt ~55 ecrans en EN (avec ou sans « seed » = historique factice) et liste les textes encore en francais : node crawl-en.js server/public seed. Resultat : il ne reste que des noms de jeux a parenthese francaise (Awale (Oware), Tag (chat perche), Orchard (Le Verger), Petanque (Boules)...) et des prenoms de joueurs, voulus.
+ Tests : lang10 (0 regle en francais), lang9, lang8, langue, lang7, lang5, lang6, assist-test OK, aucune erreur JS. Texte seulement, pas d'essai sur telephone.
+ RESTE : verification sur ton telephone (ecrans avec vraies donnees, parties en cours, messages recus), eventuelles corrections au fil de l'eau ; l'Admin reste volontairement en francais. Pour traduire un texte oublie : l'ajouter dans lang-en16.js (cle = texte francais sans emoji de tete) ou, si dynamique, une regex dans le bloc RE.unshift.
+ A FAIRE par l'utilisateur : renvoyer lang-en16.js (nouveau), extras21.js, index.html, sw.js, core.js, extras3.js, outils-tests/crawl-en.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, CORRECTIF (v2.57.0-pwa113, TERMINE) : anglais, texte « Limite par manche (automatique) » ===
+ Cause : le moteur (extras27.js, tText) retire l'emoji de tete ET la ponctuation finale (« : ») avant la recherche ; la cle « Limite par manche (automatique) : » (avec deux-points) n'etait donc jamais trouvee sur #/jeux/<categorie>.
+ lang-en16.js : cle sans deux-points ajoutee (« Limit per round (automatic) »). sw.js : VERSION 2.57.0-pwa113.
+ Rappel pour toute future traduction : si le texte se termine par « : » ou « . » apres un emoji, ajouter AUSSI la cle sans la ponctuation finale.
+ Tests : lang10 (0 regle en francais), langue, lang7, lang5, lang6 OK, aucune erreur JS ; crawl-en.js : plus de « Limite par manche » en francais.
+ NB lancement des tests : NODE_PATH=$(npm root -g) node outils-tests/langNN-test.js server/public (lang8-test et assist-test demandent des arguments en plus : voir leur 1re ligne).
+ A FAIRE par l'utilisateur : renvoyer lang-en16.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 38, LOT 37 (v2.58.0-pwa114, TERMINE) : RGPD — page Confidentialite + suppression du compte ===
+ extras28.js (NOUVEAU, apres extras25.js dans index.html + sw.js) : page #/confidentialite (ce qui est garde, sans / avec compte, appareils visiteurs, comment tout effacer) ; sur #/compte : carte « Supprimer mon compte » (compte connecte seulement : confirmation + saisie du pseudo, puis rpc/delete_my_account, deconnexion, copie locale effacee) et carte « Confidentialite » (tout le monde).
+ supabase.sql : LOT 8 = fonction delete_my_account() (security definer) : efface live, messages, visiteurs lies + auth.users (cascade : parties, reglages, profil, signalements, retours). REFUSE pour un compte banni et pour le DERNIER admin. A RELANCER. SQL ecrit mais NON execute (pas de Postgres ici) ni teste sur un vrai Supabase : essayer d'abord avec un compte de test.
+ lang-en17.js (NOUVEAU, apres lang-en16.js) : traduction EN de la page et des messages (+ regex de la saisie du pseudo). Version 2.58.0 (core.js, extras3.js), sw.js 2.58.0-pwa114.
+ Test : outils-tests/rgpd-test.js (NOUVEAU : sans compte/avec compte, mauvais pseudo, fonction absente, suppression ok, page en EN sans francais restant) OK ; lang10/langue/lang7/lang5/lang6 OK, aucune erreur JS. msg-test.js et acces-test.js expirent (Timeout) AUSSI avec le zip d'origine : pas causes par ce lot (probablement la fenetre du tutoriel).
+ Lancer : NODE_PATH=$(npm root -g) node outils-tests/rgpd-test.js server/public
+ PAS FAIT : supprimer aussi les donnees d'un compte depuis l'Admin ; export des donnees d'un joueur (droit d'acces) ; Auth Supabase : l'utilisateur est supprime via la fonction, la session locale est effacee.
+ A FAIRE par l'utilisateur : relancer TOUT supabase.sql (lot 8) ; renvoyer extras28.js et lang-en17.js (nouveaux), index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois ; essayer la suppression avec un compte de TEST.
+
+
+=== SESSION 39, LOT 38 (v2.59.0-pwa115, TERMINE) : VRAIE MESSAGERIE (contacts + groupes) ===
+Demande : « ameliore le systeme de message : une vraie page avec tous les comptes comme des contacts, de vraies fonctions de messagerie, des groupes de discussion, petit a petit ».
+FAIT :
+ [x] extras29.js (NOUVEAU, apres extras28.js dans index.html + sw.js) remplace PAGES.messages :
+     - #/messages = liste des conversations (1 a 1 + groupes melanges, triees par derniere activite), apercu du dernier message, heure, pastille de non-lus, recherche, boutons « Nouveau » et « Groupe ».
+     - #/messages/contacts = TOUS les comptes (Cloud.board) en contacts, ranges par lettre, recherche, avatar/photo, « vu le ».
+     - #/messages/<uid> = discussion 1 a 1 en bulles : separateurs de date (Aujourd'hui / Hier), heure, coches ✓ envoye / ✓✓ lu, suppression d'un message (🗑), Entree = envoyer sur ordinateur (sur telephone : Entree = retour a la ligne + bouton ➤), champ qui grandit, barre d'onglets masquee dans une discussion. Defi + « Masquer ce joueur » conserves (dans « options »).
+     - #/messages/groupe-new = creer un groupe (nom, emoji, membres cochables avec recherche, 30 max).
+     - #/messages/g/<id> = discussion de groupe (nom + avatar de chaque auteur en couleur, non-lus, 🗑 sur ses messages ; l'admin du groupe peut supprimer ceux des autres) ; #/messages/g/<id>/infos = membres, retirer un membre (admin), renommer + emoji (admin), ajouter des membres (admin), quitter, supprimer le groupe (admin).
+     - Mise a jour en direct : toutes les 4 s quand la messagerie est ouverte (sans effacer ce qu'on tape), toutes les 24 s sinon ; notification (toast + Notification du navigateur) pour un message de groupe recu hors de la discussion.
+ [x] extras21.js : expose window.SMMsg (D, load, nameOf, me, on, blk) et appelle SMMsg.onload au lieu de draw() (sinon la page se redessinait et effacait la saisie). Notifications 1 a 1 inchangees.
+ [x] supabase.sql LOT 9 (relancable) : tables groupes, groupe_membres, groupe_messages (+ RLS : seuls les membres lisent/ecrivent ; l'admin du site peut lire) ; fonctions est_membre, est_admin_groupe, creer_groupe, ajouter_membres, quitter_groupe (dernier membre parti = groupe supprime ; dernier admin parti = le plus ancien membre le devient), supprimer_groupe ; limite 120 messages de groupe/heure, 10 groupes/jour, 30 membres. delete_my_account (lot 8) fonctionne sans changement (cascade) : les groupes creees par un compte supprime restent (createur = null).
+ [x] Test : outils-tests/msg2-test.js (NOUVEAU, faux serveur) : liste, contacts + recherche, envoi 1 a 1 par Entree, creation de groupe, message de groupe, reception en direct, infos, ajout de membre, quitter, bouton sur la fiche joueur : tout OK, aucune erreur JS. Captures : outils-tests/msg-liste.png, msg-groupe.png.
+ SQL ecrit mais NON execute sur un vrai Supabase (pas de Postgres ici) : essayer avec 2 ou 3 comptes de test.
+ARRET PRECIS : le lot de base est termine, rien n'est coupe. NON fait (idees pour la suite, dans cet ordre) :
+  1. Traduction EN de la messagerie (nouveau lang-en18.js : « Nouveau message », « Nouveau groupe », « Membres », « Quitter le groupe », « Ecrire un message… », « Aujourd'hui », « Hier », etc. ; regle : si le texte finit par « : » ou « . » apres un emoji, ajouter aussi la cle sans ponctuation) ; l'ecran reste en francais en mode EN en attendant.
+  2. Pastille de messages non lus (1 a 1 + groupes) sur l'onglet « Plus » et sur « Entre amis » (aujourd'hui seulement dans la page Messages et le titre de l'onglet pour le 1 a 1).
+  3. Reponse a un message (citation), reactions emoji, envoi de photos, « en train d'ecrire… », statut « en ligne ».
+  4. Admin : voir/moderer les groupes (policy de lecture deja prevue pour l'admin du site) ; signaler un message de groupe.
+  5. Recherche dans les messages d'une discussion ; epingler une discussion ; couper le son d'un groupe.
+A FAIRE par l'utilisateur : (1) relancer TOUT supabase.sql (racine du zip) dans Supabase > SQL Editor (lot 9) ; (2) renvoyer sur GitHub : extras29.js (nouveau), extras21.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt (+ outils-tests/msg2-test.js facultatif) ; (3) rouvrir l'appli 2 fois ; (4) tester avec 2-3 comptes : discussion 1 a 1, creer un groupe, ecrire, quitter.
+Lancer le test : NODE_PATH=$(npm root -g) node outils-tests/msg2-test.js server/public   (msg-test.js, l'ancien test, ne correspond plus a la nouvelle page).
+
+
+=== SESSION 39, LOT 39 (v2.59.1-pwa116, TERMINE) : messagerie — anglais + pastille de non-lus ===
+ [x] lang-en18.js (NOUVEAU, apres lang-en17.js dans index.html + sw.js) : dictionnaire EN de tous les textes fixes de la messagerie (contacts, groupes, infos du groupe, alertes, confirmations, toasts) + regex « Defier X » -> « Challenge X ».
+ [x] extras29.js : fonctions L(fr, en) / T() / alert / confirm / toast locales pour les textes construits par le code (apercus « You: », « N members · tap for info », « seen », « Challenge: », « Today / Yesterday », dates en en-GB). Les alertes et toasts passent par le dictionnaire.
+ [x] extras29.js : pastille rouge de non-lus (1 a 1 + groupes) sur l'onglet « Plus » + compteur dans le titre de la fenetre ; mise a jour toutes les 4 s.
+ Tests : msg2-test.js en FR et en EN (SMLANG=en NODE_PATH=$(npm root -g) node outils-tests/msg2-test.js server/public) : OK, aucune erreur JS. Les noms de groupes et messages des joueurs ne sont jamais traduits (voulu).
+ RESTE (idees, dans l'ordre) : reponse a un message (citation) ; reactions emoji ; photos ; « en train d'ecrire… » ; moderation des groupes par l'admin du site + signaler un message de groupe ; recherche dans une discussion ; epingler / couper le son ; pastille aussi sur la ligne « Messages » du menu Entre amis.
+ A FAIRE par l'utilisateur : renvoyer sur GitHub extras29.js, lang-en18.js (nouveaux), extras21.js, index.html, sw.js, core.js, extras3.js, supabase.sql (lot 9 a relancer si pas encore fait), REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 39, LOT 40 (v2.60.0-pwa117, TERMINE) : messagerie — reponses (citations) + reactions emoji ===
+ [x] supabase.sql LOT 10 (relancable) : colonne « reponse » (texte cite, 120 car. max) sur messages et groupe_messages ; table reactions (kind u/g, msg_id, user_id, emoji ; 1 reaction par personne et par message) + fonction peut_voir_msg + regles RLS (voir/ajouter/changer/retirer seulement ses reactions, sur les messages qu'on peut lire). A RELANCER.
+ [x] extras29.js : toucher une bulle ouvre une feuille (6 emojis 👍❤️😂😮😢🔥, ↩ Repondre, 📋 Copier, 🗑 Supprimer = ses messages, ou tous ceux du groupe pour l'admin du groupe, Fermer). Les reactions s'affichent sous la bulle (puce « 🔥 2 », ta reaction entouree ; retoucher la puce la retire). Repondre : barre « ↩ Nom : texte » au-dessus de la saisie (✕ pour annuler), la citation s'affiche dans la bulle. Si le SQL lot 10 n'est pas encore lance : le message part quand meme, sans citation (repli automatique) ; les reactions ne s'enregistrent pas.
+ [x] Le bouton 🗑 en ligne sur chaque bulle est remplace par la feuille. Detection de changement de l'affichage par empreinte complete (hs) : une reaction met la bulle a jour sans redessiner la saisie.
+ [x] lang-en18.js : Repondre/Copier/Fermer/Annuler/Copie + messages d'erreur ; test msg2-test.js complete (reaction, retrait, citation groupe et 1 a 1, suppression via la feuille) en FR et EN : OK, aucune erreur JS. Le faux serveur du test trie desormais les messages comme Supabase (plus recents d'abord).
+ RESTE (dans l'ordre) : « en train d'ecrire… » ; photos ; moderation des groupes par l'admin du site + signaler un message de groupe ; recherche dans une discussion ; epingler / couper le son ; pastille sur la ligne « Messages » du menu Entre amis ; toucher une citation = aller au message cite.
+ A FAIRE par l'utilisateur : relancer TOUT supabase.sql (lot 10) ; renvoyer sur GitHub extras29.js, lang-en18.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois ; tester avec 2 comptes (reaction, repondre, supprimer).
