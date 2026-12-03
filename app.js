@@ -207,7 +207,7 @@ function profilStats(me, all, rang, st) {
     <section class="card"><h2>📈 Évolution de ma gloire</h2>${spark(pr.evo)}</section>
     <section class="card"><h2>🎛️ Par mode</h2><div class="mboxes">${modeBox("cartes", sc)}${modeBox("autres", sa)}</div></section>
     ${games.length ? `<section class="card"><h2>🎮 Mes jeux</h2><div class="scroll"><table class="tbl left"><thead><tr><th>Jeu</th><th>Parties</th><th>🏆</th><th>Réussite</th></tr></thead><tbody>${games.map(g => `<tr><td><a class="plink" href="${gameHref(g.j)}">${E(g.j)}</a></td><td>${g.n}</td><td>${g.v}</td><td>${g.n ? Math.round(100 * g.v / g.n) : 0} %</td></tr>`).join("")}</tbody></table></div></section>` : ""}
-    ${rivals.length ? `<section class="card"><h2>🤝 Face à face</h2>${rivals.map(r => `<div class="vs"><div class="vst"><b>${face(r.nom)} ${plink(r.nom)}</b><small>${r.v} 🏆 · ${r.d} 💔</small></div><div class="vsb"><i style="width:${Math.round(100 * r.v / (r.v + r.d || 1))}%"></i></div></div>`).join("")}<small>Barre = part de mes victoires contre chaque joueur.</small></section>` : ""}
+    ${rivals.length ? `<section class="card"><h2>🤝 Face à face</h2>${rivals.map(r => `<div class="h2h"><div class="h2ht"><b>${face(r.nom)} ${plink(r.nom)}</b><small>${r.v} 🏆 · ${r.d} 💔</small></div><div class="h2hb"><i style="width:${Math.round(100 * r.v / (r.v + r.d || 1))}%"></i></div></div>`).join("")}<p class="hint">🏆 = parties où tu finis mieux classé que lui · 💔 = parties où c'est l'inverse. Une égalité ne compte pas. La barre montre ta part de victoires : pleine = tu gagnes toujours, rouge = tu perds toujours.</p></section>` : ""}
     <section class="card"><h2>🏆 Mes records</h2>
       <div class="row"><span>Joueur depuis le</span><b>${pr.premiere ? new Date(pr.premiere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"}</b></div>
       <div class="row"><span>Points marqués au total</span><b>${pr.points}</b></div>
@@ -254,7 +254,7 @@ function joueurView(nom, avatarHtmlStr, parties, board, info) {
     <section class="card"><h2>📈 Évolution de sa gloire</h2>${spark(pr.evo)}</section>
     <section class="card"><h2>🎛️ Par mode</h2><div class="mboxes">${modeBox("cartes", sc)}${modeBox("autres", sa)}</div></section>` : ""}
     ${games.length ? `<section class="card"><h2>🎮 Ses jeux</h2><div class="scroll"><table class="tbl left"><thead><tr><th>Jeu</th><th>Parties</th><th>🏆</th><th>Réussite</th></tr></thead><tbody>${games.map(g => `<tr><td>${E(g.j)}</td><td>${g.n}</td><td>${g.v}</td><td>${g.n ? Math.round(100 * g.v / g.n) : 0} %</td></tr>`).join("")}</tbody></table></div></section>` : ""}
-    ${rivals.length ? `<section class="card"><h2>🤝 Face à face</h2>${rivals.map(r => `<div class="vs"><div class="vst"><b>${face(r.nom)} ${plink(r.nom)}</b><small>${r.v} 🏆 · ${r.d} 💔</small></div><div class="vsb"><i style="width:${Math.round(100 * r.v / (r.v + r.d || 1))}%"></i></div></div>`).join("")}<small>Barre = part de ses victoires contre chaque joueur.</small></section>` : ""}
+    ${rivals.length ? `<section class="card"><h2>🤝 Face à face</h2>${rivals.map(r => `<div class="h2h"><div class="h2ht"><b>${face(r.nom)} ${plink(r.nom)}</b><small>${r.v} 🏆 · ${r.d} 💔</small></div><div class="h2hb"><i style="width:${Math.round(100 * r.v / (r.v + r.d || 1))}%"></i></div></div>`).join("")}<p class="hint">🏆 = parties où il finit mieux classé que lui · 💔 = parties où c'est l'inverse. Une égalité ne compte pas. La barre montre sa part de victoires : pleine = il gagne toujours, rouge = il perd toujours.</p></section>` : ""}
     ${st ? `<section class="card"><h2>🏆 Records</h2>
       <div class="row"><span>Joueur depuis le</span><b>${pr.premiere ? new Date(pr.premiere).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"}</b></div>
       <div class="row"><span>Points marqués au total</span><b>${pr.points}</b></div>
@@ -420,7 +420,7 @@ const PAGES = {
     return `${backPlus}<section class="card"><h1>📊 Statistiques</h1><p>Parties du mode ${MODES[Core.mode()].emoji} <b>${MODES[Core.mode()].nom}</b> uniquement.</p>
       <div class="kpis"><div><b>${done.length}</b><small>parties</small></div><div><b>${all.length}</b><small>joueurs</small></div><div><b>${rounds}</b><small>manches</small></div></div></section>
       <section class="card"><h2>📅 7 derniers jours</h2><div class="bars7">${perDay.map((n, k) => `<div><i style="height:${Math.max(6, Math.round(100 * n / mx))}%" class="${n ? "" : "z"}"><u>${n || ""}</u></i><small>${days[k].toLocaleDateString("fr-FR", { weekday: "short" }).slice(0, 3)}</small></div>`).join("")}</div></section>
-      <section class="card"><h2>🎮 Jeux les plus joués</h2>${top.map(([n, c]) => `<div class="vs"><div class="vst"><b>${E(n)}</b><small>${c} partie${c > 1 ? "s" : ""}</small></div><div class="vsb ok"><i style="width:${Math.round(100 * c / tm)}%"></i></div></div>`).join("") || `<p class="empty">Aucune partie pour l'instant.</p>`}</section></section>`;
+      <section class="card"><h2>🎮 Jeux les plus joués</h2>${top.map(([n, c]) => `<div class="h2h"><div class="h2ht"><b>${E(n)}</b><small>${c} partie${c > 1 ? "s" : ""}</small></div><div class="h2hb ok"><i style="width:${Math.round(100 * c / tm)}%"></i></div></div>`).join("") || `<p class="empty">Aucune partie pour l'instant.</p>`}</section></section>`;
   },
 
   succes: () => {
@@ -432,7 +432,7 @@ const PAGES = {
     if (c) { const l = bs.filter(x => x[5] === cat), g = l.filter(x => x[3]).length;
       return `<a class="back" href="#/succes">← Succès</a><section class="card"><h1>${c[1]} ${c[2]}</h1><p><b>${g}</b> sur ${l.length} débloqué${g > 1 ? "s" : ""}</p><div class="bar big"><i style="width:${Math.round(100 * g / l.length)}%"></i></div></section><div class="ach">${l.map(card).join("")}</div>`; }
     // à venir : les 3 succès non débloqués les plus avancés
-    const next = bs.filter(x => !x[3]).sort((a, b) => b[4][0] / b[4][1] - a[4][0] / a[4][1]).slice(0, 3);
+    const next = bs.filter(x => !x[3] && x[5] !== "secrets").sort((a, b) => b[4][0] / b[4][1] - a[4][0] / a[4][1]).slice(0, 3);
     return `${backPlus}<section class="card"><h1>🏆 Succès</h1><p><b>${got}</b> débloqué${got > 1 ? "s" : ""} sur ${bs.length}</p><div class="bar big"><i style="width:${Math.round(100 * got / bs.length)}%"></i></div></section>
       ${next.length ? `<section class="card"><h2>🎯 Bientôt débloqués</h2><div class="ach one">${next.map(card).join("")}</div></section>` : `<section class="card"><h2>🎉 Tout est débloqué !</h2><p>Bravo, tu as tous les succès.</p></section>`}
       <section class="card nav"><h2>Par catégorie</h2>${Core.ACH_CATS.map(([k, e, t]) => { const l = bs.filter(x => x[5] === k), g = l.filter(x => x[3]).length; return `<a href="#/succes/${k}"><i>${e}</i><span>${t}</span><b>${g}/${l.length}</b><u>›</u></a>`; }).join("")}</section>`;
@@ -455,7 +455,9 @@ const PAGES = {
     };
     if (P[sub]) { const [e, t, h] = P[sub]; return `<a class="back" href="#/aide">← Aide</a><section class="card"><h1>${e} ${t}</h1>${h}</section>`; }
     return `${backPlus}<section class="card"><h1>💡 Aide et nouveautés</h1><p>ScoreMaster v${V}</p></section>
-      <section class="card nav">${Object.entries(P).map(([k, [e, t]]) => `<a href="#/aide/${k}"><i>${e}</i><span>${t}</span><u>›</u></a>`).join("")}</section>`;
+      <section class="card"><input id="qa" type="search" placeholder="Chercher dans l'aide…" aria-label="Chercher dans l'aide" autocomplete="off"></section>
+      <section class="card nav" id="alist">${Object.entries(P).map(([k, [e, t, h]]) => `<a href="#/aide/${k}" data-t="${E(Core.norm(t + " " + String(h).replace(/<[^>]+>/g, " ")))}"><i>${e}</i><span>${t}</span><u>›</u></a>`).join("")}</section>
+      <section class="card empty" id="anone" hidden><p>Rien dans l'aide pour cette recherche.</p><a class="btn" href="#/jeux">🎲 Chercher un jeu</a></section>`;
   },
 
   jeux: () => {
@@ -692,7 +694,7 @@ const ACTIONS = {
   },
   caddmail: async () => {
     const m = (($("#cAddMail") || {}).value || "").trim(); mailMsg("⏳ Un instant…");
-    try { await Cloud.addEmail(m); mailMsg("✅ E-mail enregistré. Si Supabase t'envoie un message de confirmation, ouvre-le. Connecte-toi ensuite avec " + m.toLowerCase() + "."); }
+    try { const d = await Cloud.addEmail(m); mailMsg(d && d.direct ? "✅ E-mail enregistré, rien à confirmer. Connecte-toi désormais avec " + m.toLowerCase() + " (ton pseudo reste ton nom dans l'appli)." : "✅ E-mail enregistré. Si Supabase t'envoie un message de confirmation, ouvre-le. Connecte-toi ensuite avec " + m.toLowerCase() + "."); }
     catch (e) { mailMsg("❌ " + e.message); }
   },
   cnewpw: async () => {
@@ -856,7 +858,9 @@ document.addEventListener("click", e => {
   if (el && el.tagName !== "SELECT" && ACTIONS[el.dataset.a]) ACTIONS[el.dataset.a](el.dataset.v);
 });
 // en écrivant un nom : la ligne « 🔗 compte de … » apparaît dès que le pseudo existe
-document.addEventListener("input", e => { const t = e.target; if (t.classList && t.classList.contains("nm")) { const l = [...document.querySelectorAll(".nm")].indexOf(t), el = document.querySelector('.lk[data-i="' + l + '"]'); if (el) el.innerHTML = lkText(t.value); } });
+document.addEventListener("input", e => {
+  if (e.target && e.target.id === "qa") { const q = Core.norm(e.target.value).split(" ").filter(Boolean); let n = 0; document.querySelectorAll("#alist a").forEach(a => { const ok = q.every(w => a.dataset.t.includes(w)); a.hidden = !ok; if (ok) n++; }); const z = document.getElementById("anone"); if (z) z.hidden = n > 0; return; }
+ const t = e.target; if (t.classList && t.classList.contains("nm")) { const l = [...document.querySelectorAll(".nm")].indexOf(t), el = document.querySelector('.lk[data-i="' + l + '"]'); if (el) el.innerHTML = lkText(t.value); } });
 document.addEventListener("change", async e => {
   const t = e.target;
   if (t.id === "goal") { S.goal = Number(t.value) || 0; S.goalAuto = false; $("#setup").innerHTML = setupHtml(); return; }

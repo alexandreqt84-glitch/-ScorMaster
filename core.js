@@ -1,6 +1,6 @@
 // Moteur : stockage, profil, mode, totaux, classement, statistiques
 const Core = {
-  VERSION: "2.31.0",
+  VERSION: "2.40.0",
   OPTS: { sound: 1, haptic: 1, fond: 1, confetti: 1, grand: 0, veille: 1, assist: 0, photo: 0 },
   // ---------- réglages : favoris, préférences, profil, records, derniers réglages de partie ----------
   // Chaque valeur est { v, t } (t = date de modification). Copie locale instantanée (localStorage) + copie serveur
@@ -167,7 +167,7 @@ const Core = {
     return { i, base: cur[1], nom: cur[1], emoji: cur[2], next: nx ? nx[0] : null, nextNom: nx ? nx[1] + (Core.DIVS.includes(nx[1]) ? " III" : "") : null, pct: nx ? Math.round(100 * (pg - cur[0]) / (nx[0] - cur[0])) : 100 };
   },
   // Catégories de succès (ordre d'affichage)
-  ACH_CATS: [["debuts", "🎲", "Premiers pas"], ["parties", "🎯", "Parties jouées"], ["victoires", "⚔️", "Victoires"], ["series", "🔥", "Séries"], ["assidu", "📅", "Assiduité"], ["variete", "🌍", "Variété"], ["exploits", "💥", "Exploits"], ["gloire", "⭐", "Gloire"]],
+  ACH_CATS: [["debuts", "🎲", "Premiers pas"], ["parties", "🎯", "Parties jouées"], ["victoires", "⚔️", "Victoires"], ["series", "🔥", "Séries"], ["assidu", "📅", "Assiduité"], ["variete", "🌍", "Variété"], ["exploits", "💥", "Exploits"], ["gloire", "⭐", "Gloire"], ["secrets", "🕵️", "Secrets"]],
   // extras utiles aux succès (calculés à partir des parties du joueur)
   extras(parties, nom) {
     const k = Core.norm(nom), done = parties.filter(p => p.fini && p.joueurs.some(n => Core.norm(n) === k));
@@ -181,6 +181,11 @@ const Core = {
       g.adv.forEach(a => adv.add(Core.norm(a)));
       if (g.res === "V") { vic[g.jeu] = (vic[g.jeu] || 0) + 1; if (g.n >= 5) x.grande++; if (!g.low && g.score >= 5 && g.marge >= g.score / 2) x.ecrasant++; if (g.score >= 5 && g.marge <= 1) x.serre++; }
     });
+    // succès secrets
+    const dj = {}, rv = {}; x.dernier = 0; x.zero = 0; x.gros = 0; x.fete = 0;
+    done.forEach(p => { const d = new Date(p.date), k2 = d.toDateString(), m = d.getMonth(), j = d.getDate(); dj[k2] = (dj[k2] || 0) + 1; if ((m === 11 && (j === 25 || j === 31)) || (m === 0 && j === 1)) x.fete++; });
+    mine.forEach(g => { g.adv.forEach(a => { const q = Core.norm(a); rv[q] = (rv[q] || 0) + 1; }); if (g.n >= 3 && g.rang === g.n) x.dernier++; if (g.res === "V" && g.low && g.score === 0) x.zero++; if (g.res === "V" && !g.low && g.score >= 1000) x.gros++; });
+    x.jourMax = Math.max(0, ...Object.values(dj)); x.rival = Math.max(0, ...Object.values(rv));
     x.modes = modes.size; x.adv = adv.size; x.jeuMax = Math.max(0, ...Object.values(par)); x.jeuVicMax = Math.max(0, ...Object.values(vic));
     return x;
   },
@@ -227,7 +232,14 @@ const Core = {
       A("💠", "Expert", "Atteindre 220 ⭐", s.pg, 220, "gloire"),
       A("🏆", "Grand champion", "Atteindre 540 ⭐ (niveau Champion)", s.pg, 540, "gloire"),
       A("🌌", "Légende", "Atteindre 800 ⭐", s.pg, 800, "gloire")
-    ];
+    ].concat([
+      ["🏮", "Lanterne rouge", "Finir dernier 3 fois (parties à 3 joueurs ou plus)", n(x.dernier), 3],
+      ["🧊", "Sans faute", "Gagner une partie où il faut le moins de points, avec 0", n(x.zero), 1],
+      ["🎰", "Jackpot", "Gagner une partie avec 1 000 points ou plus", n(x.gros), 1],
+      ["🎄", "Joyeuses fêtes", "Jouer le 25 ou le 31 décembre, ou le 1er janvier", n(x.fete), 1],
+      ["🔋", "Soirée sans fin", "Terminer 5 parties le même jour", n(x.jourMax), 5],
+      ["⚔️", "Meilleur ennemi", "Jouer 10 parties contre le même adversaire", n(x.rival), 10]
+    ].map(([e, nom, d, cur, goal]) => cur >= goal ? [e, nom, d, true, [goal, goal], "secrets"] : ["❓", "Succès secret", "Continue de jouer pour le découvrir…", false, [0, goal], "secrets"]));
   },
   // jours de jeu consécutifs (jusqu'à aujourd'hui, ou hier si pas encore joué aujourd'hui)
   jours(parties, nom) {

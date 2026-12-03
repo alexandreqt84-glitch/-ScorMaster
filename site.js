@@ -26,11 +26,13 @@
       ["forces", "💪", "Forces et faiblesses", "Là où tu brilles, là où tu peux progresser"],
       ["records", "🥇", "Records et anecdotes", "Tes meilleurs moments"],
       ["activite", "📈", "Mon activité", "Ton rythme de jeu au fil du temps"],
+      ["graphiques", "📊", "Mes graphiques", "Parties par mois, résultats, taux de victoire"],
       ["recap", "📅", "Récap du mois", "Ton mois de jeux en un coup d'œil"],
       ["bilan", "🎁", "Bilan de l'année", "Ton année de jeux"]]],
     ["amis", "🧑‍🤝‍🧑", "Entre amis", "Soirées, duels et classements du groupe", [
       ["soirees", "🌙", "Soirées jeux", "Préparer une soirée, palmarès et distinctions"],
       ["soireeoutils", "🎉", "Outils de soirée", "Équipes au hasard, tournoi, gage"],
+      ["messages", "💬", "Messages et défis", "Écrire à un joueur, le défier"],
       ["duels", "⚔️", "Duels entre joueurs", "Qui bat qui ?"],
       ["rivalites", "🤺", "Rivalités", "Némésis, souffre-douleur et revanche"],
       ["saisons", "📅", "Saisons", "Classement du mois et titres de saison"],
@@ -39,9 +41,11 @@
       ["general", "🌍", "Classement général", "Tous les joueurs, tous les jeux"]]],
     ["appli", "🛠️", "Application", "Compte, sauvegarde et réglages", [
       ["compte", "👥", "Mon compte", "Connexion, pseudo et parties récupérées"],
+      ["messig", "🚩", "Mes signalements et retours", "Signaler, écrire à l'administrateur, suivre les réponses"],
       ["sauvegarde", "💾", "Sauvegarde", "Exporter et importer tes parties"],
       ["sauvegardes", "🗂️", "Copies automatiques", "Une copie par jour, retrouver une partie supprimée"],
       ["parametres", "⚙️", "Paramètres", "Thème, sons, données"],
+      ["acces", "♿", "Accessibilité", "Taille du texte, contraste, animations"],
       ["aide", "💡", "Aide et nouveautés", "Comment ça marche, nouveautés"]]]
   ];
   const ok = id => !!PAGES[id];

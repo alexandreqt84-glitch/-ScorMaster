@@ -1,0 +1,48 @@
+/* v2.32.0 — LISIBILITÉ. Chargé après theme2.css. Ne change aucune couleur de thème : il rend seulement le texte plus net. */
+/* 1) barres du haut (Cartes / Autres jeux) et du bas : fond presque opaque, le contenu ne passe plus à travers le texte */
+.modes{background:rgba(12,12,26,.94)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tabs{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),rgba(14,14,30,.95)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tabs a{font-size:11.5px}
+body[data-look=clair] .tabs,body[data-look=clair] .modes{background:rgba(255,255,255,.96)!important}
+/* 2) Face à face : un nom par ligne, taille normale, jamais coupé */
+.h2h{margin:0 0 14px}
+.h2ht{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.h2ht b{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;line-height:1.2;min-width:0;max-width:100%;overflow-wrap:anywhere;color:inherit}
+.h2ht b a{color:inherit;text-decoration:none;border-bottom:1px dotted rgba(255,255,255,.35)}
+.h2ht small{font-size:14px;opacity:.9;white-space:nowrap}
+.h2hb{height:10px}
+/* 3) textes : meilleur contraste des petites lignes d'aide, retours à la ligne propres */
+.hint,small,.muted{line-height:1.45}
+.hint{opacity:.92}
+.card{overflow-wrap:anywhere}
+.card h1{font-size:clamp(22px,6.4vw,30px);line-height:1.2}
+.card h2{font-size:clamp(16px,4.6vw,20px);line-height:1.25}
+.row{gap:10px}
+.row b{text-align:right;overflow-wrap:anywhere}
+/* 4) boutons et champs plus faciles à toucher */
+.btn{min-height:46px}
+input,select,textarea{font-size:16px}
+/* 5) blocs « Comment ça marche » (v2.32.0) */
+details.how{padding:12px 16px;border-left:4px solid var(--a1,#e11d48)}
+details.how>summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none;display:flex;gap:8px;align-items:center}
+details.how>summary::-webkit-details-marker{display:none}
+details.how>summary::after{content:"▾";margin-left:auto;opacity:.7;transition:transform .2s}
+details.how[open]>summary::after{transform:rotate(180deg)}
+details.how ol,details.how ul{margin:10px 0 4px;padding-left:20px}
+details.how li{margin:6px 0;line-height:1.45;font-size:15px}
+/* 6) pastilles d'état (signalements, retours) : couleurs pleines, texte blanc = lisible en clair comme en sombre */
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#475569;color:#fff;white-space:nowrap}
+.pill.ok{background:#15803d}.pill.no{background:#64748b}.pill.wait{background:#b45309}.pill.bad{background:#b91c1c}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips2 button,.chips2 a{border:0;border-radius:999px;padding:9px 15px;font-size:14px;font-weight:700;background:rgba(127,127,127,.2);color:inherit;cursor:pointer;text-decoration:none}
+.chips2 .on{background:linear-gradient(90deg,var(--a1),var(--a2));color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}
+.kpi a,.kpi div{display:block;padding:12px;border-radius:14px;background:rgba(127,127,127,.14);text-decoration:none;color:inherit}
+.kpi b{display:block;font-size:26px;line-height:1.1}.kpi small{opacity:.9}
+.kpi .warn{outline:2px solid #f59e0b;outline-offset:-2px}
+.sg{display:block;padding:12px 0;border-top:1px solid rgba(127,127,127,.3)}
+.sg:first-of-type{border-top:0}
+.sg p{margin:6px 0}
+.sg .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sg .acts .btn{width:auto;flex:1 1 auto;min-height:40px;padding:8px 12px}
+textarea.sgnote{width:100%;min-height:64px;border-radius:12px;padding:10px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.1);color:inherit;font-size:16px}
+details.how>summary::before{display:none!important}

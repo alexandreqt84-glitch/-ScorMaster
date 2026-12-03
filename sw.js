@@ -1,8 +1,8 @@
 // Service worker ScoreMaster : fonctionne hors ligne. Changer VERSION à chaque mise à jour des fichiers.
-const VERSION = "2.31.0-pwa83";
+const VERSION = "2.40.0-pwa94";
 const CACHE = "scoremaster-" + VERSION;
-const FILES = ["./", "index.html", "style.css", "theme2.css", "manifest.json", "icon.svg",
-  "config.js", "core.js", "cloud.js", "fx.js", "app.js", "extras.js", "extras2.js", "extras3.js", "extras4.js", "extras5.js", "extras6.js", "extras7.js", "extras8.js", "extras9.js", "extras10.js", "extras11.js", "extras12.js", "extras13.js", "extras14.js", "extras15.js", "extras16.js", "extras17.js", "extras18.js", "site.js", "titres.js", "cadres.js", "saisons.js", "vitrine.js", "admin-config.js", "admin.js", "moderation.js", "theme2.js",
+const FILES = ["./", "index.html", "style.css", "theme2.css", "lisible.css", "manifest.json", "icon.svg",
+  "config.js", "core.js", "cloud.js", "fx.js", "app.js", "extras.js", "extras2.js", "extras3.js", "extras4.js", "extras5.js", "extras6.js", "extras7.js", "extras8.js", "extras9.js", "extras10.js", "extras11.js", "extras12.js", "extras13.js", "extras14.js", "extras15.js", "extras16.js", "extras17.js", "extras18.js", "extras19.js", "extras20.js", "extras21.js", "extras22.js", "extras23.js", "extras24.js", "extras25.js", "site.js", "titres.js", "cadres.js", "saisons.js", "vitrine.js", "admin-config.js", "admin.js", "moderation.js", "theme2.js",
   "cat-cartes.js", "cat-autres.js", "cat-plus.js", "cat-populaires.js", "cat-populaires2.js", "cat-famille.js", "cat-ajouts.js", "cat-ajouts2.js", "cat-ajouts3.js", "cat-ajouts4.js", "cat-variantes.js", "cat-variantes-pop.js", "cat-variantes-3.js", "cat-variantes-4.js", "cat-limites.js", "cat-usuel.js",
   "play-solo.js", "play-party.js", "play-variantes.js", "play-jeux4.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];

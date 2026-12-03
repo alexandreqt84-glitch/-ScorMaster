@@ -9,11 +9,11 @@
       ["jeux", "📚", "Jeux et règles"], ["regles", "📌", "Règles maison"], ["historique", "📜", "Historique"]]],
     ["resultats", "📊", "Mes résultats", [
       ["stats", "📊", "Statistiques"], ["succes", "🏆", "Succès"], ["forces", "💪", "Forces et faiblesses"], ["records", "🏆", "Records et anecdotes"],
-      ["activite", "📈", "Mon activité"], ["recap", "📅", "Récap du mois"], ["bilan", "🎁", "Bilan de l'année"]]],
+      ["activite", "📈", "Mon activité"], ["graphiques", "📊", "Mes graphiques"], ["recap", "📅", "Récap du mois"], ["bilan", "🎁", "Bilan de l'année"]]],
     ["amis", "🧑‍🤝‍🧑", "Entre amis", [
-      ["soirees", "🌙", "Soirées jeux"], ["soireeoutils", "🎉", "Outils de soirée"], ["duels", "⚔️", "Duels entre joueurs"], ["gages", "🍻", "Gages et dettes"], ["joueurs", "🧑‍🤝‍🧑", "Joueurs"], ["general", "🌍", "Classement général"]]],
+      ["soirees", "🌙", "Soirées jeux"], ["soireeoutils", "🎉", "Outils de soirée"], ["messages", "💬", "Messages"], ["duels", "⚔️", "Duels entre joueurs"], ["gages", "🍻", "Gages et dettes"], ["joueurs", "🧑‍🤝‍🧑", "Joueurs"], ["general", "🌍", "Classement général"]]],
     ["appli", "🛠️", "Application", [
-      ["compte", "👥", "Mon compte"], ["sauvegarde", "💾", "Sauvegarde"], ["parametres", "⚙️", "Paramètres"], ["aide", "💡", "Aide et nouveautés"]]]
+      ["compte", "👥", "Mon compte"], ["sauvegarde", "💾", "Sauvegarde"], ["parametres", "⚙️", "Paramètres"], ["acces", "♿", "Accessibilité"], ["aide", "💡", "Aide et nouveautés"]]]
   ];
   // mise en page des groupes (injectée ici : indépendante du cache de style.css) : chiffre en pastille et chevron à droite
   if (!document.getElementById("pgrp-css")) { const st = document.createElement("style"); st.id = "pgrp-css";

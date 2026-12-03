@@ -115,7 +115,18 @@ const Cloud = {
   },
   async addEmail(mail) {
     mail = (mail || "").trim().toLowerCase(); if (!Cloud.isMail(mail)) throw new Error("Cet e-mail n'a pas l'air valide.");
-    const d = await Cloud._authUser({ email: mail }); return d;
+    try { return await Cloud._authUser({ email: mail }); }
+    catch (e) {
+      // Supabase envoie une confirmation à l'ANCIEN e-mail (l'adresse interne pseudo@scoremaster.app, qui n'existe pas) et la refuse : « Email address … is invalid ».
+      // Repli : fonction SQL sécurisée (supabase.sql, lot 5) qui change l'e-mail du compte connecté, sans message de confirmation.
+      if (!/invalid|secure|confirm|sending|smtp|rate limit/i.test(String(e.message))) throw e;
+      try { await Cloud.rest("POST", "rpc/set_recovery_email", { p_email: mail }); Cloud._mailDirect = true; return { direct: true }; }
+      catch (e2) {
+        const m = String((e2 && e2.message) || e2);
+        if (/set_recovery_email|PGRST202|42883|does not exist|404/i.test(m)) throw new Error("Supabase refuse d'envoyer la confirmation à ton adresse interne. Solution : relancer supabase.sql (lot 5) dans Supabase › SQL Editor, puis réessayer. (Ou désactiver « Secure email change » dans Authentication › Providers › Email.)");
+        try { const j = JSON.parse(m); throw new Error(String(j.message || j.hint || m).slice(0, 200)); } catch (x) { if (x instanceof SyntaxError) throw new Error(m.slice(0, 200)); throw x; }
+      }
+    }
   },
   async setPassword(pw) { if ((pw || "").length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères."); await Cloud._authUser({ password: pw }); Cloud.resetMode = false; return true; },
   resetMode: false,

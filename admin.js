@@ -135,6 +135,7 @@
       <p class="hint">Visible et actif <b>uniquement sur cet appareil</b>. Rien de ce qui suit n'est envoyé aux autres : leur profil, leurs parties et le classement ne changent pas.${m ? ` Verrouillage auto après ${m} min d'inactivité.` : ""}</p></section>
       ${dashCard()}
       <section class="card nav"><h2>Que veux-tu faire ?</h2>
+      ${navi("#/admin/tableau", "📊", "Tableau de bord", "Ce qu'il y a à faire : signalements, retours, scores suspects")}
       ${navi("#/admin/bonus", "🎛️", "Bonus d'affichage", "Niveau, rang de Gloire, cadres, succès, titres…")}
       ${navi("#/admin/parties", "🎲", "Mes parties", "Chercher, modifier, supprimer")}
       ${navi("#/admin/joueurs", "👥", "Joueurs", "Renommer, fusionner, supprimer les parties d'un joueur")}
@@ -149,6 +150,7 @@
       ${navi("#/admin/bans", "🚫", "Bannis", "Bannir (définitif ou temporaire) / débannir un joueur")}
       ${navi("#/admin/noirs", "⛔", "Pseudos interdits", "Liste noire : mots refusés à l'inscription")}
       ${navi("#/admin/signalements", "🚩", "Signalements", "Joueurs signalés par les autres")}
+      ${navi("#/admin/retours", "💬", "Retours des joueurs", "Bugs, idées et questions envoyés par les joueurs")}
       ${navi("#/admin/suspects", "🔍", "Scores suspects", "Parties qui sortent de l'ordinaire")}
       ${navi("#/admin/stats", "📈", "Stats du site", "Visiteurs, comptes, jeux les plus joués")}
       ${navi("#/admin/export", "📤", "Exporter", "Parties en JSON ou CSV, réglages")}
