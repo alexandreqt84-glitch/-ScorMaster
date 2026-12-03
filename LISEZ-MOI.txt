@@ -1,3 +1,5 @@
+ScoreMaster — v2.32.0 : lisibilite (Face a face, barres), e-mail de recuperation corrige (SQL lot 5), signalements ameliores + Mes signalements et retours, tableau de bord et retours cote admin, guide « Comment ca marche ». IMPORTANT : relancer supabase.sql (lot 5). Suite : REPRISE.txt.
+
 ScoreMaster — v2.31.0 : assistants de manche (Tarot, Cribbage, Skyjo) et photo de la feuille, a activer dans Plus > Parametres > Preferences (extras18.js). Suite : REPRISE.txt.
 
 ScoreMaster — v2.30.0 : 5 jeux jouables dans l'appli (Echecs, Dames, Bataille navale, Blackjack, Defi du jour) dans server/public/play-jeux4.js. Suite : REPRISE.txt.

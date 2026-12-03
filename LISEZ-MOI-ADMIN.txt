@@ -148,3 +148,11 @@ Relance supabase.sql, renvoie moderation.js (nouveau fichier) et les autres fich
 * Mode admin > Scores suspects : parties aux chiffres anormaux. Ce sont des indices a verifier, rien n'est sanctionne automatiquement.
 * Mode admin > Stats du site : visiteurs par jour, nouveaux appareils, parties par jour, jeux les plus joues.
 
+
+
+--- v2.32.0 : nouvelles pages admin ---
+ Tableau de bord (#/admin/tableau) : signalements a traiter, retours a lire, scores suspects, comptes, bannis, acces rapides, dernieres actions.
+ Signalements : regroupes par joueur, filtres, recherche, Traite / Sans suite (avec note visible par le joueur), Tout traiter, Rouvrir, export CSV.
+ Retours des joueurs (#/admin/retours) : bugs, idees, questions ; repondre, marquer vu, exporter.
+ Scores suspects : bouton « Ignorer » (sur cet appareil), regles supplementaires. Chaque page a un bloc « Comment ca marche ».
+ Necessite le lot 5 de supabase.sql (a relancer en entier, c'est sans risque).

@@ -494,3 +494,78 @@ LOTS 2 (v2.26.0) ET 3 (v2.27.0) TERMINES : voir plus bas. PROCHAINE ETAPE : prio
  Teste : outils-tests/assist-test.js (23 verifications de calcul, node outils-tests/assist-test.js <dossier du zip>) + Playwright 400 px (assistants, remplissage des cases, photo, prefs), aucune erreur JS. Les regles de Tarot sont celles du Tarot francais standard : a comparer avec tes habitudes de table (poignees, petit au bout).
  A FAIRE par l'utilisateur : renvoyer extras18.js (nouveau), app.js, core.js, extras3.js, index.html, sw.js, style.css, outils-tests/assist-test.js, REPRISE.txt ; rouvrir l'appli 2 fois ; activer les interrupteurs dans les preferences.
  PROCHAINE ETAPE : priorite 3 (parties en direct : lien spectateur en lecture seule via Supabase + QR code), puis 4 (amis : messages, defis, notifications), puis 5.
+
+=== SESSION 38, LOT 9 (v2.32.0, TERMINE) : LISIBILITE + E-MAIL + SIGNALEMENTS + OUTILS ADMIN ===
+ DEMANDE : « plus lisible, explique comment ca marche, ameliore et ajoute des signalements, des trucs utiles partout (admin et le reste) » (captures : Face a face, Mon compte, Scores suspects).
+ 1) LISIBILITE : cause des noms geants du Face a face = la classe .vs de theme2.css (duel, 56 px) etait aussi utilisee par le Face a face -> classes renommees .h2h / .h2ht / .h2hb (app.js, style.css). Nouveau lisible.css (apres theme2.css, dans index.html et sw.js) : barres du haut/bas presque opaques (le texte de dessous ne transparait plus), titres, boutons 46 px, pastilles .pill, .chips2, .kpi, .sg, blocs details.how. Le Face a face est explique en une phrase sous la liste.
+ 2) E-MAIL : l'erreur « Email address "shadow-monarch@scoremaster.app" is invalid » vient tres probablement de Supabase qui envoie la confirmation a l'ANCIENNE adresse interne (inexistante) (hypothese, non verifiee sur le vrai projet). cloud.js addEmail : essai normal, puis repli sur la fonction SQL set_recovery_email (lot 5) qui change l'e-mail du compte connecte sans confirmation. Messages clairs si le SQL n'est pas relance.
+ 3) SIGNALEMENTS : joueur = 7 motifs + precision (300 car.), 1 signalement par joueur et par jour, 5 par heure ; repli automatique si les colonnes du lot 5 n'existent pas encore (motif + precision fusionnes). Page « Mes signalements et retours » (#/messig, dans Plus > Application et dans Mon compte) : statut (en attente / pris en compte / sans suite), note de l'admin, formulaire de retour (bug, idee, question, autre) et reponses. Admin (moderation.js) : signalements regroupes par joueur, filtres, recherche, Traite / Sans suite avec note, Tout traiter, Rouvrir, export CSV ; scores suspects : noms de jeux, totaux, regles en plus (au-dessus de la limite, que des 0, scores repetes), « Ignorer » (localStorage sm_susp_ign), filtres ; chaque page admin a un bloc « Comment ca marche ».
+ 4) OUTILS : extras19.js (NOUVEAU, charge APRES moderation.js) : tableau de bord admin (#/admin/tableau), page Retours des joueurs (#/admin/retours), carte « A faire » en haut de l'accueil admin, guide « Comment ca marche » dans l'Aide, bloc d'explication dans Mon compte. admin.js (2 entrees de menu), site.js (entree du hub).
+ 5) SQL (supabase.sql, LOT 5, relancable) : set_recovery_email, signalements (type, detail, statut, note_admin, traite_le, policy « voir les miens », anti-doublon 24 h), table retours (+ policies). VALIDE sur un vrai Postgres 16 de test (script complet execute 2 fois sans erreur + essais de droits : outils-tests/lot5-test.sql).
+ TESTE : Playwright 400 px avec une base Supabase simulee (outils-tests/lot5-ui-test.js : signaler, repli sans lot 5, messig, retours, admin, tableau, suspects, e-mail), clair et sombre, aucune erreur JS ; anciens tests (jeux, assistants) toujours OK.
+ A FAIRE par l'utilisateur : (1) coller TOUT supabase.sql dans Supabase > SQL Editor > Run (une seule fois, relancable) ; (2) renvoyer sur GitHub : lisible.css, extras19.js, moderation.js, cloud.js, app.js, admin.js, site.js, style.css, core.js, extras3.js, index.html, sw.js, supabase.sql, REPRISE.txt, LISEZ-MOI.txt, outils-tests/* ; (3) rouvrir l'appli 2 fois ; (4) retenter « Ajouter mon e-mail ».
+ LIMITES : la cause exacte de l'erreur d'e-mail n'est pas verifiee sur le vrai Supabase ; si le repli echoue, desactiver « Secure email change » (Authentication > Providers > Email). Les « scores suspects » sont des indices, rien n'est sanctionne seul. Pas de notification push quand un signalement arrive (l'admin voit la carte « A faire »).
+ PROCHAINE ETAPE : priorite 3 (parties en direct : lien spectateur en lecture seule, table live + fonction live_get, QR code ; cv2 est dispo en Python pour verifier un QR), puis 4 (amis), puis 5.
+
+=== SESSION 38, LOT 10 (v2.33.0, TERMINE) : parties en direct, lien spectateur (extras20.js) ===
+ extras20.js (NOUVEAU, branche apres extras19.js dans index.html + sw.js) : carte « Partager en direct » sur la page Partie (connexion requise) ; envoi des scores toutes les 4 s si changement (table live) ; page spectateur #/live/<code> (sans compte, lecture seule, rafraichie toutes les 5 s) ; arret du partage = suppression de la ligne.
+ supabase.sql : bloc LOT 6 (table live, RLS proprietaire, fonction live_get valable 12 h). sw.js 2.33.0-pwa85. Syntaxe OK ; PAS teste a l'ecran ni sur un vrai Supabase.
+ Limites : pas de QR code (aucune bibliotheque hors ligne ; le lien se partage via la feuille de partage du telephone) ; code de 8 caracteres = secret du lien ; un seul direct a la fois par appareil.
+ A FAIRE par l'utilisateur : relancer supabase.sql ; renvoyer extras20.js (nouveau), index.html, sw.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : QR code (generateur maison), puis priorite 4 (amis : messages, defis, notifications), puis 5.
+
+=== SESSION 38, LOT 11 (v2.33.1, TERMINE) : QR code du direct ===
+ extras20.js : generateur de QR maison (octets, niveau L, versions 1 a 5 = liens jusqu'a 106 caracteres ; window.SMQR.matrix / svg), affiche dans la carte « Partager en direct ». Si le lien est plus long, pas de QR (le lien reste copiable).
+ VERIFIE : 3 liens (1, 53 et 95 caracteres) decodes correctement par OpenCV (QRCodeDetector). Pas teste a l'ecran du telephone. sw.js 2.33.1-pwa86.
+ A FAIRE par l'utilisateur : renvoyer extras20.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois (le supabase.sql du lot 6 doit deja avoir ete relance).
+ PROCHAINE ETAPE : priorite 4 (amis : messages, defis, notifications), puis 5.
+
+=== SESSION 38, LOT 12 (v2.34.0, TERMINE) : priorite 4 = messages, defis, notifications (extras21.js) ===
+ extras21.js (NOUVEAU, apres extras20.js dans index.html + sw.js) : page #/messages (liste des conversations, non-lus) et #/messages/<uid> (fil, envoi de message, defi avec choix du jeu). Bouton « Ecrire / defier » sur la fiche d'un joueur en ligne. Entree « Messages et defis » dans Plus > Entre amis (site.js, extras12.js).
+ Notifications : verification toutes les 20 s (appli ouverte) ; toast + notification du navigateur si autorisee (bouton « Activer ») ; compteur de non-lus dans le titre de l'onglet. PAS de notification push appli fermee (demande un serveur push).
+ supabase.sql : bloc LOT 7 (table messages, trigger qui fixe le pseudo expediteur, RLS : voir les siens, 30 envois/heure, bannis exclus, mise a jour de « lu » seulement par le destinataire, suppression des siens). style.css (.msg). sw.js 2.34.0-pwa87.
+ Syntaxe OK ; SQL ecrit sans pouvoir l'executer ; PAS teste a l'ecran ni sur un vrai Supabase. Pas de liste d'amis : on peut ecrire a tout joueur en ligne (les bannis ne peuvent pas envoyer). Signaler un message : pas encore.
+ A FAIRE par l'utilisateur : relancer TOUT supabase.sql ; renvoyer extras21.js (nouveau), site.js, extras12.js, index.html, sw.js, style.css, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : test Playwright de la messagerie (faux Supabase), signaler/bloquer un expediteur, puis priorite 5.
+
+=== SESSION 38, LOT 13 (v2.34.1, TERMINE) : test messagerie + « Masquer ce joueur » ===
+ outils-tests/msg-test.js (NOUVEAU ; NODE_PATH=<node_modules global> node outils-tests/msg-test.js server/public) : Playwright 400 px + faux Supabase -> liste, fil, marquage « lu », envoi, defi (avec et sans jeu), bouton sur la fiche, entree du hub : tout OK, aucune erreur JS.
+ extras21.js : bouton « Masquer ce joueur » dans un fil (liste locale sm_msg_block ; masque ses messages et notifications sur cet appareil ; re-cliquer pour reafficher). Pour un abus : « Signaler ce joueur » sur la fiche. Version affichee 2.34.1 (core.js, extras3.js), sw.js 2.34.1-pwa88.
+ A FAIRE par l'utilisateur : renvoyer extras21.js, core.js, extras3.js, sw.js, outils-tests/msg-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ PROCHAINE ETAPE : priorite 5 (en plus) : succes secrets, comparer deux joueurs, accessibilite/daltonisme, accueil epure + tutoriel, recherche dans l'Aide.
+
+=== SESSION 38, LOT 14 (v2.35.0, TERMINE) : priorite 5, succes secrets ===
+ core.js : nouvelle categorie « Secrets » (6 succes caches : Lanterne rouge, Sans faute, Jackpot, Joyeuses fetes, Soiree sans fin, Meilleur ennemi) ; tant qu'ils sont verrouilles ils s'affichent « ❓ Succes secret » (nom et regle caches). Core.extras calcule dernier, zero, gros, fete, jourMax, rival. app.js : les secrets ne figurent pas dans « a venir ». Total 45 succes. Calcul verifie en Node avec de fausses parties ; pas d'essai a l'ecran. Version 2.35.0 (sw 2.35.0-pwa89).
+ Reste de la priorite 5 : recompenses de fin de saison, comparer deux joueurs, graphiques, accessibilite/daltonisme/themes, anglais, accueil epure + tutoriel, recherche dans l'Aide.
+ A FAIRE par l'utilisateur : renvoyer core.js, app.js, extras3.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+=== SESSION 38, LOT 15 (v2.36.0, TERMINE) : accessibilite + CORRECTIF liens directs ===
+ extras22.js (NOUVEAU, apres extras21.js dans index.html + sw.js) : page #/acces (Plus > Application > Accessibilite) : taille du texte (Normal / Grand x1.15 / Tres grand x1.3, applique a #root par CSS zoom), contraste renforce (filtre + bordures), animations reduites ; gardes sur l'appareil (localStorage sm_acces) et appliques des le chargement. Entrees dans site.js et extras12.js.
+ CORRECTIF IMPORTANT : ouvrir directement un lien #/live/<code> (le lien du spectateur / QR), #/messages, #/acces... affichait l'ACCUEIL, car les pages ajoutees par extras*.js n'existaient pas encore au premier dessin. extras22.js redessine une fois la page chargee (evenement load).
+ Test : outils-tests/acces-test.js (reglages, persistance apres rechargement, reinitialisation, hub) OK ; msg-test.js OK ; aucune erreur JS. PAS fait : mode daltonien (l'appli repose surtout sur des emojis et du texte ; pas de filtre de couleur utile). sw.js 2.36.0-pwa90.
+ A FAIRE par l'utilisateur : renvoyer extras22.js (nouveau), site.js, extras12.js, index.html, sw.js, core.js, extras3.js, outils-tests/acces-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Reste de la priorite 5 : recompenses de fin de saison, graphiques de stats, anglais, accueil epure + tutoriel, recherche dans l'Aide.
+
+=== SESSION 38, LOT 16 (v2.37.0, TERMINE) : recherche dans l'Aide ===
+ app.js (page #/aide) : champ « Chercher dans l'aide… » ; filtre les 11 sujets sur le titre ET le texte (sans accents ni majuscules, tous les mots doivent y etre) ; message « Rien dans l'aide » + bouton vers la recherche de jeux (#/jeux). Ecouteur input dans app.js (id #qa). style.css (.nav a[hidden]). sw.js 2.37.0-pwa91.
+ Test : outils-tests/aide-test.js (11 sujets ; « gloire » -> 4 ; « GLOIRE série » -> 1 ; « zzzz » -> 0 + message) OK, aucune erreur JS.
+ A FAIRE par l'utilisateur : renvoyer app.js, style.css, core.js, extras3.js, sw.js, outils-tests/aide-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Reste de la priorite 5 : recompenses de fin de saison, graphiques de stats, anglais, accueil epure + tutoriel.
+
+=== SESSION 38, LOT 17 (v2.38.0, TERMINE) : tutoriel au premier lancement ===
+ extras23.js (NOUVEAU, apres extras22.js dans index.html + sw.js) : fenetre de 4 etapes (bienvenue, lancer une partie, gloire/classement, Plus) avec Passer / Suivant ; memorise dans localStorage sm_tuto ; pas affiche si l'appareil a deja des parties ou une partie en cours (considere comme ancien utilisateur), ni sur les liens #/live, #/messages, #/admin. Bouton « Revoir le tutoriel » en bas de la page Aide (#/aide).
+ Test : outils-tests/tuto-test.js (1er lancement, etapes, memorisation, 2e lancement sans tuto, revoir, lien spectateur) OK ; aucune erreur JS. Le cas « ancien utilisateur avec parties » n'est PAS teste automatiquement. sw.js 2.38.0-pwa92.
+ A FAIRE par l'utilisateur : renvoyer extras23.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/tuto-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Reste de la priorite 5 : recompenses de fin de saison, graphiques de stats, anglais, accueil epure.
+
+=== SESSION 38, LOT 18 (v2.39.0, TERMINE) : bilan de fin de saison ===
+ extras24.js (NOUVEAU, apres extras23.js dans index.html + sw.js) : au premier lancement d'un nouveau mois, fenetre « Saison de <mois> terminee » (rang, gloire, parties, victoires ; mention du titre permanent si podium ; bouton « Voir la saison » -> #/saisons). Meme regle que saisons.js : >= 2 joueurs et >= 5 parties terminees ce mois-la. Vu une seule fois par mois (localStorage sm_saison_vu). Pas affichee avec le tutoriel ou sur #/live, #/messages, #/admin. Les TITRES permanents existaient deja (saisons.js) : rien d'autre n'a ete ajoute en recompense.
+ Test : outils-tests/saison-test.js (6 parties : 2e sur 2, 36 gloire ; pas deux fois ; 3 parties : rien) OK, aucune erreur JS. Pas d'essai sur telephone. sw.js 2.39.0-pwa93.
+ A FAIRE par l'utilisateur : renvoyer extras24.js (nouveau), index.html, sw.js, core.js, extras3.js, outils-tests/saison-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Reste de la priorite 5 : graphiques de stats, anglais, accueil epure.
+
+=== SESSION 38, LOT 19 (v2.40.0, TERMINE) : graphiques de stats ===
+ extras25.js (NOUVEAU, apres extras24.js dans index.html + sw.js) : page #/graphiques (Plus > Mes resultats > Mes graphiques ; site.js + extras12.js) : parties et victoires par mois (12 mois, barres SVG), repartition victoires / egalites / defaites, taux de victoire par jeu (jeux avec >= 3 parties a plusieurs, top 8). Les parties solo ne comptent pas dans les taux. L'evolution de la gloire (profil) et la carte d'activite (#/activite) existaient deja. Page ajoutee a NEED (app.js) via extras25.js.
+ Test : outils-tests/graph-test.js (sans profil, 14 fausses parties, 24 rectangles SVG, pas de debordement a 400 px, entree du hub) OK, aucune erreur JS. Pas d'essai sur telephone. sw.js 2.40.0-pwa94.
+ A FAIRE par l'utilisateur : renvoyer extras25.js (nouveau), site.js, extras12.js, index.html, sw.js, core.js, extras3.js, outils-tests/graph-test.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+ Reste de la priorite 5 : anglais (gros chantier : tous les textes), accueil epure.
