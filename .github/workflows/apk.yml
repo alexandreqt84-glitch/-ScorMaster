@@ -21,29 +21,106 @@ jobs:
             if [ -f "$f" ]; then mkdir -p "build/www/$(dirname "$f")"; cp "$f" "build/www/$f"; fi
           done
           cp index.html build/www/index.html
-      - name: Bouton retour Android
+      - name: Pont Android (retour, exports, notifications, Excel)
         run: |
-          cat > build/www/apk-retour.js <<'EOF'
+          cat > build/www/apk-pont.js <<'EOF'
           (function () {
             var C = window.Capacitor;
-            if (!C || !C.Plugins || !C.Plugins.App) return;
-            var last = 0;
-            var home = function () { var h = location.hash; return !h || h === "#" || h === "#/"; };
-            C.Plugins.App.addListener("backButton", function () {
-              if (!home()) {
-                var before = location.hash;
-                history.back();
-                setTimeout(function () { if (location.hash === before) location.hash = "#/"; }, 200);
-                return;
+            if (!C || !C.Plugins) return;
+            var P = C.Plugins;
+            var toast = function (t) { try { if (window.FX && FX.toast) FX.toast(t); } catch (e) {} };
+
+            // --- Barre d'état sombre + écran de démarrage masqué quand l'appli est prête ---
+            try {
+              if (P.StatusBar) {
+                P.StatusBar.setOverlaysWebView({ overlay: false });
+                P.StatusBar.setStyle({ style: "DARK" });
+                P.StatusBar.setBackgroundColor({ color: "#06060d" });
               }
-              var now = Date.now();
-              if (now - last < 2000) { C.Plugins.App.exitApp(); return; }
-              last = now;
-              try { if (window.FX && FX.toast) FX.toast("Appuie encore une fois pour quitter"); } catch (e) {}
-            });
+            } catch (e) {}
+            var hideSplash = function () { try { if (P.SplashScreen) P.SplashScreen.hide({ fadeOutDuration: 250 }); } catch (e) {} };
+            window.addEventListener("load", function () { setTimeout(hideSplash, 400); });
+            setTimeout(hideSplash, 5000);
+
+            // --- Bouton retour ---
+            if (P.App) {
+              var last = 0;
+              var home = function () { var h = location.hash; return !h || h === "#" || h === "#/"; };
+              P.App.addListener("backButton", function () {
+                if (!home()) {
+                  var before = location.hash;
+                  history.back();
+                  setTimeout(function () { if (location.hash === before) location.hash = "#/"; }, 200);
+                  return;
+                }
+                var now = Date.now();
+                if (now - last < 2000) { P.App.exitApp(); return; }
+                last = now;
+                toast("Appuie encore une fois pour quitter");
+              });
+            }
+
+            // --- Exports / téléchargements : fichier enregistré puis menu de partage Android ---
+            if (P.Filesystem && P.Share) {
+              var saveShare = async function (href, name) {
+                try {
+                  var blob = await (await fetch(href)).blob();
+                  var b64 = await new Promise(function (ok, ko) {
+                    var fr = new FileReader();
+                    fr.onload = function () { ok(String(fr.result).split(",")[1] || ""); };
+                    fr.onerror = ko; fr.readAsDataURL(blob);
+                  });
+                  name = String(name || "fichier").replace(/[\\\/:*?"<>|]/g, "_");
+                  var w = await P.Filesystem.writeFile({ path: name, data: b64, directory: "CACHE" });
+                  await P.Share.share({ title: name, url: w.uri, dialogTitle: "Enregistrer ou envoyer " + name });
+                } catch (e) { toast("❌ Export impossible : " + ((e && e.message) || e)); }
+              };
+              var origClick = HTMLAnchorElement.prototype.click;
+              HTMLAnchorElement.prototype.click = function () {
+                if (this.hasAttribute("download") && /^blob:/.test(this.href)) { saveShare(this.href, this.getAttribute("download")); return; }
+                return origClick.apply(this, arguments);
+              };
+            }
+
+            // --- Notifications (Notification du site -> notifications Android) ---
+            if (P.LocalNotifications) {
+              var LN = P.LocalNotifications, perm = "default";
+              var conv = function (r) { return r && r.display === "granted" ? "granted" : (r && r.display === "denied" ? "denied" : "default"); };
+              try { LN.checkPermissions().then(function (r) { perm = conv(r); }); } catch (e) {}
+              var N = function (title, opts) {
+                opts = opts || {};
+                try { LN.schedule({ notifications: [{ id: Math.floor(Math.random() * 2000000000), title: String(title), body: String(opts.body || "") }] }); } catch (e) {}
+              };
+              Object.defineProperty(N, "permission", { get: function () { return perm; } });
+              N.requestPermission = function () { return LN.requestPermissions().then(function (r) { perm = conv(r); return perm; }); };
+              window.Notification = N;
+            }
+
+            // --- Fichier Excel reçu depuis une autre appli (Ouvrir avec / Partager) ---
+            window.__smIncoming = async function () {
+              var p = window.__smPending;
+              if (!p || p.done) return;
+              if (typeof ACTIONS === "undefined" || typeof PAGES === "undefined") return;
+              p.done = true;
+              try {
+                var r = await fetch(C.convertFileSrc("file://" + p.path));
+                var f = new File([await r.blob()], p.name, { lastModified: Date.now() });
+                toast("📥 Fichier reçu : " + p.name);
+                location.hash = "#/admin/danger";
+                var tries = 0, t = setInterval(function () {
+                  var inp = document.getElementById("excelFile");
+                  if (inp) {
+                    clearInterval(t);
+                    try { var dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; } catch (e) {}
+                    if (ACTIONS.admxlread) ACTIONS.admxlread();
+                  } else if (++tries > 40) { clearInterval(t); toast("Connecte-toi en mode admin pour importer ce fichier"); }
+                }, 250);
+              } catch (e) { p.done = false; }
+            };
+            window.addEventListener("load", function () { setTimeout(function () { if (window.__smIncoming) window.__smIncoming(); }, 900); });
           })();
           EOF
-          sed -i 's#</body>#<script src="apk-retour.js"></script></body>#' build/www/index.html
+          sed -i 's#</body>#<script src="xlsx.full.min.js"></script><script src="apk-pont.js"></script></body>#' build/www/index.html
       - name: Clé de signature fixe
         run: |
           mkdir -p ~/.android
@@ -52,16 +129,115 @@ jobs:
         working-directory: build
         run: |
           npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/status-bar@6 @capacitor/splash-screen@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/local-notifications@6 xlsx@0.18.5
+          cp node_modules/xlsx/dist/xlsx.full.min.js www/xlsx.full.min.js
           npx cap init ScoreMaster com.scoremaster.app --web-dir www
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.scoremaster.app",
+            "appName": "ScoreMaster",
+            "webDir": "www",
+            "backgroundColor": "#06060d",
+            "server": { "androidScheme": "https" },
+            "android": { "backgroundColor": "#06060d", "allowMixedContent": false },
+            "plugins": {
+              "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#06060d", "androidScaleType": "CENTER_INSIDE", "showSpinner": false },
+              "StatusBar": { "style": "DARK", "backgroundColor": "#06060d", "overlaysWebView": false }
+            }
+          }
+          EOF
           npx cap add android
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          cat > android/app/src/main/java/com/scoremaster/app/MainActivity.java <<'EOF'
+          package com.scoremaster.app;
+
+          import android.content.Intent;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.provider.OpenableColumns;
+          import com.getcapacitor.BridgeActivity;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import org.json.JSONObject;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              handleIncoming(getIntent());
+            }
+
+            @Override
+            protected void onNewIntent(Intent intent) {
+              super.onNewIntent(intent);
+              setIntent(intent);
+              handleIncoming(intent);
+            }
+
+            private void handleIncoming(Intent intent) {
+              if (intent == null) return;
+              Uri uri = null;
+              String action = intent.getAction();
+              if (Intent.ACTION_VIEW.equals(action)) uri = intent.getData();
+              else if (Intent.ACTION_SEND.equals(action)) uri = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+              if (uri == null) return;
+              try {
+                String name = "import.xlsx";
+                Cursor c = getContentResolver().query(uri, null, null, null, null);
+                if (c != null) {
+                  try {
+                    if (c.moveToFirst()) {
+                      int ix = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                      if (ix >= 0) { String n = c.getString(ix); if (n != null) name = n; }
+                    }
+                  } finally { c.close(); }
+                }
+                File out = new File(getCacheDir(), "incoming-" + System.currentTimeMillis() + ".bin");
+                InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) return;
+                FileOutputStream os = new FileOutputStream(out);
+                byte[] buf = new byte[65536];
+                int len;
+                while ((len = in.read(buf)) > 0) os.write(buf, 0, len);
+                os.close();
+                in.close();
+                final String js = "window.__smPending={name:" + JSONObject.quote(name) + ",path:" + JSONObject.quote(out.getAbsolutePath()) + "};window.__smIncoming&&window.__smIncoming();";
+                Handler h = new Handler(Looper.getMainLooper());
+                int[] delays = {1500, 4000, 8000};
+                for (int d : delays) {
+                  h.postDelayed(new Runnable() {
+                    public void run() {
+                      try { getBridge().getWebView().evaluateJavascript(js, null); } catch (Exception e) { }
+                    }
+                  }, d);
+                }
+                intent.setAction(Intent.ACTION_MAIN);
+              } catch (Exception e) { }
+            }
+          }
+          EOF
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          mimes = ''.join('<data android:mimeType="%s" />' % m for m in ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv"])
+          f = ('<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />' + mimes + '</intent-filter>'
+               '<intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" />' + mimes + '</intent-filter>')
+          i = s.index("</activity>")
+          open(p, "w", encoding="utf-8").write(s[:i] + f + s[i:])
+          PY
           mkdir -p assets
           cp ../apk-icon.png assets/icon-only.png
           cp ../apk-icon-fg.png assets/icon-foreground.png
           cp ../apk-icon-bg.png assets/icon-background.png
+          cp ../apk-splash.png assets/splash.png
+          cp ../apk-splash.png assets/splash-dark.png
           npm i -D @capacitor/assets@3
-          npx capacitor-assets generate --android --iconBackgroundColor '#7a1030' --assetPath assets
+          npx capacitor-assets generate --android --iconBackgroundColor '#7a1030' --splashBackgroundColor '#06060d' --assetPath assets
           npx cap sync android
           cd android
           chmod +x gradlew
