@@ -243,8 +243,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../../ScoreMaster.apk
+      - name: Empreinte de signature
+        run: |
+          keytool -printcert -jarfile ScoreMaster.apk | grep -i "SHA256" > empreinte.txt
+          cat empreinte.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: ScoreMaster APK ${{ github.run_number }}
+          body_path: empreinte.txt
           files: ScoreMaster.apk
