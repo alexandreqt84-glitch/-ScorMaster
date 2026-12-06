@@ -44,6 +44,10 @@ jobs:
           })();
           EOF
           sed -i 's#</body>#<script src="apk-retour.js"></script></body>#' build/www/index.html
+      - name: Clé de signature fixe
+        run: |
+          mkdir -p ~/.android
+          cp scoremaster.keystore ~/.android/debug.keystore
       - name: Construire l'APK
         working-directory: build
         run: |
@@ -51,6 +55,7 @@ jobs:
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           npx cap init ScoreMaster com.scoremaster.app --web-dir www
           npx cap add android
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
           mkdir -p assets
           cp ../apk-icon.png assets/icon-only.png
           cp ../apk-icon-fg.png assets/icon-foreground.png
