@@ -261,7 +261,7 @@ jobs:
 
             // --- Bouton « Mise à jour disponible » (compare la version installée à la dernière version publiée) ---
             (function () {
-              var REPO = "${{ github.repository }}";
+              var REPO = "__REPO__";
               if (!P.App || !REPO) return;
               var shown = false, lastCheck = 0;
               var openUrl = function (u) {
@@ -319,6 +319,7 @@ jobs:
             })();
           })();
           EOF
+          sed -i "s#__REPO__#${GITHUB_REPOSITORY}#" build/www/apk-pont.js
           node --check build/www/apk-pont.js || { echo "ERREUR : apk-pont.js contient une faute de syntaxe"; exit 1; }
           sed -i 's#</body>#<script src="xlsx.full.min.js"></script><script src="apk-pont.js"></script></body>#' build/www/index.html
       - name: Clé de signature fixe
