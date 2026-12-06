@@ -6,7 +6,7 @@ window.SMRappel = (() => {
   const native = () => !!LN();
   const on = () => !!Core.opt("rappel");
   const hour = () => { const h = Number(Core.get("opt.rappelh", 19)); return h >= 0 && h <= 23 ? h : 19; };
-  const IDS = [41001, 41002, 41003, 41004];
+  const IDS = [41001, 41002, 41003, 41004, 41005, 41006];
   const ls = { g: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, s: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const timers = [];
   const note = () => (typeof S !== "undefined" && S.page) ? 1 : 0;
@@ -38,6 +38,33 @@ window.SMRappel = (() => {
     } catch (e) { return null; }
   }
 
+
+  const pool = () => { try { let h = Core.hist || (typeof S !== "undefined" && S.hist) || []; if (typeof Cloud !== "undefined" && Cloud.active && Cloud.active() && Cloud.sh && Cloud.sh.parties) { const seen = new Set(); h = [...h, ...Cloud.sh.parties].filter(p => p && p.id && !seen.has(p.id) && seen.add(p.id)); } return h; } catch (e) { return []; } };
+  const myStat = () => { try { const me = Core.me().nom; if (!me) return null; const all = Core.stats(pool()), k = all.findIndex(x => Core.norm(x.nom) === Core.norm(me)); return k < 0 ? null : { all, k, st: all[k] }; } catch (e) { return null; } };
+  function semaineText() {
+    try {
+      const me = Core.me().nom, lim = Date.now() - 7 * 864e5, mine = pool().filter(p => p && p.fini && new Date(p.date).getTime() >= lim && p.joueurs.some(n => Core.norm(n) === Core.norm(me)));
+      if (!mine.length) return ["📊 Ta semaine", "Aucune partie cette semaine : une petite partie pour relancer la machine ?"];
+      const v = mine.filter(p => { const r = Core.ranking(p); return r.length && Core.norm(r[0].nom) === Core.norm(me); }).length;
+      return ["📊 Ta semaine", `${mine.length} partie${mine.length > 1 ? "s" : ""}, ${v} victoire${v > 1 ? "s" : ""}. Continue comme ça !`];
+    } catch (e) { return ["📊 Ta semaine", "Voici ton résumé de la semaine."]; }
+  }
+  // un ami t'a dépassé : comparé au dernier classement connu (détecté à l'ouverture de l'appli)
+  async function checkDepasse() {
+    try {
+      if (!on() || !Core.opt("rappel_ami")) return;
+      const m = myStat(); if (!m) return;
+      const prev = JSON.parse(ls.g("sm_rank_me") || "null"), nowRank = m.k + 1;
+      ls.s("sm_rank_me", JSON.stringify({ r: nowRank, who: m.all[0] && m.all[0].nom, t: Date.now() }));
+      if (prev && nowRank > prev.r) {
+        const above = m.all[nowRank - 2], nom = above ? above.nom : "Un ami", msg = `${nom} t'a dépassé au classement (tu passes ${prev.r}e → ${nowRank}e). À toi de jouer !`;
+        try { FX.toast("😤 " + msg); } catch (e) {}
+        const l = LN(); if (l) await l.schedule({ notifications: [{ id: 41007, title: "😤 Un ami t'a dépassé", body: msg, schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true } }] });
+        else webShow("😤 Un ami t'a dépassé", msg);
+      }
+    } catch (e) {}
+  }
+
   // liste des rappels à programmer : [id, date, titre, texte]
   function plan() {
     const out = [], now = Date.now();
@@ -50,6 +77,16 @@ window.SMRappel = (() => {
       if (i === 0 && playedToday()) continue;
       out.push([IDS[1 + i], d, dt, dx]);
     }
+    // série de victoires en danger (aucune partie aujourd'hui)
+    try {
+      const m = myStat();
+      if (Core.opt("rappel_serie") && m && m.st.serie >= 2 && !playedToday()) {
+        const d = new Date(); d.setHours(Math.min(21, hour() + 1), 30, 0, 0);
+        if (d.getTime() > now + 60e3) out.push([IDS[4], d, "🔥 Ta série est en danger", `${m.st.serie} victoires d'affilée : une partie aujourd'hui pour la prolonger ?`]);
+      }
+    } catch (e) {}
+    // résumé de la semaine : dimanche à 18 h
+    if (Core.opt("rappel_sem")) { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(18, 0, 0, 0); if (d.getTime() <= now + 60e3) d.setDate(d.getDate() + 7); const [t, x] = semaineText(); out.push([IDS[5], d, t, x]); }
     return out;
   }
 
@@ -105,6 +142,7 @@ window.SMRappel = (() => {
     if (!on()) return "";
     const h = hour();
     return `<div class="rappel"><p><small>🔔 Je te rappelle ta partie en pause (2 h après la dernière manche) et ton défi du jour, jamais entre 22 h et 8 h. ${native() ? "Les rappels arrivent même appli fermée." : "Dans le navigateur, les rappels n'arrivent que page ouverte."}</small></p>
+      ${[["rappel_ami", "😤", "Un ami m'a dépassé"], ["rappel_serie", "🔥", "Série de victoires en danger"], ["rappel_sem", "📊", "Résumé de la semaine (dimanche 18 h)"]].map(([k, e, t]) => `<button class="sw ${Core.opt(k) ? "on" : ""}" data-a="opt" data-v="${k}" role="switch" aria-checked="${!!Core.opt(k)}"><span>${e} ${t}</span><i></i></button>`).join("")}
       <div class="chips">${[17, 18, 19, 20, 21].map(x => `<button class="${x === h ? "on" : ""}" data-a="rappelh" data-v="${x}">${x} h</button>`).join("")}</div>
       <button class="btn" data-a="rappeltest">🔔 Tester une notification</button><p class="rst"><small id="rappelSt"></small></p></div>`;
   }
@@ -123,7 +161,7 @@ window.SMRappel = (() => {
 
   // activation / coupure depuis les préférences
   document.addEventListener("click", e => {
-    const b = e.target.closest && e.target.closest('[data-a="opt"][data-v="rappel"]'); if (!b) return;
+    const b = e.target.closest && e.target.closest('[data-a="opt"][data-v^="rappel"]'); if (!b) return;
     setTimeout(async () => { if (on()) { const ok = await askPermission(); if (!ok) FX.toast("🔕 Autorise les notifications pour recevoir les rappels"); } sync(); try { draw(); } catch (x) {} }, 80);
   });
 
@@ -134,7 +172,8 @@ window.SMRappel = (() => {
   window.addEventListener("pagehide", touch);
   if (typeof ACTIONS !== "undefined") ["add", "end", "drop", "undo", "del"].forEach(k => { const o = ACTIONS[k]; if (typeof o === "function") ACTIONS[k] = function () { const r = o.apply(this, arguments); setTimeout(touch, 400); return r; }; });
 
-  setTimeout(sync, 2500);
+  setTimeout(async () => { await checkDepasse(); sync(); }, 2500);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(checkDepasse, 1500); });
   return { sync, prefsHtml, askPermission, status };
 })();
 setInterval(async () => { const el = document.getElementById("rappelSt"); if (el && window.SMRappel) { const s = await SMRappel.status(); el.textContent = s === "ok" ? "✅ Notifications autorisées" : s === "no" ? "🔕 Notifications bloquées dans les réglages du téléphone" : s === "ask" ? "Autorisation demandée à l'activation" : "Notifications non disponibles ici"; } }, 1200);

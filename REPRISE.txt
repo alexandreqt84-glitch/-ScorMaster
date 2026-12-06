@@ -881,3 +881,11 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  Tests faits : Chromium format téléphone, thème sombre, mode Cartes (pas d'essai sur vrai téléphone ni en thème clair complet).
  Idées suivantes : revoir en thème clair la feuille de score et la fin de partie ; rappel quand un ami te dépasse (demande le serveur) ; essai réel des notifications sur l'APK.
  A FAIRE par l'utilisateur : remplacer le dépôt GitHub par le zip complet, lancer « Build APK », installer l'APK, activer Plus > Paramètres > Préférences > Rappels et accepter l'autorisation Android.
+
+
+=== v2.73.0 (sons, animations, 3 rappels de plus, TERMINE) ===
+ [x] extras37.js (NOUVEAU) : sons enrichis (FX.sfx : tic au toucher, pièce, roulement de tambour avant la fin, fanfare, jingle succès, changement de leader), cartes qui arrivent en cascade, +N / −N qui s'envole au-dessus de chaque joueur, couronne qui tombe sur le nouveau leader (+ message), rebond des onglets et des interrupteurs. Respecte « Sons » et « Fond et effets animés ».
+ [x] extras35.js : 3 rappels en plus, chacun avec son interrupteur dans Préférences > Rappels : « Un ami m'a dépassé » (détecté à l'ouverture de l'appli : message + notification), « Série de victoires en danger » (série >= 2, aucune partie aujourd'hui, programmé), « Résumé de la semaine » (dimanche 18 h, programmé).
+ [x] design4.css, core.js (2.73.0, options rappel_ami / rappel_serie / rappel_sem), sw.js (2.73.0-pwa136), index.html, extras3.js.
+ LIMITE : « ami t'a dépassé » ne peut pas arriver appli fermée (il faudrait un serveur de notifications push) ; le texte du résumé de la semaine est calculé à la dernière ouverture.
+ Test : Chromium téléphone, aucune erreur JS ; pas d'essai sur vrai téléphone.
