@@ -21,11 +21,34 @@ jobs:
             if [ -f "$f" ]; then mkdir -p "build/www/$(dirname "$f")"; cp "$f" "build/www/$f"; fi
           done
           cp index.html build/www/index.html
+      - name: Bouton retour Android
+        run: |
+          cat > build/www/apk-retour.js <<'EOF'
+          (function () {
+            var C = window.Capacitor;
+            if (!C || !C.Plugins || !C.Plugins.App) return;
+            var last = 0;
+            var home = function () { var h = location.hash; return !h || h === "#" || h === "#/"; };
+            C.Plugins.App.addListener("backButton", function () {
+              if (!home()) {
+                var before = location.hash;
+                history.back();
+                setTimeout(function () { if (location.hash === before) location.hash = "#/"; }, 200);
+                return;
+              }
+              var now = Date.now();
+              if (now - last < 2000) { C.Plugins.App.exitApp(); return; }
+              last = now;
+              try { if (window.FX && FX.toast) FX.toast("Appuie encore une fois pour quitter"); } catch (e) {}
+            });
+          })();
+          EOF
+          sed -i 's#</body>#<script src="apk-retour.js"></script></body>#' build/www/index.html
       - name: Construire l'APK
         working-directory: build
         run: |
           npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           npx cap init ScoreMaster com.scoremaster.app --web-dir www
           npx cap add android
           mkdir -p assets
