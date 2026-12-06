@@ -1,0 +1,68 @@
+/* ScoreMaster v2.71.0 — DESIGN 3. Chargé en dernier (après lisible.css). Ne change aucune logique : il affine seulement l'apparence.
+   Utilise les variables déjà là (--a1, --a2, --rgb, --soft). Si un souci : retirer la ligne <link ... design3.css> de index.html suffit à revenir comme avant. */
+
+:root{--d3-ease:cubic-bezier(.22,1,.36,1)}
+
+/* 1) Netteté du texte et rythme des titres */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+h1,h2,h3{text-wrap:balance}
+.card p,.card small,.hint{text-wrap:pretty}
+a,button,.btn,[data-a],.choice,.tabs a,.chips button,.modes button{touch-action:manipulation}
+*{scrollbar-width:thin;scrollbar-color:rgba(var(--rgb),.45) transparent}
+
+/* 2) Focus clavier / lecteur d'écran : anneau net, sans gêner le toucher */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--a2);outline-offset:3px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--a1)}
+
+/* 3) Mode clair : les puces, listes et choix étaient presque invisibles (texte clair sur fond clair) */
+body[data-look=clair] .chips button:not(.on),
+body[data-look=clair] .chips2 button:not(.on){color:#2a2a44;background:rgba(20,20,50,.06);border-color:rgba(20,20,50,.16)}
+body[data-look=clair] .picker{background:rgba(20,20,50,.045);border:1px solid rgba(20,20,50,.09)}
+body[data-look=clair] .choice:not(.on):not(.good):not(.bad){color:#1b1b2e;background:#fff;border-color:rgba(20,20,50,.12);box-shadow:0 1px 2px rgba(20,20,50,.06)}
+body[data-look=clair] .choice small{color:#5a5a76}
+body[data-look=clair] .sw{color:#2a2a44;border-top-color:rgba(20,20,50,.1)}
+body[data-look=clair] .sw i{background:rgba(20,20,50,.2)}
+body[data-look=clair] .mbox{background:rgba(20,20,50,.04);border-color:rgba(20,20,50,.1)}
+body[data-look=clair] .mbox span{color:#3a3a56}
+body[data-look=clair] .gm{border-top-color:rgba(20,20,50,.1)}
+body[data-look=clair] #toast{color:#fff}
+
+/* 4) Cartes : ombre plus douce, flou plus léger (défilement plus fluide sur les téléphones modestes) */
+.card{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.card .card{-webkit-backdrop-filter:none;backdrop-filter:none}
+body[data-look=clair] .card{box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 30px rgba(60,40,80,.10),0 2px 6px rgba(60,40,80,.06)}
+.card h2{letter-spacing:1.2px}
+
+/* 5) Boutons : relief, appui net, grande zone de toucher */
+.btn,button.btn{min-height:48px;transition:transform .2s var(--d3-ease),background .25s,border-color .25s,box-shadow .3s}
+.btn:active{transform:scale(.97)}
+.btn.main{box-shadow:0 12px 30px rgba(var(--rgb),.4),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 0 rgba(0,0,0,.12)}
+.btn.main:active{box-shadow:0 6px 16px rgba(var(--rgb),.4),inset 0 1px 0 rgba(255,255,255,.3)}
+@media (hover:hover){
+  .btn:not(.main):hover{border-color:rgba(var(--rgb),.55);box-shadow:0 8px 22px rgba(var(--rgb),.18)}
+  .menu a:hover,.nav a:hover{transform:translateY(-2px)}
+}
+.menu a,.nav a{transition:transform .25s var(--d3-ease),background .25s,box-shadow .25s,border-color .25s}
+.menu a:active,.nav a:active{transform:scale(.97)}
+
+/* 6) Barre du bas : zones plus grandes, onglet actif plus lisible */
+.tabs a{min-height:52px;justify-content:center}
+.tabs a.on{font-weight:800}
+.tabs a.on::after{content:"";position:absolute;bottom:3px;left:50%;width:16px;height:3px;margin-left:-8px;border-radius:3px;background:linear-gradient(90deg,var(--a1),var(--a2));box-shadow:0 0 8px rgba(var(--rgb),.8)}
+.tabs a{position:relative}
+
+/* 7) Champs : même anneau de focus partout */
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(var(--rgb),.22)}
+textarea{border-radius:14px}
+
+/* 8) Pastille de version et pied de page plus discrets */
+footer{opacity:.85}
+
+/* 9) Respect du réglage « réduire les animations » du téléphone : plus de mouvement en boucle (économise aussi la batterie) */
+@media (prefers-reduced-motion:reduce){
+  html::before,body::before,.logo>span,.logo b,.btn.main,.av.big2,.d{animation:none!important}
+  *{scroll-behavior:auto!important}
+}

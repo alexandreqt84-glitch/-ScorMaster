@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="theme2.css">
 <link rel="stylesheet" href="lisible.css">
+<link rel="stylesheet" href="design3.css">
 </head>
 <body data-mode="cartes">
 <header><a class="logo" href="#/"><span>🎲</span> <b>ScoreMaster</b></a><div class="tag"><span class="mtag">🃏 Cartes</span> <span class="ver" data-ver>v2.7.0</span></div></header>
@@ -116,6 +117,7 @@
 <script src="extras26.js"></script>
 <script src="extras27.js"></script>
 <script src="theme2.js"></script>
+<script src="design3.js"></script>
 <script>
 if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__rl) { window.__rl = 1; location.reload(); } }); }
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(e => console.log("SW", e)));
