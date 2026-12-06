@@ -5,6 +5,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,8 +70,17 @@ jobs:
                   "#smIntro .t .m{color:#ff5c7a}",
                   "#smIntro .s{font-weight:500;font-size:min(3.8vw,18px);letter-spacing:.05em;color:rgba(255,255,255,.65);opacity:0;animation:smiFade .6s ease 3.8s both}",
                   "#smIntro .ld{width:min(56vw,240px);height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;animation:smiFade .4s ease 3.9s both}",
-                  "#smIntro .ld i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#e11d48,#f59e0b);box-shadow:0 0 12px rgba(245,158,11,.7);animation:smiBar 1.5s cubic-bezier(.4,0,.2,1) 3.9s both}",
+                  "#smIntro .ld i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#e11d48,#f59e0b);box-shadow:0 0 12px rgba(245,158,11,.7);animation:smiBar 2s cubic-bezier(.4,0,.2,1) 3.9s both}",
                   "#smIntro .sk{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 4vh);text-align:center;font-size:12px;color:rgba(255,255,255,.35);opacity:0;animation:smiFade .6s ease 1.2s both}",
+                  "#smIntro .ry{width:calc(var(--u)*3);height:calc(var(--u)*3);margin:calc(var(--u)*-1.5) 0 0 calc(var(--u)*-1.5);border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,200,120,.55) 0 6deg,transparent 6deg 18deg);-webkit-mask-image:radial-gradient(circle,#000 0%,transparent 68%);mask-image:radial-gradient(circle,#000 0%,transparent 68%);opacity:0;animation:smiRays 4s linear 2.6s both}",
+                  "#smIntro .gl{width:calc(var(--u)*1.6);height:calc(var(--u)*1.6);margin:calc(var(--u)*-.8) 0 0 calc(var(--u)*-.8);border-radius:50%;background:radial-gradient(circle,rgba(255,92,122,.55),rgba(225,29,72,.2) 45%,transparent 70%);opacity:0;animation:smiGlow2 1.2s ease-out 2.7s both}",
+                  "#smIntro .bs{font-style:normal;opacity:0;animation:smiBurst 1.5s cubic-bezier(.1,.8,.3,1) 2.75s both}",
+                  "#smIntro .rg.c{animation-delay:3.3s;border-width:3px}",
+                  "#smIntro .sh{animation:smiShake .55s linear 1.68s both}",
+                  "@keyframes smiRays{0%{opacity:0;transform:rotate(0) scale(.4)}15%{opacity:.9}100%{opacity:.55;transform:rotate(140deg) scale(1)}}",
+                  "@keyframes smiGlow2{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1.15)}100%{opacity:.7;transform:scale(1)}}",
+                  "@keyframes smiBurst{0%{transform:translate(0,0) rotate(0) scale(.3);opacity:0}12%{opacity:1}100%{transform:translate(var(--bx),var(--by)) rotate(var(--br)) scale(1.1);opacity:0}}",
+                  "@keyframes smiShake{0%,100%{transform:translate(0,0)}15%{transform:translate(-7px,4px)}30%{transform:translate(6px,-5px)}45%{transform:translate(-5px,-3px)}60%{transform:translate(4px,4px)}80%{transform:translate(-2px,2px)}}",
                   "@keyframes smiTw{from{opacity:.05;transform:scale(.6)}to{opacity:.9;transform:scale(1.2)}}",
                   "@keyframes smiI0{from{transform:scale(1);opacity:1}to{transform:scale(.45) rotate(25deg);opacity:0}}",
                   "@keyframes smiFly{0%{transform:translate(0,0) rotate(var(--fr)) scale(.15);opacity:0}12%{opacity:1}100%{transform:translate(var(--tx),var(--ty)) rotate(var(--tr)) scale(1);opacity:1}}",
@@ -109,11 +119,16 @@ jobs:
                   var a = k - 2;
                   cs += '<div class="ab cd' + (c[2] ? " r" : "") + '" style="--d:' + (0.35 + k * 0.08) + 's;--tr:' + (a * 16) + 'deg;--fr:' + (a * 16 - 540) + 'deg;--tx:calc(var(--u)*' + (a * 0.15) + ');--ty:calc(var(--u)*' + (Math.abs(a) * 0.025 - 0.1) + ')"><b>' + c[0] + "<br>" + c[1] + "</b><i>" + c[1] + "</i></div>";
                 });
+                var bursts = "", bsy = ["\u2665", "\u2660", "\u2666", "\u2663", "\u2726"];
+                for (i = 0; i < 22; i++) {
+                  var ang = (i / 22) * Math.PI * 2 + Math.random() * 0.3, dist = 0.55 + Math.random() * 0.75;
+                  bursts += '<i class="ab bs" style="--bx:calc(var(--u)*' + (Math.cos(ang) * dist).toFixed(3) + ');--by:calc(var(--u)*' + (Math.sin(ang) * dist).toFixed(3) + ');--br:' + Math.round((Math.random() - 0.5) * 540) + 'deg;font-size:calc(var(--u)*' + (0.05 + Math.random() * 0.06).toFixed(3) + ');color:' + (i % 3 === 0 ? "#fbbf24" : (i % 2 ? "#ff5c7a" : "#fff")) + '">' + bsy[i % 5] + "</i>";
+                }
                 var letters = "";
                 "ScoreMaster".split("").forEach(function (ch, k) {
                   letters += '<span class="' + (k >= 5 ? "m" : "") + '" style="animation-delay:' + (3.1 + k * 0.05) + 's">' + ch + "</span>";
                 });
-                h += '<div class="st"><img class="ab ico0" src="apk-icon.png" alt="">' + cs + '<div class="ab dc"></div><div class="ab fl"></div><div class="ab rg"></div><div class="ab rg b"></div><div class="ab ico"><img src="apk-icon.png" alt=""></div></div>'
+                h += '<div class="st sh"><img class="ab ico0" src="apk-icon.png" alt="">' + cs + '<div class="ab dc"></div><div class="ab fl"></div><div class="ab ry"></div><div class="ab gl"></div><div class="ab rg"></div><div class="ab rg b"></div><div class="ab rg c"></div>' + bursts + '<div class="ab ico"><img src="apk-icon.png" alt=""></div></div>'
                   + '<div class="bl"><div class="t">' + letters + '</div><div class="s">Tes parties, tes scores</div><div class="ld"><i></i></div></div>'
                   + '<div class="sk">Touche l\'écran pour passer</div>';
                 o.innerHTML = h;
@@ -127,7 +142,13 @@ jobs:
                   setTimeout(function () { try { o.remove(); st.remove(); } catch (e) {} }, 600);
                 };
                 o.addEventListener("click", leave);
-                var ready = function () { setTimeout(leave, Math.max(0, 5600 - (Date.now() - t0))); };
+                try {
+                  if (P.Haptics) {
+                    setTimeout(function () { if (!done) P.Haptics.impact({ style: "HEAVY" }); }, 1700);
+                    setTimeout(function () { if (!done) P.Haptics.impact({ style: "MEDIUM" }); }, 2800);
+                  }
+                } catch (e) {}
+                var ready = function () { setTimeout(leave, Math.max(0, 6200 - (Date.now() - t0))); };
                 if (document.readyState === "complete") ready(); else window.addEventListener("load", ready);
                 setTimeout(leave, 7500);
               } catch (e) { hideSplash(); }
@@ -237,8 +258,68 @@ jobs:
               } catch (e) { p.done = false; }
             };
             window.addEventListener("load", function () { setTimeout(function () { if (window.__smIncoming) window.__smIncoming(); }, 900); });
+
+            // --- Bouton « Mise à jour disponible » (compare la version installée à la dernière version publiée) ---
+            (function () {
+              var REPO = "${{ github.repository }}";
+              if (!P.App || !REPO) return;
+              var shown = false, lastCheck = 0;
+              var openUrl = function (u) {
+                try { if (P.Browser) { P.Browser.open({ url: u }); return; } } catch (e) {}
+                try { window.open(u, "_blank"); } catch (e) {}
+              };
+              var showBtn = function (tag, url) {
+                if (shown || document.getElementById("smUpd")) return;
+                shown = true;
+                var b = document.createElement("div");
+                b.id = "smUpd";
+                b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:2147482000;display:flex;align-items:center;gap:4px;max-width:92vw;padding:4px 6px 4px 14px;border-radius:999px;background:linear-gradient(90deg,#e11d48,#f59e0b);color:#fff;font:700 14px system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5)";
+                var a = document.createElement("span");
+                a.textContent = "\u2B06\uFE0F Mise à jour disponible";
+                a.style.cssText = "padding:10px 4px;cursor:pointer";
+                a.addEventListener("click", function () { openUrl(url); });
+                var x = document.createElement("span");
+                x.textContent = "\u2715";
+                x.style.cssText = "padding:10px 12px;cursor:pointer;opacity:.85";
+                x.addEventListener("click", function () {
+                  try { localStorage.setItem("smUpdSkip", tag); } catch (e) {}
+                  try { b.remove(); } catch (e) {}
+                });
+                b.appendChild(a);
+                b.appendChild(x);
+                document.body.appendChild(b);
+              };
+              var check = function () {
+                var now = Date.now();
+                if (shown || now - lastCheck < 600000) return;
+                lastCheck = now;
+                var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+                var to = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
+                Promise.all([
+                  P.App.getInfo(),
+                  fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=15", { headers: { Accept: "application/vnd.github+json" }, signal: ctl ? ctl.signal : undefined })
+                    .then(function (r) { return r.ok ? r.json() : []; })
+                    .then(function (j) { return Array.isArray(j) ? j : []; })
+                ]).then(function (res) {
+                  var cur = parseInt(res[0] && res[0].build, 10), best = 0, url = "", tag = "";
+                  res[1].forEach(function (r) {
+                    var m = /^apk-(\d+)$/.exec((r && r.tag_name) || "");
+                    if (!m || r.draft || r.prerelease) return;
+                    var n = parseInt(m[1], 10);
+                    var as = (r.assets || []).filter(function (f) { return /\.apk$/i.test(f.name || ""); })[0];
+                    if (as && n > best) { best = n; tag = r.tag_name; url = as.browser_download_url; }
+                  });
+                  var skip = "";
+                  try { skip = localStorage.getItem("smUpdSkip") || ""; } catch (e) {}
+                  if (cur && best > cur && tag !== skip) showBtn(tag, url);
+                }).catch(function () { lastCheck = 0; }).then(function () { if (to) clearTimeout(to); });
+              };
+              setTimeout(check, 8000);
+              try { P.App.addListener("resume", check); } catch (e) {}
+            })();
           })();
           EOF
+          node --check build/www/apk-pont.js || { echo "ERREUR : apk-pont.js contient une faute de syntaxe"; exit 1; }
           sed -i 's#</body>#<script src="xlsx.full.min.js"></script><script src="apk-pont.js"></script></body>#' build/www/index.html
       - name: Clé de signature fixe
         run: |
@@ -250,7 +331,7 @@ jobs:
         working-directory: build
         run: |
           npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/status-bar@6 @capacitor/splash-screen@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/local-notifications@6 @capacitor/haptics@6 xlsx@0.18.5
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/status-bar@6 @capacitor/splash-screen@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/local-notifications@6 @capacitor/haptics@6 @capacitor/browser@6 xlsx@0.18.5
           cp node_modules/xlsx/dist/xlsx.full.min.js www/xlsx.full.min.js
           npx cap init ScoreMaster com.scoremaster.app --web-dir www
           rm -f capacitor.config.ts
