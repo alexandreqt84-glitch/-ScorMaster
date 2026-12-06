@@ -123,6 +123,8 @@ jobs:
           sed -i 's#</body>#<script src="xlsx.full.min.js"></script><script src="apk-pont.js"></script></body>#' build/www/index.html
       - name: Clé de signature fixe
         run: |
+          keytool -list -keystore scoremaster.keystore -storepass android | tee ks.txt
+          grep -q "82:C8:AA:57" ks.txt || { echo "ERREUR : scoremaster.keystore est abimé ou différent. Renvoie le fichier d'origine à la racine du dépôt."; exit 1; }
           mkdir -p ~/.android
           cp scoremaster.keystore ~/.android/debug.keystore
       - name: Construire l'APK
@@ -149,6 +151,25 @@ jobs:
           EOF
           npx cap add android
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          cp ../scoremaster.keystore android/app/scoremaster.keystore
+          python3 - <<'PY'
+          p = "android/app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          blk = '''android {
+              signingConfigs {
+                  debug {
+                      storeFile file("scoremaster.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                      storeType "pkcs12"
+                  }
+              }
+          '''
+          assert "android {\n" in s
+          s = s.replace("android {\n", blk, 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
           cat > android/app/src/main/java/com/scoremaster/app/MainActivity.java <<'EOF'
           package com.scoremaster.app;
 
@@ -247,6 +268,7 @@ jobs:
         run: |
           keytool -printcert -jarfile ScoreMaster.apk | grep -i "SHA256" > empreinte.txt
           cat empreinte.txt
+          grep -q "82:C8:AA:57" empreinte.txt || { echo "ERREUR : l'APK n'est pas signé avec la clé fixe"; exit 1; }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
