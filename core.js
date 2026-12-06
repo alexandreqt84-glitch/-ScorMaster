@@ -1,6 +1,6 @@
 // Moteur : stockage, profil, mode, totaux, classement, statistiques
 const Core = {
-  VERSION: "2.60.0",
+  VERSION: "2.70.4",
   OPTS: { sound: 1, haptic: 1, fond: 1, confetti: 1, grand: 0, veille: 1, assist: 0, photo: 0 },
   // ---------- réglages : favoris, préférences, profil, records, derniers réglages de partie ----------
   // Chaque valeur est { v, t } (t = date de modification). Copie locale instantanée (localStorage) + copie serveur
