@@ -1,7 +1,7 @@
 // Service worker ScoreMaster : fonctionne hors ligne. Changer VERSION à chaque mise à jour des fichiers.
-const VERSION = "2.71.0-pwa134";
+const VERSION = "2.72.0-pwa135";
 const CACHE = "scoremaster-" + VERSION;
-const FILES = ["./", "index.html", "style.css", "theme2.css", "lisible.css", "design3.css", "manifest.json", "icon.svg",
+const FILES = ["./", "index.html", "style.css", "theme2.css", "lisible.css", "design3.css", "design4.css", "extras35.js", "extras36.js", "manifest.json", "icon.svg",
   "config.js", "core.js", "cloud.js", "fx.js", "app.js", "extras.js", "extras2.js", "extras3.js", "extras4.js", "extras5.js", "extras6.js", "extras7.js", "extras8.js", "extras9.js", "extras10.js", "extras11.js", "extras12.js", "extras13.js", "extras14.js", "extras15.js", "extras16.js", "extras17.js", "extras18.js", "extras19.js", "extras20.js", "extras21.js", "extras22.js", "extras23.js", "extras24.js", "extras25.js", "extras28.js", "extras29.js", "extras30.js", "extras31.js", "extras32.js", "extras33.js", "extras34.js", "extras26.js", "lang-en.js", "lang-en2.js", "lang-en3.js", "lang-en4.js", "lang-en5.js", "lang-en6.js", "lang-en7.js", "lang-en8.js", "lang-en9.js", "lang-en10.js", "lang-en11.js", "lang-en12.js", "lang-en13.js", "lang-en14.js", "lang-en15.js", "lang-en16.js", "lang-en17.js", "lang-en18.js", "extras27.js", "site.js", "titres.js", "cadres.js", "saisons.js", "vitrine.js", "admin-config.js", "admin.js", "moderation.js", "theme2.js", "design3.js",
   "cat-cartes.js", "cat-autres.js", "cat-plus.js", "cat-populaires.js", "cat-populaires2.js", "cat-famille.js", "cat-ajouts.js", "cat-ajouts2.js", "cat-ajouts3.js", "cat-ajouts4.js", "cat-variantes.js", "cat-variantes-pop.js", "cat-variantes-3.js", "cat-variantes-4.js", "cat-limites.js", "cat-usuel.js",
   "play-solo.js", "play-party.js", "play-variantes.js", "play-jeux4.js",

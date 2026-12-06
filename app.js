@@ -274,12 +274,47 @@ const gameHref = name => "#/jeu/" + (gameOf(name) ? gameOf(name).id : "libre-" +
 const backTo = `<a class="back" href="#/joueurs">← Joueurs</a>`;
 
 // ---------- pages ----------
+
+// --- écran de fin : podium animé + faits marquants de la partie ---
+const finPodium = (p, r) => {
+  if (r.length < 2) return "";
+  const slot = k => { const x = r[k]; return x ? `<div class="pod p${k + 1}" style="--d:${k === 0 ? .9 : k === 1 ? .4 : .1}s"><span class="pav">${k === 0 ? `<i class="crown">👑</i>` : ""}${face(x.nom)}</span><b>${E(x.nom)}</b><small>${x.total}</small><div class="blk"><span>${k + 1}</span></div></div>` : `<div class="pod"></div>`; };
+  return `<div class="podium fpod">${[1, 0, 2].map(slot).join("")}</div>`;
+};
+const finFacts = (p, r) => {
+  try {
+    if (!p.manches || !p.manches.length) return "";
+    const low = !!p.low, f = [];
+    let best = null, ch = 0, prev = -1;
+    const cum = p.joueurs.map(() => 0);
+    p.manches.forEach((m, k) => {
+      m.forEach((v, i) => { v = Number(v) || 0; cum[i] += v; if (!best || (low ? v < best.v : v > best.v)) best = { v, i, k }; });
+      const mx = low ? Math.min(...cum) : Math.max(...cum), L = cum.indexOf(mx);
+      if (prev !== -1 && L !== prev && cum.filter(x => x === mx).length === 1) ch++;
+      if (cum.filter(x => x === mx).length === 1) prev = L;
+    });
+    if (best) f.push(["🔥", "Meilleure manche", E(p.joueurs[best.i]) + " · " + best.v + " pts (manche " + (best.k + 1) + ")"]);
+    if (r.length > 1) f.push(["📏", "Écart final", Math.abs(r[0].total - r[1].total) + " pt" + (Math.abs(r[0].total - r[1].total) > 1 ? "s" : "") + " entre 1er et 2e"]);
+    f.push(["🔁", "Manches jouées", p.manches.length + (ch ? " · " + ch + " changement" + (ch > 1 ? "s" : "") + " de leader" : "")]);
+    return `<div class="facts">${f.map(([e, t, d]) => `<div><i>${e}</i><span><b>${t}</b><small>${d}</small></span></div>`).join("")}</div>`;
+  } catch (e) { return ""; }
+};
+
+// --- profil : prochain succès à débloquer + derniers débloqués ---
+const profilSucces = (me, all, rang, st) => {
+  try {
+    const bs = Core.badges(st, rang, Core.extras(S.hist, me.nom)), got = bs.filter(x => x[3]), next = bs.filter(x => !x[3] && x[5] !== "secrets").sort((a, b) => b[4][0] / b[4][1] - a[4][0] / a[4][1])[0];
+    return `<section class="card psucc"><h2>🏆 Mes succès <small>${got.length}/${bs.length}</small></h2><div class="bar big"><i style="width:${Math.round(100 * got.length / bs.length)}%"></i></div>
+      ${got.length ? `<div class="chipsA">${got.slice(-8).reverse().map(b => `<span title="${E(b[1])}">${b[0]}</span>`).join("")}</div>` : ""}
+      ${next ? `<div class="nextA"><span>${next[0]}</span><div><b>${E(next[1])}</b><small>${E(next[2])}</small><div class="bar"><i style="width:${Math.min(100, Math.round(100 * next[4][0] / next[4][1]))}%"></i></div><small>${next[4][0]} / ${next[4][1]}</small></div></div>` : ""}</section>`;
+  } catch (e) { return ""; }
+};
 const PAGES = {
   "": () => {
     const m = Core.mode(), me = Core.me(), all = Core.stats(S.hist, m), rang = all.findIndex(s => Core.norm(s.nom) === Core.norm(me.nom)), st = all[rang];
     const recent = histFiltered().slice(0, 3), h = new Date().getHours(), hi = h < 6 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
     const jours = me.nom ? Core.jours(histMode(), me.nom) : 0, dj = jeuDuJour(m);
-    return `<section class="card hero"><div class="hello"><span class="av big2 ${avc(me.nom)}">${avatarHtml(me)}</span><div><h1>${hi}${me.nom ? " " + E(me.nom) : ""} 👋</h1>
+    return `<section class="card hero"><div class="hello"><span class="av big2 ${avc(me.nom)}">${avatarHtml(me)}</span><div><h1>${hi}${me.nom ? " " + E(me.nom) : ""}&nbsp;👋</h1>
         <small>${st ? st.niveau.emoji + " " + st.niveau.nom + (typeof Aventure !== "undefined" ? Aventure.tag(me.nom) : "") + " · " + st.pg + " ⭐" + (rang >= 0 ? " · #" + (rang + 1) + (rang === 0 ? " 👑" : "") : "") : me.nom ? "Joue ta première partie !" : "Crée ton profil pour suivre tes stats"}</small></div></div>
       ${jours >= 2 ? `<div class="flame">🔥 <b>${jours}</b> jours de jeu d'affilée</div>` : ""}
       <a class="btn main" href="#/nouvelle">🎮 Nouvelle partie</a>
@@ -485,9 +520,12 @@ const PAGES = {
     return `${back}<section class="card"><h1>${p.emoji} ${E(p.jeu)}</h1>
       <p>${MODES[p.mode || "cartes"].emoji} ${MODES[p.mode || "cartes"].nom}${p.variante ? " · 🧩 " + E(p.variante) : ""}${p.target ? " · objectif " + p.target + " pts" : ""}${p.limite ? " · 📏 max " + p.limite + " pts par manche" : ""}${p.low ? " · le plus petit score gagne" : ""}</p>
       ${Core.targetReached(p) ? `<div class="alert">🎯 Objectif atteint : tu peux terminer la partie.</div>` : ""}</section>
+    <section class="card live" id="live"><div class="lv">${p.joueurs.map((n, i) => { const rk = rank.findIndex(x => x.nom === n), lm = p.manches.length ? Number(p.manches[p.manches.length - 1][i]) || 0 : 0, pc = p.target ? Math.max(0, Math.min(100, Math.round(100 * Math.abs(t[i]) / p.target))) : 0;
+      return `<div class="lt ${lead.includes(i) ? "first" : ""}" data-i="${i}" data-t="${t[i]}"><span class="lm">${[ "🥇", "🥈", "🥉" ][rk] || rk + 1}</span><b class="ln">${E(n)}</b><strong class="lsc">${t[i]}</strong><small class="ld ${lm > 0 ? "up" : lm < 0 ? "dn" : ""}">${p.manches.length ? (lm > 0 ? "▲ +" : lm < 0 ? "▼ " : "• ") + lm : "—"}</small><small class="pv"></small>${p.target ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ""}</div>`; }).join("")}</div>
+      <p class="lr"><small>Manche ${ed !== null ? ed + 1 : p.manches.length + 1}${p.target ? " · objectif " + p.target : ""}</small></p></section>
     <section class="card"><h2>📋 Tableau des scores</h2><div class="scroll"><table class="tbl">
       <thead><tr><th>#</th>${p.joueurs.map(n => `<th>${E(n)}</th>`).join("")}<th class="rt" title="Total de la manche">Σ manche</th></tr></thead>
-      <tbody>${p.manches.map((m, r) => `<tr data-a="edit" data-v="${r}" class="${ed === r ? "on" : ""}"><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}<td class="rt">${rowTot(m)}</td></tr>`).join("")
+      <tbody>${p.manches.map((m, r) => `<tr data-a="edit" data-v="${r}" class="${ed === r ? "on" : ""}${r === p.manches.length - 1 && ed === null ? " newest" : ""}"><th>${r + 1}</th>${m.map(x => `<td>${x}</td>`).join("")}<td class="rt">${rowTot(m)}</td></tr>`).join("")
         || `<tr><td colspan="${p.joueurs.length + 1}"><small>Aucune manche</small></td></tr>`}</tbody>
       <tfoot><tr><th>Σ</th>${t.map((v, i) => `<td class="${lead.includes(i) ? "lead" : ""}">${v}</td>`).join("")}<td class="rt">${rowTot(t)}</td></tr></tfoot></table></div>
       <small>Touche une manche pour la modifier.</small></section>
@@ -514,7 +552,8 @@ const PAGES = {
     const p = S.last; if (!p) return `${back}<section class="card empty"><h1>🏁 Fin de partie</h1><p>Aucune partie terminée pour l'instant.</p><a class="btn main" href="#/nouvelle">🎮 Nouvelle partie</a></section>`;
     const gl = gloire(p), r = Core.ranking(p), win = Core.leaders(p).map(i => p.joueurs[i]).join(" & ");
     return `<section class="card"><div class="trophy">🏆</div><h1 style="text-align:center">${E(win)}</h1>
-      <p style="text-align:center">gagne à ${p.emoji} ${E(p.jeu)}</p>${gl.banner}${r.map((x, k) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][k] || k + 1}</span><b>${plink(x.nom)}${gl.gain(x.nom)}</b><em>${x.total}</em></div>`).join("")}
+      <p style="text-align:center">gagne à ${p.emoji} ${E(p.jeu)}</p>${finPodium(p, r)}${gl.banner}${r.map((x, k) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][k] || k + 1}</span><b>${plink(x.nom)}${gl.gain(x.nom)}</b><em>${x.total}</em></div>`).join("")}
+      ${finFacts(p, r)}
       ${(S.newBadges || []).length ? `<div class="newbdg ach one"><b>🏆 ${S.newBadges.length > 1 ? "Succès débloqués" : "Succès débloqué"} !</b>${S.newBadges.map(([e, n, d]) => `<div class="a ok"><span>${e}</span><b>${n}</b><small>${d}</small></div>`).join("")}<a class="link" href="#/succes">Voir tous mes succès →</a></div>` : ""}<button class="btn main" data-a="again">🔁 Rejouer avec les mêmes joueurs</button><button class="btn" data-a="share">📤 Partager le résultat</button><a class="btn" href="#/nouvelle">🎮 Nouvelle partie</a><a class="btn" href="#/historique">📜 Historique</a></section>`;
   },
 
@@ -544,11 +583,11 @@ const PAGES = {
     const king = byPg[0], val = x => S.sort === "vic" ? x.victoires + " 🏆" : S.sort === "taux" ? x.taux + " %" : x.pg + " ⭐";
     const pod = [1, 0, 2].map(k => { const x = st[k]; return x ? `<div class="pod p${k + 1}"><span class="pav">${k === 0 ? `<i class="crown">👑</i>` : ""}${face(x.nom)}</span><b>${plink(x.nom)}</b><small>${val(x)}</small><div class="blk"><span>${k + 1}</span></div></div>` : `<div class="pod"></div>`; }).join("");
     return `${back}<section class="card"><h1>🏅 Classement ${MODES[mode].emoji}</h1>${chipRow(PERS, "per", S.per)}
-      <div class="kpis"><div><b>${list.length}</b><small>parties</small></div><div><b>${st.length}</b><small>joueurs</small></div></div><p class="hint">⭐ La gloire de ce classement ne compte que ce mode (${mode === "cartes" ? "Cartes" : "Autres jeux"}). Ton profil additionne les deux.</p></section>
+      <div class="kpis"><div><b>${list.length}</b><small>parties</small></div><div><b>${st.length}</b><small>joueurs</small></div></div>${(() => { const k = st.findIndex(x => isMe(x.nom)); return k < 0 ? "" : `<p class="mepos">📍 Tu es <b>n° ${k + 1}</b> sur ${st.length} · ${val(st[k])}</p>`; })()}<p class="hint">⭐ La gloire de ce classement ne compte que ce mode (${mode === "cartes" ? "Cartes" : "Autres jeux"}). Ton profil additionne les deux.</p></section>
     ${king ? `<section class="card throne"><div class="crownbig">👑</div><h2>${S.per === "7" ? "Roi de la semaine" : S.per === "30" ? "Roi du mois" : "Roi de la colline"}</h2>
         <div class="kingline"><div><b>${plink(king.nom)}</b><small>${king.niveau.emoji} ${king.niveau.nom}${typeof Aventure !== "undefined" ? Aventure.tag(king.nom) : ""} · ${king.pg} ⭐</small></div></div>
         <div class="podium">${pod}</div></section>` : ""}
-    <section class="card"><h2>Tous les joueurs</h2>${chipRow(SORTS, "sort", S.sort)}<div class="list">${st.map((s, k) => `<a class="pl lnk ${k === 0 ? "king" : ""}" href="${pHref(s.nom)}">
+    <section class="card"><h2>Tous les joueurs</h2>${chipRow(SORTS, "sort", S.sort)}<div class="list">${st.map((s, k) => `<a class="pl lnk ${k === 0 ? "king" : ""}${isMe(s.nom) ? " me" : ""}" style="--k:${k}" href="${pHref(s.nom)}">
         <span class="pos">${["🥇", "🥈", "🥉"][k] || k + 1}</span>${face(s.nom)}<span class="who"><b>${E(s.nom)}${byPg[0] === s ? " 👑" : ""}</b><small>${s.niveau.emoji} ${s.niveau.nom}${typeof Aventure !== "undefined" ? Aventure.tag(s.nom) : ""}</small></span><em>${val(s)}</em></a>`).join("")
         || `<p class="empty">Termine une partie pour voir le classement.</p>`}</div></section>
     <section class="card nav"><a href="#/classement/defi"><i>⚔️</i><span>Ton défi<small>Où tu en es face au roi</small></span><u>›</u></a><a href="#/parjeu"><i>🎮</i><span>Classement par jeu</span><u>›</u></a><a href="#/joueurs"><i>👥</i><span>Tous les profils</span><u>›</u></a></section>`;
@@ -567,14 +606,15 @@ const PAGES = {
       <button class="btn main" data-a="saveme">💾 Enregistrer</button></section>`;
     const tier = !st ? 0 : st.pg >= 1000 ? 5 : st.pg >= 300 ? 4 : st.pg >= 100 ? 3 : st.pg >= 30 ? 2 : 1;
     return `${back}<section class="card prof ${st ? "played t" + tier : "fresh"}"><div class="pring"><i class="aura"></i><i class="r2"></i><i class="orb"><b></b><b></b><b></b></i><div class="av big ${avc(me.nom)}">${avatarHtml(me)}</div>${st ? `<span class="ptag">${["", "Débutant", "Joueur", "Confirmé", "Expert", "Légende"][tier]}</span>` : `<span class="ptag">🔒 Pas encore joué</span>`}</div><h1>${me.nom ? E(me.nom) : "Mon profil"}</h1>${st ? `<p>${st.niveau.emoji} ${st.niveau.nom}</p><div class="kpis"><div><b>${st.pg}</b><small>⭐ gloire totale</small></div><div><b>${st.jouees}</b><small>parties</small></div><div><b>${st.victoires}</b><small>victoires</small></div></div>${(() => { const g = m => { const x = Core.stats(S.hist, m).find(y => Core.norm(y.nom) === Core.norm(me.nom)); return x ? x.pg : 0; }; return `<p class="gsplit"><small>🃏 Cartes <b>${g("cartes")}</b> ⭐ · 🎲 Autres jeux <b>${g("autres")}</b> ⭐</small></p>`; })()}` : `<p><small>${me.nom ? "Termine une partie sous le nom " + E(me.nom) + " pour voir tes stats." : "Ajoute ton nom pour suivre tes stats."}</small></p>`}</section>
+    ${st ? profilSucces(me, all, rang, st) : ""}
     <section class="card nav"><a href="#/profil/modifier"><i>✏️</i><span>Modifier mon profil<small>Nom, photo, avatar</small></span><u>›</u></a>${st ? `<a href="#/profil/stats"><i>📊</i><span>Mes statistiques<small>Records, jeux, rivaux</small></span><u>›</u></a>` : ""}<a href="#/succes"><i>🏆</i><span>Mes succès</span><u>›</u></a></section>`;
   },
 
   parametres: () => {
     const done = S.hist.filter(p => p.fini).length, sub = location.hash.split("/")[2], backP = `<a class="back" href="#/parametres">← Paramètres</a>`;
     const sync = Core.status === "ok" && !Core.pending() ? "✅ À jour" : Core.status === "off" ? "📱 Sur le téléphone" + (Core.pending() ? " (" + Core.pending() + " en attente)" : "") : "⏳ En cours…";
-    if (sub === "prefs") return `${backP}<section class="card"><h1>🎛️ Préférences</h1><p><small>Touche un réglage pour l'activer ou le couper.</small></p>${[["sound", "🔊", "Sons des jeux"], ["haptic", "📳", "Vibrations légères"], ["fond", "✨", "Fond et effets animés"], ["confetti", "🎉", "Confettis de victoire"], ["grand", "🔠", "Texte plus grand"], ["veille", "💡", "Écran allumé pendant une partie"], ["assist", "🧮", "Assistants de manche (Tarot, Cribbage, Skyjo)"], ["photo", "📷", "Photo de la feuille de score"]]
-      .map(([k, e, t]) => `<button class="sw ${Core.opt(k) ? "on" : ""}" data-a="opt" data-v="${k}" role="switch" aria-checked="${!!Core.opt(k)}"><span>${e} ${t}</span><i></i></button>`).join("")}</section>`;
+    if (sub === "prefs") return `${backP}<section class="card"><h1>🎛️ Préférences</h1><p><small>Touche un réglage pour l'activer ou le couper.</small></p>${[["sound", "🔊", "Sons des jeux"], ["haptic", "📳", "Vibrations légères"], ["fond", "✨", "Fond et effets animés"], ["confetti", "🎉", "Confettis de victoire"], ["grand", "🔠", "Texte plus grand"], ["veille", "💡", "Écran allumé pendant une partie"], ["assist", "🧮", "Assistants de manche (Tarot, Cribbage, Skyjo)"], ["photo", "📷", "Photo de la feuille de score"], ["rappel", "🔔", "Rappels (partie en pause, défi du jour)"]]
+      .map(([k, e, t]) => `<button class="sw ${Core.opt(k) ? "on" : ""}" data-a="opt" data-v="${k}" role="switch" aria-checked="${!!Core.opt(k)}"><span>${e} ${t}</span><i></i></button>`).join("")}${window.SMRappel ? SMRappel.prefsHtml() : ""}</section>`;
     if (sub === "sauvegarde") return `${backP}<section class="card"><h1>☁️ Synchronisation</h1><p>Tes favoris, préférences, profil et records sont gardés sur ton téléphone, et copiés sur le serveur s'il y en a un.</p>
       <div class="row"><span>État</span><b>${sync}</b></div><div class="row"><span>Favoris</span><b>${Core.favs().length}</b></div>
       <button class="btn main" data-a="sync">🔄 Synchroniser maintenant</button></section>`;
@@ -630,7 +670,7 @@ async function render() {
   catch (err) { console.error(err); root.innerHTML = `<section class="card"><h2>😕 Oups</h2><p>Cette page a rencontré un problème. Tes données ne sont pas perdues.</p><a class="btn main" href="#/">🏠 Retour à l'accueil</a></section>`; }
   if (newPage) window.scrollTo(0, 0);
   if (enter) FX.countUp(root);
-  if (page === "fin" && enter) setTimeout(() => { if (S.page === "fin") { FX.confetti(170); FX.sfx("win"); } }, 450);
+  if (page === "fin" && enter) setTimeout(() => { if (S.page === "fin") { if (FX.victory) FX.victory(); else FX.confetti(170); FX.sfx("win"); } }, 450);
   FX.veille(page === "jouer" || page === "partie");
   if (page === "jouer") startPlay();
   // actualisation discrète en arrière-plan (nouvelles parties d'un autre appareil)
@@ -791,7 +831,7 @@ const ACTIONS = {
     S.newBadges = [];
     try { const me = Core.me().nom, p = S.cur; if (me && p.joueurs.some(n => Core.norm(n) === Core.norm(me))) { const h = (Core.hist || S.hist || []).filter(x => x.id !== p.id), before = unlockedOf(h, me).map(b => b[1]); S.newBadges = unlockedOf([p, ...h], me).filter(b => !before.includes(b[1])); } } catch (e) { S.newBadges = []; }
     S.last = S.cur; S.cur = null; save(); location.hash = "#/fin";
-    if (S.newBadges.length) setTimeout(() => FX.toast("🏆 Succès débloqué : " + S.newBadges.map(b => b[0] + " " + b[1]).join(", ")), 900);
+    if (S.newBadges.length) setTimeout(() => { if (FX.badges) FX.badges(S.newBadges); else FX.toast("🏆 Succès débloqué : " + S.newBadges.map(b => b[0] + " " + b[1]).join(", ")); }, 2600);
   },
   drop: () => { if (confirm("Abandonner cette partie ?")) { S.cur = null; save(); location.hash = "#/"; } },
   rm: async v => { if (confirm("Supprimer cette partie ?")) { await Core.remove(v); draw(); } },

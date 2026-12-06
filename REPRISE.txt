@@ -746,3 +746,138 @@ Lancer le test : NODE_PATH=$(npm root -g) node outils-tests/msg2-test.js server/
  [x] lang-en18.js : Repondre/Copier/Fermer/Annuler/Copie + messages d'erreur ; test msg2-test.js complete (reaction, retrait, citation groupe et 1 a 1, suppression via la feuille) en FR et EN : OK, aucune erreur JS. Le faux serveur du test trie desormais les messages comme Supabase (plus recents d'abord).
  RESTE (dans l'ordre) : « en train d'ecrire… » ; photos ; moderation des groupes par l'admin du site + signaler un message de groupe ; recherche dans une discussion ; epingler / couper le son ; pastille sur la ligne « Messages » du menu Entre amis ; toucher une citation = aller au message cite.
  A FAIRE par l'utilisateur : relancer TOUT supabase.sql (lot 10) ; renvoyer sur GitHub extras29.js, lang-en18.js, index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois ; tester avec 2 comptes (reaction, repondre, supprimer).
+
+
+=== SESSION 40, LOT 41 (v2.61.0-pwa118, TERMINE) : messagerie — citation cliquable, recherche dans une discussion, pastille du menu ===
+ [x] extras29.js : toucher une CITATION dans une bulle = aller au message cité (defile jusqu'a lui et le fait clignoter). Le message est retrouve par son texte (la citation ne stocke pas d'id) : le plus recent AVANT la reponse, meme conversation. Si introuvable (supprime) : toast « Message d'origine introuvable ».
+ [x] extras29.js : bouton 🔍 dans l'en-tete de chaque discussion (1 a 1 et groupe) : barre de recherche qui filtre les bulles (mots multiples, sans accents ni majuscules), « Aucun résultat. » si rien ; re-toucher 🔍 ferme la barre. La recherche est remise a zero en changeant de page.
+ [x] extras29.js : pastille rouge des non-lus aussi sur la ligne « Messages » des menus (Entre amis / Plus), mise a jour toutes les 4 s (fonction rowBadge, appelee par badge() et enhance()).
+ [x] lang-en18.js : 4 cles ajoutees (recherche, aucun resultat avec et sans point final, message d'origine introuvable).
+ [x] Version 2.61.0 : core.js, extras3.js, sw.js (2.61.0-pwa118). AUCUN changement SQL (pas de relance de supabase.sql necessaire).
+ Test : outils-tests/msg2-test.js complete (citation -> message surligne, recherche « chaud » = 1 bulle, recherche vide, fermeture, pastille de la ligne Messages) en FR et en EN : OK, aucune erreur JS ; lang10/langue/lang7/lang5/lang6 OK.
+ Lancer : NODE_PATH=$(npm root -g) node outils-tests/msg2-test.js server/public   (SMLANG=en pour l'anglais)
+ RESTE (dans l'ordre) : « en train d'ecrire… » ; photos ; moderation des groupes par l'admin du site + signaler un message de groupe ; epingler une discussion / couper le son d'un groupe ; statut « en ligne ».
+ A FAIRE par l'utilisateur : renvoyer sur GitHub extras29.js, lang-en18.js, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois ; essayer sur telephone (toucher une citation, 🔍 dans une discussion, pastille sur la ligne Messages). Pas de SQL a relancer.
+
+
+=== SESSION 40, LOT 42 (v2.62.0-pwa119, TERMINE) : messagerie — epingler une discussion + couper le son d'un groupe ===
+ [x] extras29.js : 📌 Epingler (1 a 1 : dans « options » de la discussion ; groupe : infos du groupe > Reglages) = reste en haut de la liste. 🔇 Couper le son (GROUPES seulement) : plus de toast/notification, plus de pastille rouge comptee (pastille grise dans la liste, 🔇 a cote du nom). Stockage local au telephone : localStorage sm_msg_pins et sm_msg_mute (pas de SQL, non synchronise entre appareils).
+ [x] Version 2.62.0 (core.js, extras3.js), sw.js 2.62.0-pwa119. Test msg2-test.js complete (FR + EN) : OK, aucune erreur JS ; lang10/langue/lang6 OK.
+ RESTE : « en train d'ecrire… » (demande une table/SQL, lot 11) ; photos ; moderation des groupes par l'admin + signaler un message de groupe ; statut « en ligne » ; couper le son d'un 1 a 1.
+ A FAIRE par l'utilisateur : renvoyer extras29.js, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois. Pas de SQL.
+
+
+=== SESSION 40, LOT 43 (v2.63.0-pwa120, TERMINE) : messagerie — signaler un message ===
+ [x] extras29.js : feuille d'un message (toucher la bulle) > « 🚩 Signaler ce message » (messages des AUTRES, 1 a 1 et groupes). Demande une raison (prompt), puis insere dans la table EXISTANTE « signalements » (cible = auteur, motif = « Message de groupe/privé : « extrait » — raison », 200 car. max, < et > retires). Apparait dans Admin > Signalements. Limite existante : 5 signalements/heure. Aucun SQL.
+ [x] lang-en18.js : 3 messages d'erreur. Test msg2-test.js (FR + EN) OK, aucune erreur JS ; lang10/langue/lang6 OK. Version 2.63.0, sw.js 2.63.0-pwa120.
+ RESTE : « en train d'ecrire… » (SQL lot 11) ; photos ; vue des groupes cote Admin (policy de lecture deja prevue en SQL lot 9) ; statut « en ligne » ; couper le son d'un 1 a 1.
+ A FAIRE par l'utilisateur : renvoyer extras29.js, lang-en18.js, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 40, LOT 44 (v2.64.0-pwa121, TERMINE) : messagerie — couper le son d'un 1 a 1 ===
+ [x] extras29.js : bouton 🔇/🔔 dans « options » d'une discussion 1 a 1 (cle sm_msg_mute = « u:<uid> » ; les groupes gardent l'id seul). Discussion muette : pastille grise, non comptee dans la pastille Plus / menu / titre (unread1 remplace M.D.unread).
+ [x] extras21.js : notify() ignore les messages d'une discussion muette (pas de toast ni de Notification). Les defis aussi.
+ [x] Test msg2-test.js (FR + EN) OK ; lang10/langue/lang6 OK. Version 2.64.0, sw.js 2.64.0-pwa121. Pas de SQL.
+ RESTE : « en train d'ecrire… » (SQL lot 11) ; photos ; vue des groupes cote Admin (policy de lecture deja prevue en SQL lot 9) ; statut « en ligne ».
+ A FAIRE par l'utilisateur : renvoyer extras29.js, extras21.js, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 40, LOT 45 (v2.65.0-pwa122, TERMINE) : Admin — moderation des groupes de discussion ===
+ [x] extras30.js (NOUVEAU, apres extras29.js dans index.html + sw.js) : #/admin/groupes (lien en bas de l'accueil Admin, admin autorise seulement) = liste des groupes (nom, emoji, nb de membres, membres, createur en 👑). Les MESSAGES ne se chargent que sur demande (« 👁 Voir les messages », avec avertissement : usage moderation seulement) : 60 derniers, bouton 🗑 pour supprimer un message pour tout le groupe. Lecture + suppression seulement. Utilise les policies du SQL lot 9 DEJA presentes (is_admin()) : pas de SQL a relancer.
+ [x] L'Admin reste en francais (voulu). Test : outils-tests/admgrp-test.js (NOUVEAU : lien, page, rien lu avant le clic, texte echappe (pas de HTML injecte), lecture, suppression) OK ; msg2-test, langue, lang6 OK. Version 2.65.0, sw.js 2.65.0-pwa122.
+ A PENSER : la page Confidentialite (extras28.js) ne dit pas que l'admin peut lire les groupes sur signalement ; a ajouter si tu veux en informer les joueurs.
+ RESTE : « en train d'ecrire… » (SQL lot 11) ; photos ; statut « en ligne ».
+ A FAIRE par l'utilisateur : renvoyer extras30.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois ; Mode admin > Groupes de discussion.
+
+
+=== SESSION 40, LOT 46 (v2.65.1-pwa123, TERMINE) : page Confidentialite — messages et groupes ===
+ [x] extras28.js : nouvelle section « Messages et groupes » (qui peut lire les messages, l'admin seulement sur signalement/abus et peut supprimer, reactions/citations conservees, epingler/couper le son = local). lang-en17.js : traduction EN. Test rgpd-test.js (page EN sans francais restant) OK ; lang10/langue/lang6 OK. Version 2.65.1, sw.js 2.65.1-pwa123. Pas de SQL.
+ RESTE : « en train d'ecrire… » (SQL lot 11) ; photos ; statut « en ligne ».
+ A FAIRE par l'utilisateur : renvoyer extras28.js, lang-en17.js, core.js, extras3.js, sw.js, REPRISE.txt, LISEZ-MOI.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 41, LOT 47 (v2.65.2-pwa124, TERMINE) : accueil — correction de bugs d'affichage ===
+ [x] style.css (fin de fichier) : le sélecteur « Cartes / Autres jeux » (.modes) touchait les bords de l'écran -> aligné sur les cartes (width: calc(100% - 32px)) ; boutons « Surprends-moi » / « Mon trône » moins serrés (padding 14px 8px, 15px, nowrap, minmax(0,1fr)).
+ [x] app.js (page d'accueil) : le 👋 de « Bonjour <nom> 👋 » ne se retrouve plus seul sur la ligne suivante (espace insécable).
+ [x] Version 2.65.2 (core.js, extras3.js), sw.js 2.65.2-pwa124. Test accueil-test.js OK, aucune erreur JS ; captures 400 px vérifiées.
+ A FAIRE par l'utilisateur : renvoyer style.css, app.js, core.js, extras3.js, sw.js, REPRISE.txt ; rouvrir l'appli 2 fois. Pas de SQL.
+ Si d'autres bugs d'accueil existent (autre écran, thème clair, anglais) : dire lesquels, je n'ai trouvé que ceux-ci en FR/téléphone.
+
+
+=== SESSION 41, LOT 48 (v2.66.0-pwa125, TERMINE) : messagerie — « en train d'écrire… » ===
+ [x] supabase.sql LOT 11 (A RELANCER, relançable sans risque) : table « ecriture » (1 ligne par joueur, sans lecture directe) + fonctions ecrit_set(p_cible) / ecrit_get(p_cible), fenêtre de 6 s en heure du serveur. Seuls les membres d'un groupe voient qui écrit ; en 1 à 1, seul le destinataire voit.
+ [x] extras31.js (NOUVEAU, après extras30.js dans index.html + sw.js) : envoi pendant la frappe (au plus 1 fois / 3 s), lecture toutes les 2,5 s seulement quand une discussion est ouverte ; affiche « ✏️ Anto écrit… » / « Anto et Zoé écrivent… » (EN : is typing / are typing) au-dessus de la zone de saisie. Texte inséré sans HTML. Sans le SQL : rien ne s'affiche, aucune erreur (la fonction se coupe seule).
+ [x] Test outils-tests/typing-test.js (NOUVEAU : limite d'envoi, 1 à 1, vidage, plusieurs personnes + HTML échappé, retrait hors discussion) FR + EN OK ; msg2, lang10, langue, lang6, accueil OK. Version 2.66.0, sw.js 2.66.0-pwa125.
+ Option en réserve : désactiver l'envoi via localStorage sm_typing_off=1 (pas encore de bouton dans l'appli).
+ RESTE (dans l'ordre) : photos ; statut « en ligne » (même principe que l'écriture : table + fonction, lot 12).
+ A PENSER : page Confidentialité (extras28.js) pourrait mentionner que « en train d'écrire » est visible de l'interlocuteur.
+ A FAIRE par l'utilisateur : relancer supabase.sql (lot 11) dans Supabase ; renvoyer extras31.js (nouveau), index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 41, LOT 49 (v2.67.0-pwa126, TERMINE) : messagerie — statut « en ligne » ===
+ [x] supabase.sql LOT 12 (A RELANCER, relançable sans risque) : table « presence » (sans lecture directe) + fonctions presence_ping() / presence_off() / presence_get(uuid[]). « En ligne » = signe de vie de moins de 150 s (heure du serveur).
+ [x] extras32.js (NOUVEAU, après extras31.js dans index.html + sw.js) : signe de vie toutes les 60 s (appli visible seulement) ; pastille verte sur l'avatar dans la liste des discussions, les contacts et l'en-tête d'une discussion (« 🟢 En ligne ») ; lecture toutes les 30 s sur la page Messages. Bouton « 🟢 Statut en ligne : visible / 🔕 masqué » sous la liste des discussions : masqué = plus de signe de vie + ligne supprimée sur le serveur (localStorage sm_presence_off). Sans le SQL : rien ne s'affiche, aucune erreur.
+ [x] Test outils-tests/presence-test.js (NOUVEAU) FR + EN OK ; msg2, typing, lang10, langue, lang6, accueil OK. Version 2.67.0, sw.js 2.67.0-pwa126.
+ RESTE : photos dans les discussions (stockage Supabase Storage : bucket + règles, lot 13) ; page Confidentialité (extras28.js) : mentionner « en train d'écrire » et « en ligne » + comment les masquer.
+ A FAIRE par l'utilisateur : relancer supabase.sql (lot 12) ; renvoyer extras32.js (nouveau), index.html, sw.js, core.js, extras3.js, supabase.sql, REPRISE.txt ; rouvrir l'appli 2 fois. Le lot 11 (v2.66.0) doit être fait avant si ce n'est pas déjà fait.
+
+
+=== SESSION 41, LOT 50 (v2.67.1-pwa127, TERMINE) : page Confidentialité + masquage complet ===
+ [x] extras28.js : nouvelle rubrique « Statut « en ligne » et « en train d'écrire » » (visible par les autres, expire vite, rien de conservé, comment se masquer). Traduction EN dans lang-en17.js.
+ [x] extras31.js : se masquer (bouton « Statut en ligne » de extras32.js, clé localStorage sm_presence_off) coupe AUSSI l'envoi du « en train d'écrire » (la page le promet). sm_typing_off reste possible.
+ [x] Tous les tests OK (typing, presence, lang6, lang10, langue, msg2, accueil), aucune erreur JS. Pas de nouveau SQL dans ce lot. Version 2.67.1, sw.js 2.67.1-pwa127.
+ RESTE : photos dans les discussions (Supabase Storage : bucket « messages-photos » + règles, lot 13 ; envoi depuis la zone de saisie, réduction de l'image côté téléphone ~1000 px / JPEG, affichage dans la bulle, suppression avec le message et avec le compte, signalement).
+ A FAIRE par l'utilisateur : remplacer le dépôt par le zip complet ; rouvrir l'appli 2 fois. Les lots SQL 11 et 12 doivent avoir été relancés.
+
+
+=== SESSION 41, LOT 51 (v2.68.0-pwa128, TERMINE) : messagerie — photos dans les discussions ===
+ [x] supabase.sql LOT 13 (A RELANCER, relançable sans risque) : table « photos » (sans lecture directe, 150 Ko max, JPEG seulement) + fonctions envoyer_photo(p_kind, p_cible, p_data, p_reponse) et photo_get(p_kind, p_id) ; déclencheurs : supprimer un message (1 à 1 ou groupe) supprime sa photo ; supprimer le compte / le groupe aussi. Limites : 20 photos / heure, + les limites de messages existantes (30 / h en 1 à 1, 120 / h en groupe). Mêmes règles de visibilité que les messages ; l'administrateur du site peut voir (modération).
+ [x] extras33.js (NOUVEAU, après extras32.js dans index.html + sw.js) : bouton 📷 dans la zone de saisie (1 à 1 et groupes) -> choix de la photo -> réduction à 1000 px max en JPEG (<= 180000 caractères) -> aperçu « Envoyer cette photo ? » -> envoi. Une photo est un message « 📷 Photo » : remplacé par l'image (chargée à la demande, gardée en mémoire) ; toucher l'image = plein écran + « Enregistrer ». Citation / réaction / suppression / signalement du message restent possibles (toucher à côté de l'image). Sans le SQL : message d'erreur clair à l'envoi, rien ne casse.
+ [x] extras29.js : expose window.SMMsg.loadG (rafraîchit les groupes tout de suite après l'envoi). extras28.js + lang-en17.js : rubrique « Photos dans les discussions » dans la page Confidentialité.
+ [x] Test outils-tests/photos-test.js (NOUVEAU : 1 à 1 + groupe, réduction d'une photo de 2,2 Mo à ~120 Ko, aperçu, annulation, plein écran, pas de menu parasite) FR + EN OK ; typing, presence, msg2, lang6, lang10, langue, accueil OK ; aucune erreur JS. Version 2.68.0, sw.js 2.68.0-pwa128.
+ LIMITES CONNUES : la modération n'affiche pas encore la photo dans le panneau Admin des signalements (l'admin la voit dans la discussion, ou supprime le message) ; pas d'envoi de plusieurs photos à la fois ; pas de légende.
+ RESTE (idées) : afficher la photo signalée dans le panneau Admin ; envoi de plusieurs photos ; légende.
+ A FAIRE par l'utilisateur : relancer supabase.sql (lot 13 ; les lots 11 et 12 avant si pas encore faits) ; remplacer le dépôt par le zip complet ; rouvrir l'appli 2 fois ; tester avec 2 comptes (1 à 1 puis groupe).
+
+
+=== SESSION 42, LOT 52 (v2.68.1-pwa129, TERMINE) : admin — voir les photos d'un joueur signalé ===
+ [x] supabase.sql LOT 14 (A RELANCER, relançable sans risque) : fonction admin_photos_de(p_user) réservée à l'administrateur (12 dernières photos envoyées par ce joueur).
+ [x] extras33.js : dans Admin › Signalements, un signalement dont le motif contient « 📷 Photo » reçoit le bouton « 🖼️ Voir ses photos » : fenêtre avec les 12 dernières photos du joueur (date, privé/groupe) ; « 🗑️ Supprimer le message » supprime le message ET la photo pour tout le monde (déclencheur du lot 13) ; toucher une photo = plein écran. Sans le lot 14 : message « Pas encore activé ».
+ [x] Test outils-tests/photos-admin-test.js (NOUVEAU) OK ; photos, msg2, typing, presence, lang6, lang10, langue, accueil OK ; aucune erreur JS. Version 2.68.1, sw.js 2.68.1-pwa129.
+ RESTE (idées, rien d'obligatoire) : envoi de plusieurs photos à la fois ; légende sous une photo ; couper le son d'un 1 à 1 (déjà possible en épinglant/coupant ? voir extras29) ; nettoyage automatique des vieilles photos si la base grossit (ex. > 90 jours).
+ A FAIRE par l'utilisateur : relancer supabase.sql (lots 11, 12, 13, 14 si pas encore faits) ; remplacer le dépôt par le zip complet ; rouvrir l'appli 2 fois.
+
+
+=== SESSION 42, LOT 53 (v2.69.0-pwa130, TERMINE) : plusieurs photos + nettoyage des vieilles photos ===
+ [x] extras33.js : le champ photo accepte jusqu'à 5 photos d'un coup (aperçu en grille « Envoyer ces N photos ? », envoi une par une « … 2/5 », arrêt à la première erreur) ; une photo effacée du serveur s'affiche « 📷 Photo supprimée » (en italique) au lieu de « 📷 Photo ».
+ [x] supabase.sql LOT 15 (A RELANCER, relançable sans risque) : fonction purger_photos(jours = 90), à lancer À LA MAIN dans l'éditeur SQL (select public.purger_photos(90);) — pas accessible depuis l'appli. Mode d'emploi ajouté dans LISEZ-MOI-ADMIN.txt.
+ [x] Test outils-tests/photos-multi-test.js (NOUVEAU : 6 fichiers choisis -> 5 gardés, 5 envois, photo effacée) OK ; photos, photos-admin, msg2, typing, presence, lang6, lang10, langue, accueil OK ; aucune erreur JS. Version 2.69.0, sw.js 2.69.0-pwa130.
+ RESTE (idées seulement) : légende sous une photo (demande un changement de format du message « 📷 Photo ») ; photo signalée directement cliquable depuis le signalement.
+ A FAIRE par l'utilisateur : relancer supabase.sql (lots 11 à 15 si pas encore faits) ; remplacer le dépôt par le zip complet ; rouvrir l'appli 2 fois ; tester avec 2 comptes.
+
+
+=== SESSION 42, RELECTURE DU SQL (v2.69.0, pas de changement de version) ===
+ [x] Le SQL des lots 11 à 15 n'a JAMAIS été exécuté (pas de PostgreSQL dans l'environnement de travail) : relu à la main (syntaxe, noms de colonnes, signatures des fonctions, droits).
+ [x] Une précaution : la colonne « at » (mot-clé SQL) des tables « ecriture » et « presence » est renommée « vu_le » (aucun code JS ne l'utilise). Si le lot 11 ou 12 avait DEJA été lancé avant ce zip, relancer supabase.sql ne renomme pas la colonne ET fait échouer ecrit_set / presence_ping (colonne introuvable) : dans ce cas, lancer d'abord   drop table public.ecriture, public.presence cascade;   puis relancer supabase.sql en entier.
+ SI SUPABASE AFFICHE UNE ERREUR au lancement : copier le message exact et le lot concerné (11 à 15) -> à corriger en priorité avant toute autre fonction.
+
+
+=== v2.71.0 (design) ===
+ [x] design3.css (chargé en dernier) + design3.js (theme-color clair/sombre). Branchés dans index.html et sw.js (VERSION 2.71.0-pwa134). core.js et extras3.js : numéro de version.
+ Corrige : puces (30 jours / Cette semaine…) et liste « Nouvelle partie » presque invisibles en thème clair.
+ Testé : Chromium headless, thèmes clair et sombre, modes Cartes et Autres jeux, aucune nouvelle erreur JS.
+ Idées suivantes : revoir page par page (profil, fin de partie, admin) en thème clair.
+
+
+=== v2.72.0 (design + rappels + animations, TERMINE) ===
+Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements (style actuel conservé) + notifications de rappel + animations plus spectaculaires + bugs.
+ [x] app.js : Partie = bandeau de scores en direct (rang, total, ▲/▼ dernière manche, progression vers l'objectif, aperçu « → total » pendant la saisie), dernière manche repérée dans le tableau.
+ [x] app.js : Fin = podium animé (finPodium) + faits marquants (finFacts : meilleure manche, écart final, manches, changements de leader).
+ [x] app.js : Classement = « 📍 Tu es n° X sur N », ma ligne entourée, lignes qui arrivent en cascade. Profil = carte « Mes succès » (progression, derniers succès, prochain à débloquer : profilSucces).
+ [x] extras36.js (NOUVEAU) : FX.victory (feu d'artifice canvas + confettis + trophée qui rebondit), FX.badges (écran plein « Succès débloqué ! », un par un), compteur animé des scores, touche Entrée = champ suivant puis validation, curseur remis sur le 1er champ après une manche.
+ [x] extras35.js (NOUVEAU) : SMRappel. Préférences > « 🔔 Rappels » : partie en pause (2 h après la dernière manche) + défi du jour (heure au choix 17-21 h, 3 jours programmés), jamais entre 22 h et 8 h. APK : notifications Android programmées (LocalNotifications), même appli fermée. Navigateur : seulement page ouverte.
+ [x] design4.css (NOUVEAU), core.js (VERSION, option rappel), sw.js (2.72.0-pwa135), index.html, extras3.js.
+ Bugs trouvés : aucun plantage JS (test Chromium, 4 pages + actions). Rien à corriger dans le workflow APK : il copie déjà tout ce que index.html référence ; le plugin LocalNotifications y est déjà installé.
+ Tests faits : Chromium format téléphone, thème sombre, mode Cartes (pas d'essai sur vrai téléphone ni en thème clair complet).
+ Idées suivantes : revoir en thème clair la feuille de score et la fin de partie ; rappel quand un ami te dépasse (demande le serveur) ; essai réel des notifications sur l'APK.
+ A FAIRE par l'utilisateur : remplacer le dépôt GitHub par le zip complet, lancer « Build APK », installer l'APK, activer Plus > Paramètres > Préférences > Rappels et accepter l'autorisation Android.
