@@ -1,0 +1,25 @@
+/* ScoreMaster v2.80.0 : mise en page pour ordinateur (écrans larges). Ne change rien sur téléphone. */
+@media (min-width: 1000px) and (hover: hover) {
+  main { max-width: 1080px; }
+  /* pages "liste" : cartes sur 2 colonnes (flux en colonnes, sans trous) ; les pages de jeu (partie, jouer, fin, nouvelle) restent en une colonne centrée */
+  body:is([data-page=""], [data-page="classement"], [data-page="profil"], [data-page="stats"], [data-page="succes"], [data-page="plus"], [data-page="parametres"],
+          [data-page="aide"], [data-page="historique"], [data-page="jeux"], [data-page="defis"], [data-page="general"], [data-page="parjeu"], [data-page="pc"]) #root {
+    display: block; column-count: 2; column-gap: 20px;
+  }
+  /* le thème « bento » force une carte par ligne : on le remplace par 2 colonnes (flux en colonnes, sans trous) */
+  body:is([data-page=""], [data-page="classement"], [data-page="profil"], [data-page="stats"], [data-page="succes"], [data-page="plus"], [data-page="parametres"],
+          [data-page="aide"], [data-page="historique"], [data-page="jeux"], [data-page="defis"], [data-page="general"], [data-page="parjeu"], [data-page="pc"]) #root > .card { grid-column: auto; margin: 0 0 20px; break-inside: avoid; content-visibility: visible; }
+  body:is([data-page=""], [data-page="classement"], [data-page="profil"], [data-page="stats"], [data-page="succes"], [data-page="plus"], [data-page="parametres"],
+          [data-page="aide"], [data-page="historique"], [data-page="jeux"], [data-page="defis"], [data-page="general"], [data-page="parjeu"], [data-page="pc"]) #root > :is(.back, .hero, .card:has(table), .card:has(canvas), .empty) {
+    column-span: all;
+  }
+  body[data-page="partie"] main, body[data-page="jouer"] main, body[data-page="fin"] main, body[data-page="nouvelle"] main { max-width: 760px; }
+  .tabs { width: min(520px, calc(100% - 24px)); }
+  .tabs a { cursor: pointer; }
+  .btn, .menu a, .nav a, button { cursor: pointer; }
+  /* évite les cartes coupées entre deux colonnes et les zones de saisie minuscules */
+  #root .card { margin-bottom: 20px; }
+  input.sc { font-size: 22px; }
+}
+/* fenêtre d'application installée sur PC : un peu d'air en haut */
+@media (display-mode: window-controls-overlay) { body { padding-top: env(titlebar-area-height, 0px); } }
