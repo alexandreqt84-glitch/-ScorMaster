@@ -889,3 +889,12 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  [x] design4.css, core.js (2.73.0, options rappel_ami / rappel_serie / rappel_sem), sw.js (2.73.0-pwa136), index.html, extras3.js.
  LIMITE : « ami t'a dépassé » ne peut pas arriver appli fermée (il faudrait un serveur de notifications push) ; le texte du résumé de la semaine est calculé à la dernière ouverture.
  Test : Chromium téléphone, aucune erreur JS ; pas d'essai sur vrai téléphone.
+
+
+=== v2.74.0 (anti-gel de l'animation, TERMINE) ===
+ Cause probable des gels : intro de lancement (apk-pont.js) trop lourde (28 étoiles + 12 symboles qui tournent en boucle, rayons à masque, ombre animée, 22 éclats) pendant que l'appli dessous se charge et dessine encore ; + mesure de fluidité qui se lançait en même temps ; + feu d'artifice de victoire avec beaucoup de particules.
+ [x] extras38.js (NOUVEAU) : allège l'intro SANS toucher au workflow (observe #smIntro) : appli masquée dessous, vitesse x1,45 (~4 s), fermeture automatique, sautée si « Fond et effets animés » coupé / mode éco / appareil jugé lent ; mesure de fluidité décalée pendant l'intro ; sécurité à 7 s.
+ [x] design4.css : décors coûteux retirés de l'intro (étoiles en trop, symboles, rayons, ombre animée, éclats pairs, scale final).
+ [x] extras36.js : feu d'artifice allégé (moins de particules, 5 tirs, 6,5 s max, s'arrête si l'appli est en arrière-plan, rendu sans mode « lighter »), moins de confettis.
+ [x] core.js / sw.js (2.74.0-pwa137) / index.html / extras3.js.
+ Si ça gèle encore : essayer Paramètres > Fluidité > « Toujours fluide » ; envoyer dans quel écran ça gèle.

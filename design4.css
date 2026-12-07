@@ -100,3 +100,16 @@ body.calme .achem,body.calme .achcard,body.calme .rays,body.calme .lt.bump,body.
 .btn:active,button.btn:active{transform:scale(.96)}
 body.calme #root.enter>*,body.calme .flt,body.calme .lt.crowned,body.calme .lt.crowned::before,body.calme .tabs a span.tbn,body.calme .sw.swp i{animation:none!important}
 @media (prefers-reduced-motion:reduce){#root.enter>*,.flt,.lt.crowned,.lt.crowned::before{animation:none!important}}
+
+/* ===== v2.74.0 : intro de lancement allégée (APK) ===== */
+html.smi-on body>*:not(#smIntro):not(script){visibility:hidden!important}
+html.smi-on body::before,html.smi-on body::after,html.smi-on #deco{animation:none!important}
+body #smIntro .d:nth-child(n+11),body #smIntro .p,body #smIntro .ry,body #smIntro .bs:nth-child(even){display:none!important}
+body #smIntro .d{animation-iteration-count:3!important}
+body #smIntro .ico{animation:smiLogo 1s cubic-bezier(.2,1.5,.4,1) 2.75s both!important;box-shadow:0 0 36px 6px rgba(225,29,72,.45)}
+body #smIntro .ico:after{display:none}
+body #smIntro .sh{animation:none!important}
+body #smIntro,body #smIntro *{will-change:auto}
+body #smIntro .cd,body #smIntro .dc,body #smIntro .ico,body #smIntro .fl,body #smIntro .gl,body #smIntro .rg{will-change:transform,opacity}
+body #smIntro.out{transform:none!important;transition:opacity .35s ease!important}
+body #smIntro.liteout{opacity:0;transition:opacity .35s ease}

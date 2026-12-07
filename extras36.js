@@ -11,23 +11,23 @@
     let cv = document.getElementById("fw");
     if (cv) cv.remove();
     cv = document.createElement("canvas"); cv.id = "fw"; document.body.appendChild(cv);
-    const ctx = cv.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const ctx = cv.getContext("2d"), dpr = 1, W = innerWidth, H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
-    const C = cols(), rockets = [], parts = [], total = opts.bursts || 7, t0 = performance.now();
+    const C = cols(), rockets = [], parts = [], total = opts.bursts || 5, t0 = performance.now();
     let launched = 0, nextAt = 0;
     const burst = (x, y, col) => {
-      const n = 46 + Math.floor(Math.random() * 24), big = Math.random() < .35;
+      const n = 26 + Math.floor(Math.random() * 12), big = Math.random() < .35;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * .2, v = (big ? 3.4 : 2.2) + Math.random() * 2.6; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .008 + Math.random() * .012, c: Math.random() < .25 ? "#fff" : col, s: 1.4 + Math.random() * 1.8 }); }
-      if (big) for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 2; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .03, c: "#fde68a", s: 1.2 }); }
+      if (big) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 2; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .03, c: "#fde68a", s: 1.2 }); }
     };
     (function tick(t) {
       const el = t - t0;
-      ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "lighter";
+      ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over"; 
       if (launched < total && el >= nextAt) { launched++; nextAt = el + 380 + Math.random() * 320; rockets.push({ x: W * (.15 + Math.random() * .7), y: H, ty: H * (.14 + Math.random() * .3), vy: -(9 + Math.random() * 3), c: C[Math.floor(Math.random() * C.length)] }); }
       for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.y += r.vy; r.vy *= .985; ctx.fillStyle = "#fff"; ctx.fillRect(r.x - 1, r.y, 2, 8); if (r.y <= r.ty || r.vy > -2) { burst(r.x, r.y, r.c); hap(12); rockets.splice(i, 1); } }
       for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.vy += .05; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.life -= p.dec; if (p.life <= 0) { parts.splice(i, 1); continue; } ctx.globalAlpha = Math.min(1, p.life * 1.4); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 6.283); ctx.fill(); }
       ctx.globalAlpha = 1;
-      if (el < 9000 && (launched < total || rockets.length || parts.length)) requestAnimationFrame(tick); else cv.remove();
+      if (el < 6500 && !document.hidden && (launched < total || rockets.length || parts.length)) requestAnimationFrame(tick); else cv.remove();
     })(t0);
   }
 
@@ -36,9 +36,9 @@
   FX.victory = function () {
     if (calm()) { try { FX.confetti(120); } catch (e) {} return; }
     hap(40);
-    fireworks({ bursts: 7 });
-    setTimeout(() => { try { FX.confetti(150); } catch (e) {} }, 500);
-    setTimeout(() => { try { FX.confetti(90); } catch (e) {} }, 2200);
+    fireworks({ bursts: 5 });
+    setTimeout(() => { try { FX.confetti(90); } catch (e) {} }, 500);
+    setTimeout(() => { try { FX.confetti(50); } catch (e) {} }, 2200);
     const tr = document.querySelector(".trophy"); if (tr) { tr.classList.remove("shine"); void tr.offsetWidth; tr.classList.add("shine"); }
   };
 
