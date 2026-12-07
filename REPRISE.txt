@@ -902,3 +902,7 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
 === v2.74.1 : intro de lancement remise à sa durée d'origine (~6,5 s), toujours allégée (extras38.js : vitesse x1, fermeture auto à 6,6 s, sécurité 9 s) ===
 
 === v2.74.2 : intro de lancement plus longue (~8 s, animations à 0,8x). extras38.js garde la main sur la fermeture (apk-pont.js fermait à ~6,2 s) ; toucher l'écran pour passer reste possible. ===
+
+=== v2.74.3 : intro ~9,5 s (animations a 0,65x), bouton « Passer › » + toucher l'ecran pour passer (apres 0,4 s), fermeture propre testee (auto, bouton, toucher). Fichiers : extras38.js, design4.css. ===
+
+=== v2.74.4 : intro ~13 s (0,47x), meme bouton Passer. extras38.js seul change. ===
