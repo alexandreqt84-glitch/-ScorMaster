@@ -906,3 +906,5 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
 === v2.74.3 : intro ~9,5 s (animations a 0,65x), bouton « Passer › » + toucher l'ecran pour passer (apres 0,4 s), fermeture propre testee (auto, bouton, toucher). Fichiers : extras38.js, design4.css. ===
 
 === v2.74.4 : intro ~13 s (0,47x), meme bouton Passer. extras38.js seul change. ===
+
+=== v2.74.5 : CORRECTIF « je ne la vois pas » : v2.74.0-74.4 sautaient l'intro quand le mode éco auto (mesure de fluidité lente) était actif -> maintenant sautée UNIQUEMENT si « Fond et effets animés » est coupé. Intro ~14 s (0,42x), bouton Passer. ===
