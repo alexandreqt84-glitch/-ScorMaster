@@ -908,3 +908,12 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
 === v2.74.4 : intro ~13 s (0,47x), meme bouton Passer. extras38.js seul change. ===
 
 === v2.74.5 : CORRECTIF « je ne la vois pas » : v2.74.0-74.4 sautaient l'intro quand le mode éco auto (mesure de fluidité lente) était actif -> maintenant sautée UNIQUEMENT si « Fond et effets animés » est coupé. Intro ~14 s (0,42x), bouton Passer. ===
+
+
+=== v2.75.0 : INTRO « LA TABLE DES CHAMPIONS » (extras39.js, canvas, ~14 s) ===
+ Scenes : voyage dans les etoiles (hyperespace) -> cartes + de 3D qui orbitent -> effondrement, flash, onde de choc -> le nom ScoreMaster se forme avec ~2000 particules (touche : elles s'ecartent) -> icone, tagline lettre par lettre, podium + couronne qui tombe, barre -> saut hyperespace vers l'appli. Sons synthetises (montee, boom, carillon) + vibrations.
+ Sur l'APK elle remplace celle d'apk-pont.js (l'ancienne est masquee, sans toucher au workflow) ; elle demarre quand le splash natif se retire. Bouton « Passer › » + toucher apres 9 s. Sautee seulement si « Fond et effets animés » est coupe.
+ Preferences : bouton « ▶ Revoir l'animation de demarrage » (ACTIONS.introplay) pour la tester sans relancer l'APK.
+ Bugs corriges pendant les tests : collision de classe CSS .bar (overlay ecrase a 12 px), ancienne regle smi-on qui masquait la nouvelle intro, keyframes du bouton Passer manquants.
+ Qualite adaptative : si < 33 images/s, moins d'etoiles et resolution 1x.
+ Fichiers : extras39.js (nouveau), extras38.js, design4.css, app.js, index.html, sw.js (2.75.0-pwa143), core.js, extras3.js.

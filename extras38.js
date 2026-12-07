@@ -13,6 +13,7 @@
 
   function setup(o) {
     if (o.__lite) return; o.__lite = true;
+    if (document.getElementById("smIntro2")) { o.style.display = "none"; return; } // la nouvelle intro (extras39.js) prend le relais
     html.classList.add("smi-on");
     const skip = lite(), T = skip ? 450 : 15000;
     let allow = false;
