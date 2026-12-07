@@ -1,7 +1,7 @@
 // ScoreMaster v2.74.0 — ANIMATION DE LANCEMENT PLUS LÉGÈRE (APK) : plus de gel ni de saccades.
 // L'animation est créée par apk-pont.js ; ici on l'allège sans toucher au workflow :
 //  - l'appli en dessous est masquée pendant l'intro (rien d'autre à dessiner),
-//  - la timeline garde sa durée d'origine (≈ 6,5 s) et se ferme toute seule,
+//  - la timeline est ralentie un peu (≈ 8 s) et se ferme toute seule (touche l'écran pour passer),
 //  - les décors coûteux (étoiles, symboles, rayons) sont retirés,
 //  - elle est sautée si « Fond et effets animés » est coupé, en mode éco, ou si l'appareil est lent.
 (function () {
@@ -14,16 +14,25 @@
   function setup(o) {
     if (o.__lite) return; o.__lite = true;
     html.classList.add("smi-on");
-    const skip = lite();
-    if (skip) o.classList.add("liteout");
-    // accélère toutes les animations de l'intro (2 images pour que le navigateur les ait créées)
+    const skip = lite(), T = skip ? 450 : 8200;
+    let allow = false;
+    // apk-pont.js ferme l'intro à ~6,2 s : on garde la main pour la laisser durer plus longtemps
+    const rm = o.remove.bind(o);
+    const st = [...document.head.querySelectorAll("style")].find(x => x.textContent.indexOf("#smIntro") > -1), rms = st ? st.remove.bind(st) : null;
+    if (!skip) {
+      o.remove = function () { if (allow) rm(); };
+      if (st) st.remove = function () { if (allow) rms(); };
+      new MutationObserver(() => { if (!allow && o.classList.contains("out")) o.classList.remove("out"); }).observe(o, { attributes: true, attributeFilter: ["class"] });
+    }
+    const leave = () => { if (allow) return; allow = true; o.classList.add("out"); setTimeout(() => { try { rm(); if (rms) rms(); } catch (e) {} }, 600); };
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      try { if (o.getAnimations) o.getAnimations({ subtree: true }).forEach(a => { try { a.playbackRate = skip ? 4 : 1; } catch (e) {} }); } catch (e) {}
+      try { if (o.getAnimations) o.getAnimations({ subtree: true }).forEach(a => { try { a.playbackRate = skip ? 4 : 0.8; } catch (e) {} }); } catch (e) {}
     }));
+    o.addEventListener("click", () => { if (!skip && Date.now() - t0 < 1200) return; leave(); });
+    const t0 = Date.now();
     clearTimeout(timer);
-    timer = setTimeout(() => { try { o.click(); } catch (e) {} }, skip ? 450 : 6600);
-    // sécurité : si elle traîne, on force la sortie et on libère l'appli
-    setTimeout(() => { try { o.click(); } catch (e) {} html.classList.remove("smi-on"); }, 9000);
+    timer = setTimeout(leave, T);
+    setTimeout(() => { leave(); html.classList.remove("smi-on"); }, 11000);
   }
   function done() { html.classList.remove("smi-on"); clearTimeout(timer); }
 
