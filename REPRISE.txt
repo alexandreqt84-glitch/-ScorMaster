@@ -898,3 +898,5 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  [x] extras36.js : feu d'artifice allégé (moins de particules, 5 tirs, 6,5 s max, s'arrête si l'appli est en arrière-plan, rendu sans mode « lighter »), moins de confettis.
  [x] core.js / sw.js (2.74.0-pwa137) / index.html / extras3.js.
  Si ça gèle encore : essayer Paramètres > Fluidité > « Toujours fluide » ; envoyer dans quel écran ça gèle.
+
+=== v2.74.1 : intro de lancement remise à sa durée d'origine (~6,5 s), toujours allégée (extras38.js : vitesse x1, fermeture auto à 6,6 s, sécurité 9 s) ===

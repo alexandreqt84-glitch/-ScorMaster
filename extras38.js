@@ -1,7 +1,7 @@
 // ScoreMaster v2.74.0 — ANIMATION DE LANCEMENT PLUS LÉGÈRE (APK) : plus de gel ni de saccades.
 // L'animation est créée par apk-pont.js ; ici on l'allège sans toucher au workflow :
 //  - l'appli en dessous est masquée pendant l'intro (rien d'autre à dessiner),
-//  - la timeline est accélérée (≈ 4 s au lieu de 6,2 s) et se ferme toute seule,
+//  - la timeline garde sa durée d'origine (≈ 6,5 s) et se ferme toute seule,
 //  - les décors coûteux (étoiles, symboles, rayons) sont retirés,
 //  - elle est sautée si « Fond et effets animés » est coupé, en mode éco, ou si l'appareil est lent.
 (function () {
@@ -18,12 +18,12 @@
     if (skip) o.classList.add("liteout");
     // accélère toutes les animations de l'intro (2 images pour que le navigateur les ait créées)
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      try { if (o.getAnimations) o.getAnimations({ subtree: true }).forEach(a => { try { a.playbackRate = skip ? 4 : 1.45; } catch (e) {} }); } catch (e) {}
+      try { if (o.getAnimations) o.getAnimations({ subtree: true }).forEach(a => { try { a.playbackRate = skip ? 4 : 1; } catch (e) {} }); } catch (e) {}
     }));
     clearTimeout(timer);
-    timer = setTimeout(() => { try { o.click(); } catch (e) {} }, skip ? 450 : 4300);
+    timer = setTimeout(() => { try { o.click(); } catch (e) {} }, skip ? 450 : 6600);
     // sécurité : si elle traîne, on force la sortie et on libère l'appli
-    setTimeout(() => { try { o.click(); } catch (e) {} html.classList.remove("smi-on"); }, 7000);
+    setTimeout(() => { try { o.click(); } catch (e) {} html.classList.remove("smi-on"); }, 9000);
   }
   function done() { html.classList.remove("smi-on"); clearTimeout(timer); }
 
