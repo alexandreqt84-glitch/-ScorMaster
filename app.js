@@ -590,7 +590,7 @@ const PAGES = {
     <section class="card"><h2>Tous les joueurs</h2>${chipRow(SORTS, "sort", S.sort)}<div class="list">${st.map((s, k) => `<a class="pl lnk ${k === 0 ? "king" : ""}${isMe(s.nom) ? " me" : ""}" style="--k:${k}" href="${pHref(s.nom)}">
         <span class="pos">${["🥇", "🥈", "🥉"][k] || k + 1}</span>${face(s.nom)}<span class="who"><b>${E(s.nom)}${byPg[0] === s ? " 👑" : ""}</b><small>${s.niveau.emoji} ${s.niveau.nom}${typeof Aventure !== "undefined" ? Aventure.tag(s.nom) : ""}</small></span><em>${val(s)}</em></a>`).join("")
         || `<p class="empty">Termine une partie pour voir le classement.</p>`}</div></section>
-    <section class="card nav"><a href="#/classement/defi"><i>⚔️</i><span>Ton défi<small>Où tu en es face au roi</small></span><u>›</u></a><a href="#/parjeu"><i>🎮</i><span>Classement par jeu</span><u>›</u></a><a href="#/joueurs"><i>👥</i><span>Tous les profils</span><u>›</u></a></section>`;
+    <section class="card nav"><a href="#/defis"><i>🤝</i><span>Défis entre amis<small>Duels, gages et rivalités</small></span><u>›</u></a><a href="#/classement/defi"><i>⚔️</i><span>Ton défi<small>Où tu en es face au roi</small></span><u>›</u></a><a href="#/parjeu"><i>🎮</i><span>Classement par jeu</span><u>›</u></a><a href="#/joueurs"><i>👥</i><span>Tous les profils</span><u>›</u></a></section>`;
   },
 
   profil: () => {
@@ -655,7 +655,7 @@ async function render() {
   const lg = document.querySelector(".logo>span"); if (lg) lg.textContent = MODES[mode].emoji;
   const tg = document.querySelector(".tag .mtag"); if (tg) tg.textContent = MODES[mode].emoji + " " + MODES[mode].nom;
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = mode === "autres" ? "#040a16" : "#12060b";
-  const tab = { "": "", partie: "", jouer: "nouvelle", fin: "classement", jeux: "plus", historique: "plus", stats: "plus", succes: "plus", parametres: "plus", aide: "plus", compte: "plus", general: "classement", joueur: "classement", joueurs: "classement", jeu: "classement", parjeu: "classement" }[page] ?? (window.TABMAP && window.TABMAP[page]) ?? page;
+  const tab = { "": "", partie: "", jouer: "nouvelle", fin: "classement", jeux: "plus", historique: "plus", stats: "plus", succes: "plus", parametres: "plus", aide: "plus", compte: "plus", general: "classement", defis: "classement", joueur: "classement", joueurs: "classement", jeu: "classement", parjeu: "classement" }[page] ?? (window.TABMAP && window.TABMAP[page]) ?? page;
   document.querySelectorAll("#tabs a").forEach(t => t.classList.toggle("on", t.dataset.p === tab));
   document.body.dataset.theme = { classement: "or", fin: "or", succes: "or", profil: "emeraude", historique: "braise", stats: "emeraude", parametres: "acier", aide: "acier", plus: "acier", compte: "acier", general: "or", joueur: "emeraude", joueurs: "or", jeu: "or", parjeu: "or" }[page] || "";
   const needs = NEED.includes(page);

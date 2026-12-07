@@ -917,3 +917,21 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  Bugs corriges pendant les tests : collision de classe CSS .bar (overlay ecrase a 12 px), ancienne regle smi-on qui masquait la nouvelle intro, keyframes du bouton Passer manquants.
  Qualite adaptative : si < 33 images/s, moins d'etoiles et resolution 1x.
  Fichiers : extras39.js (nouveau), extras38.js, design4.css, app.js, index.html, sw.js (2.75.0-pwa143), core.js, extras3.js.
+
+
+=== v2.76.0 : intro amelioree (extras39.js + design4.css) ===
+ + nebuleuse animee en fond (CSS, leger), nombres de score (+10, +250...) qui montent, jetons de poker en orbite (8 objets), secousse de camera au flash, vague qui parcourt les lettres une fois formees, rayons de lumiere derriere l'icone, 4 feux d'artifice sonores + pluie de confettis dores, saut hyperespace a la sortie. Qualite adaptative reduit les effets si lent.
+
+
+=== v2.77.0 : intro encore plus spectaculaire + style de l'intro dans toutes les pages ===
+ Intro (extras39.js) : tunnel d'anneaux neon au depart, etoiles filantes, eclairs entre les objets pendant l'effondrement, pulse de zoom camera au boom, aurores ondulantes derriere le texte, projecteur sur le podium.
+ Toutes les pages (extras40.js + design4.css) : nebuleuse vivante en fond, poussiere d'etoiles + etoiles filantes (canvas leger ~30 img/s), ondulation + etincelles au toucher des boutons, eclair qui balaie le haut de l'ecran a chaque page, reflet qui traverse les gros boutons, filet lumineux sous les titres, halo de l'onglet actif.
+ Securites : coupe si « Fond et effets animes » est desactive, mode eco, intro en cours ou appli en arriere-plan ; mesure la vraie cadence (si < 24 images/s : moins de particules, puis arret).
+ Note tests : en navigateur sans GPU l'auto-eco se declenche ; tests faits avec sm_eco=off.
+
+
+=== v2.78.0 : DEFIS ENTRE AMIS (extras41.js) ===
+ Page #/defis : duels (adversaire, jeu, « premier a N victoires » ou « meilleur sur N parties », duree 3 j/1 sem/1 mois/sans limite, gage). Suivi automatique a partir des parties finies jouees ENSEMBLE sur ce telephone (apres la creation du duel). Fin : celebration (ecran « Duel gagne ! ») ou message + revanche. Envoi par message (Share Android / copie) avec un code SMD1.… que l'ami colle dans « Accepter un defi » (duel miroir sur son telephone). Rivalites (bilan global vs chaque ami), historique des duels, bouton Revanche.
+ Entrees : accueil (carte), Classement (menu), fin de partie (etat des duels des joueurs). Rappel 24 h/jour J a 10 h avant l'echeance (extras35 : ids 42001-42005, si Rappels actives).
+ Stockage : localStorage « sm_duels » (sur le telephone ; pas de synchro serveur, pas besoin de SQL). Limite : chaque ami a son propre duel local ; les deux comptent les parties enregistrees sur leur appareil.
+ Fichiers : extras41.js (nouveau), extras35.js, app.js, design4.css, index.html, sw.js (2.78.0-pwa146), core.js, extras3.js.

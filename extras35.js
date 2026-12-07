@@ -6,7 +6,7 @@ window.SMRappel = (() => {
   const native = () => !!LN();
   const on = () => !!Core.opt("rappel");
   const hour = () => { const h = Number(Core.get("opt.rappelh", 19)); return h >= 0 && h <= 23 ? h : 19; };
-  const IDS = [41001, 41002, 41003, 41004, 41005, 41006];
+  const IDS = [41001, 41002, 41003, 41004, 41005, 41006, 42001, 42002, 42003, 42004, 42005];
   const ls = { g: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, s: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const timers = [];
   const note = () => (typeof S !== "undefined" && S.page) ? 1 : 0;
@@ -85,6 +85,8 @@ window.SMRappel = (() => {
         if (d.getTime() > now + 60e3) out.push([IDS[4], d, "🔥 Ta série est en danger", `${m.st.serie} victoires d'affilée : une partie aujourd'hui pour la prolonger ?`]);
       }
     } catch (e) {}
+    // duels : dernier jour à 10 h
+    try { if (window.Defis) Defis.deadlines().forEach(([k, d, t, x]) => out.push([42001 + k, d, t, x])); } catch (e) {}
     // résumé de la semaine : dimanche à 18 h
     if (Core.opt("rappel_sem")) { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(18, 0, 0, 0); if (d.getTime() <= now + 60e3) d.setDate(d.getDate() + 7); const [t, x] = semaineText(); out.push([IDS[5], d, t, x]); }
     return out;
