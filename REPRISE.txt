@@ -970,3 +970,18 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  TESTE : salon-test.js 33 verifications OK (nouveaux : ecran partage classement + QR + code, lien copie, gagnant a la fin, bandeau hors-ligne), aucune erreur JS. NON teste : vraie TV / Chromecast / AirPlay (on ouvre le lien dans le navigateur de la TV ou on duplique l'ecran du PC), plein ecran sur iOS (non supporte par Safari iPhone).
  CHOIX DE L'UTILISATEUR (QCM) : priorite = jeux jouables dans l'appli ; gene dans l'APK = lenteurs/bugs, pas assez de jeux, pas de notifications/hors-ligne ; nouveaute souhaitee = mode TV/ecran partage (FAIT ici). RESTE A FAIRE : (1) mesurer et accelerer le demarrage de l'APK (plus de 40 scripts charges au lancement) ; (2) ajouter des jeux jouables (voir play-*.js) ; (3) notifications hors appli (necessite un plugin natif cote APK ; les notifications actuelles ne marchent que appli ouverte).
  A FAIRE : renvoyer sur GitHub extras44.js (nouveau), extras42.js, index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
+
+
+=== v2.83.0 : 6 NOUVEAUX JEUX JOUABLES (play-nouveaux.js) ===
+ Choix de l'utilisateur (QCM) : priorite = nouveaux jeux jouables ; cartes + des + quiz + solos rapides ; mise a jour moyenne. Etat avant : 25 jeux jouables, un seul jeu de cartes (Blackjack).
+ AJOUTS (charge apres play-jeux4.js, dans index.html et sw.js ; utilise G, shuffle, pick, rnd, timer, later, keys, beep, SOLO de play-solo.js ; meme contexte c = {box, players, solo, onStop, best, end}) :
+  🔟 Sept et demi (CARTES, 1-6 joueurs contre la banque, 5 manches ; entree catalogue existante de cat-ajouts3.js rendue jouable) : figures = 0,5 ; la banque pioche < 5,5 ; egalite = banque ; 7,5 pile = 2 points.
+  🃏 Plus haut ou plus bas (CARTES, solo, id hilo-cartes) : serie ; egalite = on continue ; record enregistre.
+  📦 Fermer la boite (DES, 1-4 joueurs, id fermer-boite, low) : tuiles 1-9, 2 des (1 seul des quand 7-8-9 fermes), seul = 3 boites, a plusieurs = 2 boites chacun ; « Fermer » inactif sans la bonne somme ; plus de combinaison detectee automatiquement.
+  🎓 Culture generale (QUIZ, 1-6 joueurs, id culture-g, cat Ambiance) : 50 questions (5 themes x 10, 4 reponses, verifiees : pas de doublon), 15 s par question, choix du theme, questions alternees entre joueurs (seul : 10 ; a plusieurs : 5 chacun).
+  ➗ Calcul eclair (SOLO rapide) : 60 s, additions/soustractions/multiplications de plus en plus dures, pave numerique + clavier.
+  🐹 Tape-taupe (SOLO rapide) : 30 s, taupes de plus en plus vite.
+ Couleurs neutres (rgba(127,127,127,...)) pour rester lisibles en theme clair ET sombre. Versions : core.js 2.83.0, extras3.js, sw.js 2.83.0-pwa151.
+ TESTE : jeux-test.js (Playwright, horloge simulee, bots qui jouent vraiment) 19 verifications OK : catalogue, parties completes de chaque jeu, fin a 60 s / 30 s, temps ecoule du quiz, record enregistre, aucune erreur JS ; salon-test.js toujours OK (33). NON teste : sur vrai telephone (toucher, vibration), equilibrage (difficulte de la taupe, force de la banque au sept et demi), jeux dans l'APK.
+ IDEES SUIVANTES : Bataille / Pouilleux contre l'ordinateur, Dix mille (des), plus de questions de quiz (aujourd'hui 50), classement des records, mode « jeu a plusieurs telephones » pour le quiz via le salon.
+ A FAIRE : renvoyer sur GitHub play-nouveaux.js (nouveau), index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois.
