@@ -90,7 +90,7 @@ const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?
   // ---------- page « rejoindre » + code inconnu + accueil
   const J = await mk('join'); await J.goto(base + '#/salon'); await W(1500); t = await txt(J); ok(t.includes('rejoindre un salon') && !!(await J.$('#salcode')), 'page « Rejoindre un salon »');
   await J.fill('#salcode', 'zzzzzz'); await J.click('[data-a=saljoin]'); await W(2500); t = await txt(J); ok(t.includes('fermé ou n\'existe pas'), 'code inconnu : message clair');
-  await J.evaluate(() => { location.hash = '#/' }); await W(800); t = await txt(J); ok(t.includes('rejoindre un salon'), 'accueil : carte « Rejoindre un salon »'); await J.screenshot({ path: '/home/claude/out/shot-accueil.png' });
+  await J.evaluate(() => { location.hash = '#/' }); await W(800); t = await txt(J); ok(t.includes('entre amis') && !!(await J.$('#root .shortg a[href="#/salon"]')), 'accueil : raccourci « Salon » dans la carte Entre amis'); await J.screenshot({ path: '/home/claude/out/shot-accueil.png' });
   // ---------- ouverture directe du lien sans tutoriel, hôte fermant le salon
   console.log('appels serveur:', log.length, ' erreurs JS:', errs); ok(errs.length === 0, 'aucune erreur JS'); console.log(bad ? bad + ' ÉCHEC(S)' : 'TOUT EST OK'); await b.close(); srv.close();
 });
