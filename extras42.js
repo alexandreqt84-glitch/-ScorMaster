@@ -19,7 +19,8 @@
   const typ = () => { try { return typeof typing === "function" && typing(); } catch (e) { return false; } };
   const toast = t => { try { FX.toast(t); } catch (e) {} };
   const sig = x => JSON.stringify(x == null ? null : x);
-  const snap = (p, fini) => ({ jeu: p.jeu, emoji: p.emoji, joueurs: p.joueurs, manches: p.manches, target: p.target || 0, low: !!p.low, ...(fini ? { fini: true } : {}) });
+  const snap = (p, fini, quiz) => ({ jeu: p.jeu, emoji: p.emoji, joueurs: p.joueurs, manches: p.manches, target: p.target || 0, low: !!p.low, ...(fini ? { fini: true } : {}), ...(quiz ? { quiz } : {}) });
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const totals = d => d.joueurs.map((_, i) => d.manches.reduce((s, m) => s + (Number(m[i]) || 0), 0));
   const errText = e => /Could not find|42883|PGRST202|schema cache/i.test(String(e && e.message)) ? "Le salon n'est pas encore installé : colle supabase-salon.sql dans Supabase (SQL Editor > Run)."
     : /busy/.test(String(e && e.message)) ? "Trop de salons créés en ce moment, réessaie dans une minute." : "Connexion impossible pour le moment.";
@@ -59,7 +60,7 @@
   function hostGone(msg) { jset(KH, null); hv = null; herr = msg || ""; }
 
   async function hostFinish(h) {
-    const p = S.last, d = snap(p, true);
+    const p = S.last, d = snap(p, true, h.quiz);
     let r = await rpc("salon_host", { p_code: h.code, p_key: h.key, p_data: d, p_base: h.ver });
     if (r && r.conflict) r = await rpc("salon_host", { p_code: h.code, p_key: h.key, p_data: d, p_base: r.ver });
     jset(KH, null); hv = null; toast("👥 Salon terminé : les joueurs voient le classement final");
@@ -83,15 +84,15 @@
         hv = await rpc("salon_get", { p_code: h.code });
         if (!hv) { hostGone("Le salon a expiré (12 h). Crée-en un nouveau."); break; }
         const local = sig(c.manches), base = sig(h.base);
-        if (local !== base) {                                         // l'hôte a changé quelque chose : on envoie
-          const r = await rpc("salon_host", { p_code: h.code, p_key: h.key, p_data: snap(c), p_base: h.ver });
+        if (local !== base || h.dirty) {                              // l'hôte a changé quelque chose (ou lancé / arrêté un quiz) : on envoie
+          const r = await rpc("salon_host", { p_code: h.code, p_key: h.key, p_data: snap(c, false, h.quiz), p_base: h.ver });
           if (r && r.error) { hostGone("Le salon n'existe plus."); break; }
           if (r && r.conflict) {                                      // un joueur a validé une manche entre-temps : on fusionne
             const sm = r.data.manches, B = h.base || [], L = c.manches;
             const ext = L.length > B.length && sig(L.slice(0, B.length)) === sig(B) ? L.slice(B.length) : [];
             c.manches = sm.concat(ext); Core.setCurrent(c, Core.mode());
             h.ver = r.ver; h.base = sm; jset(KH, h); hv = r; hdraw = true; hagain = true;
-          } else { h.ver = r.ver; h.base = c.manches; jset(KH, h); hv = r; }
+          } else { h.ver = r.ver; h.base = c.manches; delete h.dirty; jset(KH, h); hv = r; }
         } else if (hv.ver !== h.ver) {                                // les joueurs ont validé une manche : on la récupère
           const n0 = c.manches.length;
           c.manches = hv.data.manches; Core.setCurrent(c, Core.mode());
@@ -111,6 +112,23 @@
     if (el) { const h = hostInner(); if (el.__h !== h) { el.innerHTML = h; el.__h = h; } }
   }
 
+  // ----- quiz en direct : l'hôte lance, chaque joueur répond sur son téléphone (la manche = la question, 1 point par bonne réponse)
+  let hquizMenu = false;
+  function quizHost(h, rn) {
+    const bank = window.SMQuizBank; if (!Array.isArray(bank) || !bank.length) return "";
+    if (h.quiz) { const n = h.quiz.list.length, k = rn - h.quiz.start; return `<div class="salq" style="text-align:left"><h3 style="margin:12px 0 4px">🎓 Quiz en direct</h3><p><small>${k > n ? "🏁 Quiz terminé ! Termine la partie pour enregistrer le classement." : "Question " + k + "/" + n + " · chrono " + h.quiz.t + " s"}</small></p><div class="salbtns"><a class="btn" href="#/salon/${E(h.code)}">🙋 Répondre depuis ce téléphone</a><button class="btn" data-a="salonquizstop">⏹️ Arrêter le quiz</button></div></div>`; }
+    if (hquizMenu) { const cats = [...new Set(bank.map(q => q[0]))]; return `<div class="salq" style="text-align:left"><h3 style="margin:12px 0 4px">🎓 Choisis un thème (10 questions)</h3><div class="salbtns"><button class="btn main" data-a="salonquizgo" data-v="">🎲 Tout mélangé</button>${cats.map((x, i) => `<button class="btn" data-a="salonquizgo" data-v="${i + 1}">${E(x)}</button>`).join("")}</div></div>`; }
+    return `<div class="salbtns" style="margin-top:8px"><button class="btn" data-a="salonquiz">🎓 Lancer un quiz en direct</button></div>`;
+  }
+  ACTIONS.salonquiz = () => { hquizMenu = true; paintHost(); };
+  ACTIONS.salonquizgo = async v => {
+    const h = getH(), c = cur(), bank = window.SMQuizBank; if (!h || !c || !bank) return;
+    const cats = [...new Set(bank.map(q => q[0]))], cat = v ? cats[Number(v) - 1] : null, pool = shuf(bank.filter(q => !cat || q[0] === cat)).slice(0, 10);
+    h.quiz = { start: c.manches.length, t: 15, list: pool.map(q => { const a = shuf([q[2], q[3], q[4], q[5]]); return { q: q[1], t: q[0], a, ok: a.indexOf(q[2]) }; }) }; h.dirty = true; jset(KH, h); hquizMenu = false; paintHost(); hostTick();
+    toast("🎓 Quiz lancé : les joueurs voient la première question");
+  };
+  ACTIONS.salonquizstop = () => { const h = getH(); if (!h) return; delete h.quiz; h.dirty = true; jset(KH, h); hquizMenu = false; paintHost(); hostTick(); };
+
   function hostInner() {
     const h = getH(), c = cur();
     const err = herr ? `<p class="alert">${E(herr)}</p>` : "";
@@ -123,7 +141,8 @@
     return `<h2>👥 Salon en cours</h2><p><small>Les joueurs scannent le QR code ou tapent ce code dans « Rejoindre un salon » :</small></p>
       <div class="salcode">${E(h.code)}</div>${q ? `<div class="salq">${q}</div>` : ""}<p><small>${E(link(h.code))}</small></p>
       <div class="salbtns"><button class="btn main" data-a="salonshare">🔗 Envoyer le code / le lien</button></div>
-      <h3 style="margin:14px 0 4px">Manche ${rn} : ${got}/${d.joueurs.length} score${got > 1 ? "s" : ""} reçu${got > 1 ? "s" : ""}</h3>${rows}
+      ${quizHost(h, rn)}
+      <h3 style="margin:14px 0 4px">${h.quiz ? "Question" : "Manche"} ${rn - (h.quiz ? h.quiz.start : 0)} : ${got}/${d.joueurs.length} score${got > 1 ? "s" : ""} reçu${got > 1 ? "s" : ""}</h3>${rows}
       <p><small>🟢 = connecté. Quand tout le monde a envoyé, la manche est ajoutée toute seule.</small></p>
       ${got ? `<button class="btn main" data-a="salonforce">✅ Valider la manche maintenant</button>` : ""}${err}
       <details id="salHopt" ${hopt ? "open" : ""}><summary><small>⚙️ Plus d'options</small></summary><div class="salbtns" style="margin-top:8px"><button class="btn" data-a="salontv">📺 Écran partagé (TV / PC)</button>${got ? `<button class="btn" data-a="salonfill">📥 Reprendre les scores dans le formulaire</button>` : ""}<button class="btn danger" data-a="salonstop">⏹️ Fermer le salon</button></div></details>`;
@@ -203,7 +222,7 @@
   // =====================================================================
   //  JOUEUR : rejoint par code / QR, choisit sa place, envoie son score
   // =====================================================================
-  const V = { code: "", seat: null, d: null, pend: {}, joined: {}, now: 0, state: "load", sig: "", val: "", timer: 0, busy: false, dirty: false, last: 0, fast: 0, out: null, opt: false };
+  const V = { code: "", seat: null, d: null, pend: {}, joined: {}, now: 0, state: "load", sig: "", val: "", timer: 0, busy: false, dirty: false, last: 0, fast: 0, out: null, opt: false, qs: {}, qSent: {} };
   const mySeatOnline = () => onlineSet({ now: V.now, joined: V.joined });
 
   function applyView(x) {
@@ -225,8 +244,15 @@
       toast(r && r.stale ? "⚠️ La manche avait changé, renvoie ton score" : "✅ Score envoyé"); V.sig = ""; applyView(r);
     } catch (e) {}
   }
+  function quizTick() {                                              // chrono de 15 s : sans réponse, la question compte 0
+    const d = V.d, qz = d && d.quiz; if (!qz || d.fini || V.seat === null || V.seat < 0) return;
+    const qi = d.manches.length - qz.start; if (qi < 0 || qi >= qz.list.length) return; if (V.qs[qi] === undefined) V.qs[qi] = Date.now();
+    const left = Math.max(0, qz.t - Math.floor((Date.now() - V.qs[qi]) / 1000)), el = document.getElementById("qtimer"); if (el) el.textContent = "⏳ " + left;
+    if (left <= 0 && !V.qSent[qi] && V.pend[V.seat] === undefined && !V.out) { V.qSent[qi] = true; toast("⏰ Temps écoulé !"); sendScore(V.seat, 0); }
+  }
   async function gpoll(force) {
     if (!/^#\/salon\/[A-Za-z0-9]{6}/.test(location.hash)) { clearInterval(V.timer); V.timer = 0; freeAwake(); return; }
+    try { quizTick(); } catch (e) {}
     if (V.busy || document.hidden) return;
     if (force !== true && Date.now() - V.last < (Date.now() < V.fast ? 900 : 2500)) return;
     V.busy = true; V.last = Date.now();
@@ -247,7 +273,7 @@
     const head = `<a class="back" href="#/">← Accueil</a>`;
     const code = (location.hash.split("/")[2] || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     if (code.length !== 6) { return joinPage(head); }
-    if (code !== V.code) { V.code = code; V.d = null; V.sig = ""; V.state = "load"; V.val = ""; V.pend = {}; V.joined = {}; V.out = null; const g = jget(KG); V.seat = g && g.code === code ? g.seat : null; }
+    if (code !== V.code) { V.code = code; V.d = null; V.sig = ""; V.state = "load"; V.val = ""; V.pend = {}; V.joined = {}; V.out = null; V.qs = {}; V.qSent = {}; const g = jget(KG); V.seat = g && g.code === code ? g.seat : null; }
     keepAwake();
     if (!V.timer) { V.timer = setInterval(gpoll, 600); gpoll(true); }
     const d = V.d;
@@ -259,9 +285,17 @@
       <button class="btn" data-a="salonseat" data-v="-1">👀 Je regarde seulement</button></div></section>`;
     const t = totals(d), o = t.map((_, i) => i).sort((a, b) => d.low ? t[a] - t[b] : t[b] - t[a]), rn = d.manches.length + 1, me = V.seat >= 0 ? d.joueurs[V.seat] : null;
     const mine = V.seat >= 0 ? V.pend[V.seat] : undefined;
-    const rank = `<section class="card"><h1>${E(d.emoji || "🎲")} ${E(d.jeu)}</h1><p><small>👥 Salon ${E(code)} · ${d.fini ? "partie terminée" : "manche " + rn}${d.target ? " · objectif " + d.target : ""} · ${me ? "tu es <b>" + E(me) + "</b>" : "spectateur"}</small></p>
+    const rank = `<section class="card"><h1>${E(d.emoji || "🎲")} ${E(d.jeu)}</h1><p><small>👥 Salon ${E(code)} · ${d.fini ? "partie terminée" : (d.quiz ? "question " + (rn - d.quiz.start) : "manche " + rn)}${d.target ? " · objectif " + d.target : ""} · ${me ? "tu es <b>" + E(me) + "</b>" : "spectateur"}</small></p>
       ${o.map((i, k) => `<div class="salr"><span>${["🥇", "🥈", "🥉"][k] || k + 1}</span><b>${E(d.joueurs[i])}${on.includes(i) ? " 🟢" : ""}</b><em>${t[i]}</em></div>`).join("")}</section>`;
-    const entry = d.fini ? `<section class="card"><h2>🏁 Partie terminée</h2><p>${(() => { const b = o.filter(i => t[i] === t[o[0]]); return "🏆 <b>" + b.map(i => E(d.joueurs[i])).join(" et ") + "</b> " + (b.length > 1 ? "gagnent" : "gagne") + " avec " + t[o[0]] + " points."; })()} Merci d'avoir joué !</p></section>`
+    const qz = d.quiz && !d.fini ? d.quiz : null, qi = qz ? d.manches.length - qz.start : -1;
+    const quizCard = !qz ? "" : qi >= qz.list.length ? `<section class="card"><h2>🏁 Quiz terminé !</h2><p>Bravo à tous ! Le classement est affiché ci-dessus. L'hôte peut maintenant terminer la partie.</p></section>` : (() => {
+      const Q = qz.list[qi], ans = V.seat >= 0 && mine !== undefined, prev = qi > 0 ? qz.list[qi - 1] : null, pp = prev && V.seat >= 0 ? Number(d.manches[d.manches.length - 1][V.seat]) : null;
+      return (prev ? `<section class="card"><p><small>Question précédente : bonne réponse <b>${E(prev.a[prev.ok])}</b>${pp === null ? "" : pp > 0 ? " · ✅ +1 pour toi" : " · ❌ 0 pour toi"}</small></p></section>` : "") +
+        `<section class="card"><h2>🎓 Question ${qi + 1}/${qz.list.length}</h2><p class="muted">${E(Q.t)} · <b id="qtimer">⏳ ${qz.t}</b></p><p class="big">${E(Q.q)}</p>
+        ${Q.a.map((a, i) => `<button class="nvopt" data-a="salonqans" data-v="${i}" ${ans || V.seat < 0 ? "disabled" : ""}>${"ABCD"[i]}. ${E(a)}</button>`).join("")}
+        ${V.seat < 0 ? `<p><small>👀 Tu regardes seulement.</small></p>` : ans ? `<p class="big">✅ Réponse envoyée</p><p><small>En attente de : ${d.joueurs.filter((_, i) => V.pend[i] === undefined).map(E).join(", ") || "personne"}.</small></p>` : V.out ? `<p><small>📶 Pas de réseau : ta réponse sera renvoyée toute seule.</small></p>` : ""}</section>`;
+    })();
+    const entry = qz && V.seat !== null ? quizCard : d.fini ? `<section class="card"><h2>🏁 Partie terminée</h2><p>${(() => { const b = o.filter(i => t[i] === t[o[0]]); return "🏆 <b>" + b.map(i => E(d.joueurs[i])).join(" et ") + "</b> " + (b.length > 1 ? "gagnent" : "gagne") + " avec " + t[o[0]] + " points."; })()} Merci d'avoir joué !</p></section>`
       : V.seat < 0 ? "" : `<section class="card"><h2>✍️ Manche ${rn}</h2>
         ${d.joueurs.map((n, i) => `<div class="salr"><span>${V.pend[i] !== undefined ? "✅" : "⏳"}</span><b>${E(n)}</b><em>${V.pend[i] !== undefined ? E(String(V.pend[i])) : ""}</em></div>`).join("")}
         <p><small>${V.out ? "📶 Pas de réseau : ton score sera renvoyé tout seul." : mine !== undefined ? "Ton score est envoyé. En attente de : " + (d.joueurs.filter((_, i) => V.pend[i] === undefined).map(E).join(", ") || "personne") + "." : "Entre ton score pour cette manche."}</small></p>
@@ -270,7 +304,7 @@
         ${mine !== undefined ? `<button class="btn" data-a="salonundo">↩️ Retirer mon score</button>` : ""}</section>`;
     const tbl = d.manches.length ? `<section class="card"><h2>📋 Manches</h2><div class="scroll"><table class="tbl"><thead><tr><th>#</th>${d.joueurs.map(n => `<th>${E(n)}</th>`).join("")}</tr></thead>
       <tbody>${d.manches.map((m, r) => `<tr><th>${r + 1}</th>${m.map(x => `<td>${E(String(x))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : "";
-    return `${head}${rank}${entry}${tbl}<section class="card"><details id="salOpt" ${V.opt ? "open" : ""}><summary><small>⚙️ Options</small></summary><div class="salbtns" style="margin-top:8px"><button class="btn" data-a="salonchange">🔄 Changer de joueur</button><button class="btn danger" data-a="salonleave">🚪 Quitter le salon</button></div></details></section>`;
+    return `${head}${qz && V.seat !== null ? entry + rank : rank + entry}${tbl}<section class="card"><details id="salOpt" ${V.opt ? "open" : ""}><summary><small>⚙️ Options</small></summary><div class="salbtns" style="margin-top:8px"><button class="btn" data-a="salonchange">🔄 Changer de joueur</button><button class="btn danger" data-a="salonleave">🚪 Quitter le salon</button></div></details></section>`;
   };
 
   ACTIONS.salonseat = v => { const s = Number(v); jset(KG, { code: V.code, seat: s }); V.seat = s; V.sig = ""; gpoll(true); draw(); };
@@ -281,6 +315,9 @@
     const i = document.getElementById("sv"), raw = (i ? i.value : "").trim().replace(",", "."), v = Number(raw);
     if (raw === "" || raw === "-" || !isFinite(v) || Math.abs(v) > 100000) return toast("Entre un nombre");
     const sel = document.getElementById("sw"), seat = sel && sel.value !== "" ? Number(sel.value) : V.seat;
+    return sendScore(seat, v);
+  };
+  async function sendScore(seat, v) {
     if (!V.d || V.d.fini) return;
     try {
       const r = await rpc("salon_score", { p_code: V.code, p_seat: seat, p_val: v, p_round: V.d.manches.length });
@@ -288,6 +325,10 @@
       V.val = ""; V.out = null; V.fast = Date.now() + 15000; applyView(r); V.sig = ""; draw();
       toast(r && r.stale ? "⚠️ La manche vient de changer, renvoie ton score" : "✅ Score envoyé");
     } catch (e) { V.out = { seat, v, round: V.d.manches.length }; V.val = ""; V.sig = ""; draw(); toast("📶 Pas de réseau : ton score sera renvoyé tout seul"); }
+  }
+  ACTIONS.salonqans = v => {                                         // réponse au quiz : 1 point si c'est la bonne (calculé sur ton téléphone)
+    const d = V.d, qz = d && d.quiz; if (!qz || d.fini || V.seat < 0) return; const qi = d.manches.length - qz.start, Q = qz.list[qi]; if (!Q || V.pend[V.seat] !== undefined) return;
+    V.qSent[qi] = true; sendScore(V.seat, Number(v) === Q.ok ? 1 : 0);
   };
   ACTIONS.salonundo = async () => {
     if (!V.d || V.seat < 0) return;

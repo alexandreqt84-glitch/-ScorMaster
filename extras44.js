@@ -39,10 +39,13 @@
     const t = d.joueurs.map((_, i) => d.manches.reduce((s, m) => s + (Number(m[i]) || 0), 0));
     const o = t.map((_, i) => i).sort((a, b) => d.low ? t[a] - t[b] : t[b] - t[a]);
     const last = d.manches.length ? d.manches[d.manches.length - 1] : null;
+    const qz = d.quiz && !d.fini ? d.quiz : null, qi = qz ? d.manches.length - qz.start : -1;
+    const quizHtml = !qz ? "" : qi >= qz.list.length ? `<h2>🏁 Quiz terminé !</h2>` : (() => { const Q = qz.list[qi], got = Object.keys(T.pend).length, prev = qi > 0 ? qz.list[qi - 1] : null;
+      return `${prev ? `<p><small>Question précédente : <b>${E(prev.a[prev.ok])}</b></small></p>` : ""}<h2>🎓 Question ${qi + 1}/${qz.list.length} · ${E(Q.t)}</h2><p class="big" style="font-size:clamp(22px,3.4vw,40px)">${E(Q.q)}</p>${Q.a.map((a, i) => `<div class="tvrow"><span>${"ABCD"[i]}</span><b>${E(a)}</b></div>`).join("")}<p><small>✅ ${got}/${d.joueurs.length} ont répondu</small></p>`; })();
     const best = o.filter(i => t[i] === t[o[0]]);
     return `${top}<section class="card tv tvr"><h1>${E(d.emoji || "🎲")} ${E(d.jeu)}</h1>
-      <p>${d.fini ? "🏁 Partie terminée" : "Manche " + (d.manches.length + 1)}${d.target ? " · objectif " + d.target + " pts" : ""}${d.low ? " · le plus petit gagne" : ""}</p>
-      ${d.fini ? `<h2>🏆 ${best.map(i => E(d.joueurs[i])).join(" et ")} ${best.length > 1 ? "gagnent" : "gagne"} avec ${t[o[0]]} points</h2>` : ""}
+      <p>${d.fini ? "🏁 Partie terminée" : d.quiz ? "🎓 Quiz en direct" : "Manche " + (d.manches.length + 1)}${d.target ? " · objectif " + d.target + " pts" : ""}${d.low ? " · le plus petit gagne" : ""}</p>
+      ${d.fini ? `<h2>🏆 ${best.map(i => E(d.joueurs[i])).join(" et ")} ${best.length > 1 ? "gagnent" : "gagne"} avec ${t[o[0]]} points</h2>` : ""}${quizHtml}
       <div class="tvgrid"><div>${o.map((i, k) => `<div class="tvrow ${k === 0 && d.manches.length ? "first" : ""}"><span>${medal(k)}</span><b>${E(d.joueurs[i])}${!d.fini ? ` <small>${T.pend[i] !== undefined ? "✅" : "⏳"}</small>` : ""}</b><em>${t[i]}</em></div>`).join("")}</div>
       ${d.fini ? "" : `<div class="tvj"><p>Rejoins la partie avec ton téléphone</p>${qr(link(code))}<div class="tvcode">${E(code)}</div></div>`}</div>
       ${last ? `<p><small>Dernière manche : ${d.joueurs.map((n, i) => E(n) + " " + E(String(last[i]))).join(" · ")}</small></p>` : ""}</section>

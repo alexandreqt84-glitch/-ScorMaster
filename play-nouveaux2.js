@@ -97,7 +97,7 @@
     return { pts, unused };
   };
   reg({ id: "dix-mille", min: 1, dp: 1,
-    rules: ["Lance 6 dés. Garde au moins un dé qui marque, puis relance les autres ou encaisse tes points du tour.", "Si tu ne marques rien : « Farkle » ! Tu perds tous les points du tour.", "Si les 6 dés marquent, tu relances les 6 (dés chauds)."],
+    rules: ["Lance 6 dés. Garde au moins un dé qui marque, puis relance les autres ou encaisse tes points du tour.", "Si tu ne marques rien : « Farkle » ! Tu perds tous les points du tour. L'ordinateur est plus prudent en facile, plus audacieux en difficile.", "Si les 6 dés marquent, tu relances les 6 (dés chauds)."],
     scoring: ["Un 1 = 100, un 5 = 50. Brelan : 1 → 1000, sinon valeur × 100 (4 dés identiques = ×2, 5 = ×4, 6 = ×8).", "Suite 1-2-3-4-5-6 ou trois paires = 1500.", "Objectif : 5000 points."], winner: ["Le premier à atteindre 5000 points."] }, c => {
     const H = c.players.length >= 2 ? c.players.slice(0, 4) : [c.players[0] || "Moi", "🤖 Ordinateur"], TARGET = 5000, scores = H.map(() => 0);
     let who = 0, turn = 0, dice = [], sel = [], phase = "roll", over = false, msg = "";
@@ -116,7 +116,8 @@
       if (over || phase !== "pick" || !bot()) return; sel = autoSel(dice); const p = valid(); show();
       later(c, () => {
         if (over || !bot()) return; const left = dice.length - sel.length, nt = turn + p;
-        if (!p) return; if (nt >= 450 || (left <= 2 && left > 0 && nt >= 300) || scores[who] + nt >= TARGET) { turn += p; bank(); } else keep(true);
+        if (!p) return; const lv = SMIA.level(), behind = Math.max(...scores.filter((_, i) => i !== who)) - scores[who] > 1500, thr = lv === 0 ? 300 : lv === 2 ? (behind ? 900 : 550) : 450;
+        if (nt >= thr || (left <= 2 && left > 0 && nt >= thr - 150) || scores[who] + nt >= TARGET) { turn += p; bank(); } else keep(true);
       }, 900);
     };
     const show = () => {
@@ -161,8 +162,8 @@
       if (over || phase !== "bid" || turn === 0) return; const d = dice[turn], U = total() - d.length, mine = f => d.filter(v => v === f || v === 1).length, ex = f => mine(f) + U / 3;
       if (!bid) { let bf = 2; for (let f = 2; f <= 6; f++) if (mine(f) > mine(bf) || (mine(f) === mine(bf) && rnd(2))) bf = f; return place(Math.max(1, Math.floor(ex(bf) * .8)), bf); }
       const cands = [2, 3, 4, 5, 6].map(f => ({ f, q: f > bid.f ? bid.q : bid.q + 1 })).filter(x => okRaise(x.q, x.f)).sort((a, b) => (a.q - ex(a.f)) - (b.q - ex(b.f)));
-      const risky = bid.q > ex(bid.f) + (rnd(100) < 25 ? 0.2 : 1.1);
-      if (risky || !cands.length || cands[0].q > ex(cands[0].f) + 1.6) return dudo();
+      const lv = SMIA.level(), margin = lv === 0 ? 1.9 : lv === 2 ? 0.7 : 1.1, risky = bid.q > ex(bid.f) + (rnd(100) < (lv === 0 ? 40 : 25) ? 0.2 : margin);
+      if (risky || !cands.length || cands[0].q > ex(cands[0].f) + (lv === 0 ? 2.4 : lv === 2 ? 1.1 : 1.6)) return dudo();
       place(cands[0].q, cands[0].f);
     };
     const faceHtml = (list, hl) => list.map(v => `<span class="nvd sm${hl && (v === hl || v === 1) ? " hit" : ""}">${v}</span>`).join("");

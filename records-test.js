@@ -25,7 +25,7 @@ const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?
   // classement trié : plus haut en premier (bataille = plus de cartes)
   ok(r && r.every((x, i) => i === 0 || r[i - 1].s >= x.s), 'records triés du meilleur au moins bon');
   // page
-  await go('#/records'); const t = (await pg.innerText('body')).toLowerCase(); ok(t.includes('plus haut ou plus bas') && t.includes('zoé') && t.includes('bataille') && t.includes('alice'), 'page records : jeux et joueurs listés');
+  await go('#/records'); const t = (await pg.evaluate(() => document.getElementById('root').textContent)).toLowerCase(); ok(t.includes('plus haut ou plus bas') && t.includes('zoé') && t.includes('bataille') && t.includes('alice'), 'page records : jeux et joueurs listés');
   ok(await pg.evaluate(() => typeof ACTIONS.recshare === 'function'), 'bouton « Défier un ami » disponible');
   await pg.evaluate(() => { window.__t = ''; Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); navigator.clipboard.writeText = async x => { window.__t = x; }; window.alert = () => {}; });
   await pg.evaluate(() => ACTIONS.recshare('hilo-cartes')); await pg.clock.runFor(200); const sh = await pg.evaluate(() => window.__t); ok(/Zoé a fait \d+ à Plus haut ou plus bas/.test(sh), 'défi : texte de partage ' + JSON.stringify(sh.split('\n')[0]));

@@ -4,6 +4,8 @@
 (function () {
   "use strict";
   if (!window.PLAY || typeof G !== "function") return;
+  // Niveau des ordinateurs (réglage Paramètres > Niveau des ordinateurs) : 0 facile, 1 normal, 2 difficile
+  window.SMIA = window.SMIA || { level: () => { try { const v = Number(Core.get("ia.level")); return v === 0 || v === 2 ? v : 1; } catch (e) { return 1; } }, names: ["Facile", "Normal", "Difficile"] };
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const reg = (meta, run) => {                                      // rend jouable une entrée du catalogue (cartes ou autres) ou la crée
     window.PLAY[meta.id] = run;
@@ -26,7 +28,7 @@
 
   // =============================================================== SEPT ET DEMI (cartes, 1 à 6 joueurs contre la banque)
   reg({ id: "sept-et-demi", min: 1, max: 6, dp: 2,
-    rules: ["Approche-toi de 7,5 sans le dépasser. Les cartes de 1 à 7 valent leur chiffre, les figures (valet, dame, roi) valent 0,5.", "À ton tour : « Carte » pour piocher, « Rester » pour t'arrêter. Au-dessus de 7,5, tu es éliminé pour la manche.", "Ensuite la banque joue : elle pioche tant qu'elle a moins de 5,5."],
+    rules: ["Approche-toi de 7,5 sans le dépasser. Les cartes de 1 à 7 valent leur chiffre, les figures (valet, dame, roi) valent 0,5.", "À ton tour : « Carte » pour piocher, « Rester » pour t'arrêter. Au-dessus de 7,5, tu es éliminé pour la manche.", "Ensuite la banque joue : elle pioche tant qu'elle a moins de 5,5 (selon le niveau des ordinateurs : 5 en facile ; en difficile elle tente de battre ton meilleur total)."],
     scoring: ["Battre la banque rapporte 1 point (2 points avec exactement 7,5). En cas d'égalité, la banque gagne.", "5 manches."], winner: ["Le plus de points après 5 manches."] }, c => {
     const P = c.players.slice(0, 6), n = P.length, ROUNDS = 5, pts = P.map(() => 0);
     const val = h => h.reduce((s, k) => s + (typeof k.r === "number" ? k.r : .5), 0);
@@ -36,7 +38,9 @@
     const startRound = () => { round++; deck = mk(); hands = P.map(() => [deck.pop()]); bank = [deck.pop()]; who = 0; phase = "play"; res = null; show(); };
     const nextWho = () => { who++; if (who >= n) return bankPlay(); show(); };
     const bankPlay = () => {
-      while (val(bank) < 5.5 && deck.length) bank.push(deck.pop());
+      const lv = SMIA.level(), live = hands.map(val).filter(v => v <= 7.5), best = live.length ? Math.max(...live) : 0;
+      // facile : la banque s'arrête dès 5 ; normal : 5,5 ; difficile : elle regarde le meilleur joueur et tente de le battre
+      while (deck.length && (lv === 0 ? val(bank) < 5 : lv === 2 ? val(bank) < Math.max(5.5, best) && val(bank) < 7.5 : val(bank) < 5.5)) bank.push(deck.pop());
       const bv = val(bank); res = hands.map((h, i) => { const v = val(h); if (v > 7.5) return 0; if (bv > 7.5 || v > bv) { const p = v === 7.5 ? 2 : 1; pts[i] += p; return p; } return 0; });
       phase = "result"; show();
     };
@@ -171,6 +175,7 @@
     ["⚽ Sport et nature", "Quelle couleur obtient-on en mélangeant du bleu et du jaune ?", "Le vert", "L'orange", "Le violet", "Le marron"],
     ["⚽ Sport et nature", "Roland-Garros est un tournoi de quel sport ?", "Le tennis", "Le golf", "Le badminton", "Le squash"]
   ];
+  window.SMQuizBank = Q;                                            // les questions supplémentaires (quiz-data2.js) s'ajoutent ici
   reg({ id: "culture-g", name: "Culture générale", emoji: "🎓", cat: "Ambiance", min: 1, max: 6, dp: 2, teams: false, quick: [], targets: [],
     rules: ["Des questions à choix multiples : 4 réponses, une seule est bonne. Tu as 15 secondes par question.", "Choisis un thème ou « Tout mélangé ». À plusieurs, les questions passent de joueur en joueur sur le même téléphone."],
     scoring: ["Une bonne réponse = 1 point.", "Seul : 10 questions. À plusieurs : 5 questions chacun (selon le thème)."], winner: ["Le plus de bonnes réponses."] }, c => {
