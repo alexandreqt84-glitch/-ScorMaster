@@ -1014,3 +1014,15 @@ Demande : améliorer Partie en cours, Fin de partie, Profil/Succès, Classements
  PIEGE POUR LES TESTS : theme2.css met content-visibility:auto sur les cartes #root>.card:nth-child(n+4) : innerText ne les voit pas hors ecran => lire document.getElementById('root').textContent.
  A FAIRE : renvoyer sur GitHub play-nouveaux3.js, quiz-data2.js, extras46.js (NOUVEAUX) + play-nouveaux.js, play-nouveaux2.js, extras42.js, extras44.js, index.html, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois. Versions : core.js 2.85.0, sw.js 2.85.0-pwa153.
  IDEES SUIVANTES : demarrage plus rapide de l'APK (45+ scripts), notifications natives, IA reglable aussi pour Blackjack/Puissance 4, quiz : manches « rapidite » (points bonus pour le plus rapide), plus de questions.
+
+
+=== v2.85.1 : CORRECTIF + EMBELLISSEMENT (demande : « fais que ce soit beau », capture d'ecran du telephone en mode sombre) ===
+ BUG CORRIGE : le lien « 🎨 Apparence et ordinateurs » de Parametres s'affichait en lien brut DANS la carte « Fluidite » (addLink inserait avant le DERNIER </section>). Maintenant insere dans la PREMIERE liste <section class="card nav"> (extras46.js, addLink). Parametres > Apparence et ordinateurs = vraie rubrique avec icone et chevron.
+ EMBELLISSEMENTS (verifies en capture, mode sombre, 360 px) :
+  - Records (extras45.js) : une carte par jeu avec tuile-icone degradee, champion, pastille du meilleur score, chevron a droite, lignes classees avec barres proportionnelles ; le premier jeu est deplie.
+  - Classement des amis (extras46.js) : PODIUM (2e - 1er - 3e) avec colonnes degradees, lignes avec barres de progression, medailles en points, face-a-face avec gros score et barre duel (couleurs d'accent).
+  - Apparence : niveau des ordinateurs en 3 grosses tuiles (😌 Facile / 🙂 Normal / 😈 Difficile) + description du niveau choisi ; palettes en pastilles.
+  - Accueil : la carte « Entre amis » remplit la largeur (3 tuiles egales).
+ PIEGE : mes classes CSS entraient en collision avec les themes (pod, pc, duel, vs, bar, rk, ico, pill existent deja). Toutes les classes d'extras45/46 sont maintenant prefixees (z...: zrk, zrn, zbar, zduel, zvs, zico, zpill, zmid, zrows, zda/zde/zdb ; apod/apc/apm/apb pour le podium ; lvg/lvt/lvd ; rcg ; rrow). Avant d'ajouter une classe, chercher dans *.css et *.js si elle existe deja.
+ TESTE : tous les tests passent (salon 33, jeux 19, jeux2 14, jeux3 13, records 15, extras46 19, quizlive 22), chasse aux bugs 55 pages + 37 jeux : 0 erreur. ASTUCE : ne jamais lancer toutes les suites dans UNE commande (limite 300 s) : par lots de 2-3.
+ A FAIRE : renvoyer sur GitHub extras45.js, extras46.js, sw.js, core.js, extras3.js, REPRISE.txt ; rouvrir l'appli 2 fois. Versions : core.js 2.85.1, sw.js 2.85.1-pwa154.

@@ -6,6 +6,9 @@
   "use strict";
   if (typeof PAGES === "undefined" || typeof ACTIONS === "undefined" || typeof Core === "undefined") return;
   const E = Core.esc;
+  const st = document.createElement("style");
+  st.textContent = '.lvg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lvt{border:2px solid rgba(127,127,127,.4);background:rgba(127,127,127,.12);color:inherit;border-radius:18px;padding:14px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;font-weight:800;cursor:pointer;margin:0}.lvt i{font-style:normal;font-size:32px}.lvt.on{background:linear-gradient(135deg,var(--a1,#e11d48),var(--a2,#f59e0b));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(0,0,0,.3)}.lvd{text-align:center;opacity:.9;margin:12px 0 0}.apod{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:10px 0 16px}.apc{flex:1;max-width:112px;text-align:center}.apc .apm{font-size:32px;display:block}.apc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apc small{opacity:.85}.apc .apb{margin-top:6px;border-radius:14px 14px 0 0;background:linear-gradient(180deg,var(--a1,#e11d48),var(--a2,#f59e0b))}.apc.p1 .apb{opacity:.65}.apc.p2 .apb{opacity:.45}.zduel{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 0;background:rgba(127,127,127,.2)}.zduel .zda{background:var(--a1,#e11d48)}.zduel .zde{background:rgba(127,127,127,.55)}.zduel .zdb{background:var(--a2,#f59e0b)}.zvs{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:900;font-size:19px}.zvs .n{font-size:38px}.rrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(127,127,127,.2)}.rrow .zrk{width:30px;text-align:center;font-size:20px}.rrow .zrn{flex:1;min-width:0}.rrow .zrn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrow .zrn small{opacity:.7;font-size:12px}.rrow .zbar{display:block;height:6px;border-radius:3px;background:rgba(127,127,127,.22);margin-top:6px;overflow:hidden}.rrow .zbar u{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a1,#e11d48),var(--a2,#f59e0b));text-decoration:none}.rrow em{font-style:normal;font-weight:900;font-size:19px}';
+  document.head.appendChild(st);
 
   // ---------- avatars en plus (le tableau AVATARS vient de app.js)
   try { if (typeof AVATARS !== "undefined" && Array.isArray(AVATARS)) ["🐱", "🐶", "🦄", "🐸", "🦉", "🐧", "🦖", "🐝", "🦋", "🐢", "🦈", "🐯", "🍕", "🍩", "🍉", "⚽", "🏀", "🎸", "🎮", "👾", "🧙", "🥷", "🤖", "👽"].forEach(a => { if (!AVATARS.includes(a)) AVATARS.push(a); }); } catch (e) {}
@@ -38,7 +41,7 @@
     const lv = String(window.SMIA ? window.SMIA.level() : 1), pid = palId();
     return `<a class="back" href="#/parametres">← Paramètres</a><section class="card"><h1>🎨 Apparence et ordinateurs</h1><p><small>Personnalise l'appli et règle la force des adversaires.</small></p></section>
       <section class="card"><h2>🤖 Niveau des ordinateurs</h2><p><small>Concerne Perudo, Dix mille, Zombie Dice, Trente et un et Sept et demi.</small></p>
-      ${LV.map(l => `<button class="btn${lv === l[0] ? " main" : ""}" data-a="ialevel" data-v="${l[0]}">${l[1]} ${l[2]}${lv === l[0] ? " ✓" : ""}<br><small>${l[3]}</small></button>`).join("")}</section>
+      <div class="lvg">${LV.map(l => `<button class="lvt${lv === l[0] ? " on" : ""}" data-a="ialevel" data-v="${l[0]}"><i>${l[1]}</i>${l[2]}</button>`).join("")}</div><p class="lvd">${E(LV.find(l => l[0] === lv)[3])}</p></section>
       <section class="card"><h2>🎨 Couleurs de l'appli</h2><p><small>« Auto » garde les couleurs par défaut (rouge pour les cartes, bleu pour les autres jeux).</small></p>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${PALS.map(p => `<button class="btn" data-a="palette" data-v="${p[0]}" style="margin:0;padding:10px 4px;${pid === p[0] ? "outline:3px solid currentColor;" : ""}"><span style="display:block;width:100%;height:22px;border-radius:11px;background:${p[2]};margin-bottom:6px"></span>${p[1]}${pid === p[0] ? " ✓" : ""}</button>`).join("")}</div></section>
       <section class="card"><h2>😀 Avatars</h2><p><small>36 avatars sont disponibles quand tu crées ou modifies ton profil.</small></p><a class="btn" href="#/profil">👤 Choisir mon avatar</a></section>`;
@@ -47,7 +50,8 @@
   ACTIONS.palette = v => { Core.set("ui.palette", v); applyPalette(); draw(); };
 
   // liens : Paramètres et rubrique « Application »
-  const addLink = (h, a) => { const k = h.lastIndexOf("</section>"); return k > 0 ? h.slice(0, k) + a + h.slice(k) : h; };
+  // ajoute une rubrique dans la PREMIÈRE liste « card nav » de la page (et non dans la dernière carte, qui peut être autre chose)
+  const addLink = (h, a) => { const i = h.indexOf('<section class="card nav">'); if (i < 0) return h; const k = h.indexOf("</section>", i); return k > 0 ? h.slice(0, k) + a + h.slice(k) : h; };
   const par0 = PAGES.parametres;
   if (typeof par0 === "function") PAGES.parametres = function () {
     const h = par0.apply(this, arguments), add = x => (typeof x === "string" && !x.includes('href="#/apparence"')) ? addLink(x, `<a href="#/apparence"><i>🎨</i><span>Apparence et ordinateurs<small>Couleurs, niveau des adversaires</small></span><u>›</u></a>`) : x;
@@ -80,10 +84,11 @@
     let duelHtml = "";
     if (byWin.length >= 2 && duel.a && duel.b) { const A = pl[duel.a], B = pl[duel.b], r = h2h(duel.a, duel.b, games);
       duelHtml = `<section class="card"><h2>⚔️ Face-à-face</h2><p><small>Joueur 1</small></p>${chips(duel.a, "amisa")}<p><small>Joueur 2</small></p>${chips(duel.b, "amisb")}
-        ${r.tog ? `<div class="nvbid" style="font-size:30px;font-weight:900;text-align:center;margin:12px 0">${E(A.name)} <b>${r.wa}</b> – <b>${r.wb}</b> ${E(B.name)}</div><p style="text-align:center"><small>${r.tog} partie${r.tog > 1 ? "s" : ""} ensemble${r.eq ? " · " + r.eq + " égalité" + (r.eq > 1 ? "s" : "") : ""}</small></p>
+        ${r.tog ? `<div class="zvs"><span>${E(A.name)}</span><span class="n"><b>${r.wa}</b> – <b>${r.wb}</b></span><span>${E(B.name)}</span></div><div class="zduel"><span class="zda" style="flex:${r.wa || 0.001}"></span><span class="zde" style="flex:${r.eq || 0.001}"></span><span class="zdb" style="flex:${r.wb || 0.001}"></span></div><p style="text-align:center"><small>${r.tog} partie${r.tog > 1 ? "s" : ""} ensemble${r.eq ? " · " + r.eq + " égalité" + (r.eq > 1 ? "s" : "") : ""}</small></p>
         ${Object.entries(r.by).slice(0, 6).map(([jeu, g]) => `<div class="salr"><span>${E(g.emoji || "🎲")}</span><b>${E(jeu)}</b><em>${g.a} – ${g.b}</em></div>`).join("")}` : `<p>${E(A.name)} et ${E(B.name)} n'ont pas encore joué ensemble.</p>`}</section>`; }
-    return head + `<section class="card"><h2>🏆 Victoires</h2>${byWin.map((x, i) => `<div class="salr"><span>${["🥇", "🥈", "🥉"][i] || i + 1}</span><b>${E(x.name)}</b><small>${x.w}/${x.g}</small><em>${Math.round(100 * x.w / x.g)} %</em></div>`).join("")}</section>
-      ${medals.length ? `<section class="card"><h2>🏅 Médailles aux records</h2><p><small>🥇 3 pts · 🥈 2 pts · 🥉 1 pt, sur les jeux jouables dans l'appli.</small></p>${medals.map(x => `<div class="salr"><b>${E(x.name)}</b><span>🥇${x.med[0]} 🥈${x.med[1]} 🥉${x.med[2]}</span><em>${x.med[0] * 3 + x.med[1] * 2 + x.med[2]}</em></div>`).join("")}<a class="btn" href="#/records">🏅 Voir les records</a></section>` : ""}${duelHtml}`;
+    const pod = byWin.length >= 2 ? `<div class="apod">${[1, 0, 2].map(i => byWin[i] ? `<div class="apc p${i}"><span class="apm">${["🥇", "🥈", "🥉"][i]}</span><b>${E(byWin[i].name)}</b><small>${Math.round(100 * byWin[i].w / byWin[i].g)} %</small><div class="apb" style="height:${[96, 70, 50][i]}px"></div></div>` : "").join("")}</div>` : "";
+    return head + `<section class="card"><h2>🏆 Victoires</h2>${pod}${byWin.map((x, i) => `<div class="rrow"><span class="zrk">${["🥇", "🥈", "🥉"][i] || i + 1}</span><span class="zrn"><b>${E(x.name)}</b><small>${x.w} victoire${x.w > 1 ? "s" : ""} sur ${x.g} partie${x.g > 1 ? "s" : ""}</small><i class="zbar"><u style="width:${Math.max(6, Math.round(100 * x.w / x.g))}%"></u></i></span><em>${Math.round(100 * x.w / x.g)} %</em></div>`).join("")}</section>
+      ${medals.length ? `<section class="card"><h2>🏅 Médailles aux records</h2><p><small>🥇 3 pts · 🥈 2 pts · 🥉 1 pt, sur les jeux jouables dans l'appli.</small></p>${medals.map(x => `<div class="rrow"><span class="zrn"><b>${E(x.name)}</b><small>🥇${x.med[0]} · 🥈${x.med[1]} · 🥉${x.med[2]}</small></span><em>${x.med[0] * 3 + x.med[1] * 2 + x.med[2]} pts</em></div>`).join("")}<a class="btn" href="#/records">🏅 Voir les records</a></section>` : ""}${duelHtml}`;
   };
   ACTIONS.amisa = v => { duel.a = v; draw(); };
   ACTIONS.amisb = v => { duel.b = v; draw(); };

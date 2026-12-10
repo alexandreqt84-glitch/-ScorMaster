@@ -6,6 +6,9 @@
   "use strict";
   if (typeof PAGES === "undefined" || typeof ACTIONS === "undefined" || typeof Core === "undefined") return;
   const E = Core.esc, KEEP = 8;
+  const st = document.createElement("style");
+  st.textContent = ".rcg>summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer}.rcg>summary::-webkit-details-marker{display:none}.rcg>summary::before{display:none!important}.rcg>summary::after{content:'›';font-size:26px;opacity:.6;transition:transform .2s}.rcg[open]>summary::after{transform:rotate(90deg)}.rcg .zico{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:27px;background:linear-gradient(135deg,var(--a1,#e11d48),var(--a2,#f59e0b));box-shadow:0 4px 12px rgba(0,0,0,.25);flex:none}.rcg .zmid{flex:1;min-width:0}.rcg .zmid b{display:block;font-size:17px}.rcg .zmid small{opacity:.8}.rcg .zpill{font-weight:900;font-size:21px;padding:6px 14px;border-radius:99px;background:rgba(127,127,127,.2)}.rcg .zrows{margin-top:12px}.rrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(127,127,127,.2)}.rrow .zrk{width:30px;text-align:center;font-size:20px}.rrow .zrn{flex:1;min-width:0}.rrow .zrn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrow .zrn small{opacity:.7;font-size:12px}.rrow .zbar{display:block;height:6px;border-radius:3px;background:rgba(127,127,127,.22);margin-top:6px;overflow:hidden}.rrow .zbar u{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a1,#e11d48),var(--a2,#f59e0b));text-decoration:none}.rrow em{font-style:normal;font-weight:900;font-size:19px}";
+  document.head.appendChild(st);
   const isBot = n => /^🤖|ordinateur/i.test(String(n));
   const gameOf = id => { try { return findGame(id); } catch (e) { return null; } };
   const recKeys = () => { try { const s = Core._load(); return Object.keys(s).filter(k => k.startsWith("rec.") && Array.isArray(s[k].v) && s[k].v.length).map(k => k.slice(4)); } catch (e) { return []; } };
@@ -32,10 +35,11 @@
     const ids = recKeys().map(id => ({ id, g: gameOf(id), list: Core.get("rec." + id) })).filter(x => x.g);
     const head = `<a class="back" href="#/">← Accueil</a><section class="card"><h1>🏅 Records entre amis</h1><p><small>Les meilleurs scores de chaque jeu jouable dans l'appli, par joueur. Joue pour entrer dans le classement, puis défie un ami !</small></p></section>`;
     if (!ids.length) return head + `<section class="card empty"><p>Aucun record pour l'instant. Lance un jeu marqué ▶️ (Perudo, Tape-taupe, Fermer la boîte…) : ton score apparaîtra ici.</p><a class="btn main" href="#/nouvelle">🎮 Choisir un jeu</a></section>`;
-    return head + ids.map(({ id, g, list }) => {
-      const low = !!g.low, L = sorted(list, low), top = L[0];
-      return `<details class="card"><summary>${E(g.emoji || "🎲")} <b>${E(g.name)}</b> · 🥇 ${E(top.n)} <b>${top.s}</b></summary>
-        ${L.map((x, k) => `<div class="salr"><span>${["🥇", "🥈", "🥉"][k] || k + 1}</span><b>${E(x.n)}</b><small>${fmtD(x.d)}</small><em>${x.s}</em></div>`).join("")}
+    return head + ids.map(({ id, g, list }, gi) => {
+      const low = !!g.low, L = sorted(list, low), top = L[0], best = low ? Math.min(...L.map(x => x.s)) : Math.max(...L.map(x => x.s));
+      const pct = x => !isFinite(x.s) ? 8 : low ? (x.s > 0 ? Math.max(8, Math.round(100 * best / x.s)) : 100) : (best > 0 ? Math.max(8, Math.round(100 * x.s / best)) : 8);
+      return `<details class="card rcg" ${gi === 0 ? "open" : ""}><summary><span class="zico">${E(g.emoji || "🎲")}</span><span class="zmid"><b>${E(g.name)}</b><small>🥇 ${E(top.n)} · ${L.length} score${L.length > 1 ? "s" : ""}</small></span><span class="zpill">${top.s}</span></summary>
+        <div class="zrows">${L.map((x, k) => `<div class="rrow"><span class="zrk">${["🥇", "🥈", "🥉"][k] || k + 1}</span><span class="zrn"><b>${E(x.n)}</b><small>${fmtD(x.d)}</small><i class="zbar"><u style="width:${pct(x)}%"></u></i></span><em>${x.s}</em></div>`).join("")}</div>
         <button class="btn" data-a="recshare" data-v="${E(id)}">📣 Défier un ami</button></details>`;
     }).join("") + `<section class="card"><button class="btn danger" data-a="recreset">🗑️ Effacer tous les records</button></section>`;
   };
@@ -69,7 +73,7 @@
       let host = null, g = null; try { host = JSON.parse(localStorage.getItem("sm_salon_h") || "null"); g = JSON.parse(localStorage.getItem("sm_salon_g") || "null"); } catch (e) {}
       const sHref = host ? "#/partie" : g ? "#/salon/" + g.code : "#/salon", sLab = host ? "Mon salon" : g ? "Salon " + g.code : "Salon";
       h = h.replace(reD, "").replace(reS, "");
-      const card = `<section class="card"><h2>🧑‍🤝‍🧑 Entre amis</h2><div class="shortg">${hasD && PAGES.defis ? `<a href="#/defis"><i>🤝</i><span>Défis</span></a>` : ""}<a href="${sHref}"><i>👥</i><span>${E(sLab)}</span></a>${PAGES.records ? `<a href="#/records"><i>🏅</i><span>Records</span></a>` : ""}</div></section>`;
+      const card = `<section class="card"><h2>🧑‍🤝‍🧑 Entre amis</h2><div class="shortg" style="grid-template-columns:repeat(3,1fr)">${hasD && PAGES.defis ? `<a href="#/defis"><i>🤝</i><span>Défis</span></a>` : ""}<a href="${sHref}"><i>👥</i><span>${E(sLab)}</span></a>${PAGES.records ? `<a href="#/records"><i>🏅</i><span>Records</span></a>` : ""}</div></section>`;
       const k = h.indexOf("</section>", h.indexOf("⚡ Raccourcis")); return k > 0 ? h.slice(0, k + 10) + card + h.slice(k + 10) : h + card;
     } catch (e) { return h; }
   };

@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?
   // ---- apparence : niveau des ordinateurs
   await go('#/apparence'); let t = await txt(); ok(t.includes('niveau des ordinateurs') && t.includes('facile') && t.includes('difficile') && t.includes('couleurs'), 'apparence : niveau des ordinateurs + couleurs');
   ok(await pg.evaluate(() => SMIA.level()) === 1, 'niveau : normal par défaut');
-  await pg.evaluate(() => ACTIONS.ialevel('2')); await pg.clock.runFor(300); ok(await pg.evaluate(() => [Core.get('ia.level'), SMIA.level()].join()) === '2,2', 'niveau : Difficile enregistré (Core ia.level) et lu par les jeux'); ok((await txt()).includes('difficile ✓'), 'niveau : coche sur Difficile');
+  await pg.evaluate(() => ACTIONS.ialevel('2')); await pg.clock.runFor(300); ok(await pg.evaluate(() => [Core.get('ia.level'), SMIA.level()].join()) === '2,2', 'niveau : Difficile enregistré (Core ia.level) et lu par les jeux'); ok(await pg.evaluate(() => document.querySelector('.lvt.on').textContent.includes('Difficile')), 'niveau : tuile Difficile sélectionnée');
   await pg.evaluate(() => ACTIONS.ialevel('0')); await pg.clock.runFor(200); ok(await pg.evaluate(() => SMIA.level()) === 0, 'niveau : Facile');
   // ---- palettes
   await pg.evaluate(() => ACTIONS.palette('ocean')); await pg.clock.runFor(300); ok(await pg.evaluate(() => [document.body.style.getPropertyValue('--a1'), Core.get('ui.palette')].join()) === '#2563eb,ocean', 'palette Océan appliquée et enregistrée');
@@ -30,8 +30,8 @@ const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?
     Core.hist = null; Core.set('rec.hilo-cartes', [{ n: 'Alice', s: 12, d: 1 }, { n: 'Bob', s: 9, d: 2 }]); });
   await pg.evaluate(() => draw()); await pg.clock.runFor(500); t = await txt(); ok(t.includes('victoires') && t.includes('alice') && t.includes('bob') && t.includes('chloé'), 'amis : classement des victoires');
   ok(t.includes('médailles aux records') && t.includes('🥇1'), 'amis : tableau des médailles');
-  ok(/alice 2 – 1 bob/.test(t) && t.includes('4 parties ensemble') && t.includes('1 égalité'), 'face-à-face Alice / Bob : 2 – 1, 4 parties, 1 égalité');
-  await pg.evaluate(() => ACTIONS.amisb('chloe')); await pg.clock.runFor(300); t = await txt(); ok(/alice 1 – 0 chloé/.test(t), 'face-à-face : changer de joueur 2 (Chloé)');
+  ok(/alice\s*2 – 1\s*bob/.test(t) && t.includes('4 parties ensemble') && t.includes('1 égalité'), 'face-à-face Alice / Bob : 2 – 1, 4 parties, 1 égalité');
+  await pg.evaluate(() => ACTIONS.amisb('chloe')); await pg.clock.runFor(300); t = await txt(); ok(/alice\s*1 – 0\s*chloé/.test(t), 'face-à-face : changer de joueur 2 (Chloé)');
   await go('#/records'); ok((await pg.evaluate(() => document.getElementById('root').innerHTML)).includes('href="#/amistats"'), 'records : lien vers le classement des amis');
   console.log('erreurs JS:', errs); ok(errs.length === 0, 'aucune erreur JS'); console.log(bad ? bad + ' ÉCHEC(S)' : 'TOUT EST OK'); await b.close(); srv.close();
 });
