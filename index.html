@@ -49,14 +49,6 @@
 <script src="cat-variantes-4.js"></script>
 <script src="cat-limites.js"></script>
 <script src="cat-usuel.js"></script>
-<script src="play-solo.js"></script>
-<script src="play-party.js"></script>
-<script src="play-variantes.js"></script>
-<script src="play-jeux4.js"></script>
-<script src="play-nouveaux.js"></script>
-<script src="quiz-data2.js"></script>
-<script src="play-nouveaux2.js"></script>
-<script src="play-nouveaux3.js"></script>
 <script src="config.js"></script>
 <script src="core.js"></script>
 <script src="cloud.js"></script>
@@ -114,28 +106,48 @@
 <script src="extras44.js"></script>
 <script src="extras45.js"></script>
 <script src="extras46.js"></script>
-<script src="lang-en.js"></script>
-<script src="lang-en2.js"></script>
-<script src="lang-en3.js"></script>
-<script src="lang-en4.js"></script>
-<script src="lang-en5.js"></script>
-<script src="lang-en6.js"></script>
-<script src="lang-en7.js"></script>
-<script src="lang-en8.js"></script>
-<script src="lang-en9.js"></script>
-<script src="lang-en10.js"></script>
-<script src="lang-en11.js"></script>
-<script src="lang-en12.js"></script>
-<script src="lang-en13.js"></script>
-<script src="lang-en14.js"></script>
-<script src="lang-en15.js"></script>
-<script src="lang-en16.js"></script>
-<script src="lang-en17.js"></script>
-<script src="lang-en18.js"></script>
+<script src="extras47.js"></script>
+<script src="extras48.js"></script>
+<script>/* anglais : ~485 Ko de dictionnaires, chargés seulement si la langue est l'anglais (sinon rechargement au passage FR→EN) */try{if(localStorage.getItem("sm_lang")==="en"){["lang-en.js","lang-en2.js","lang-en3.js","lang-en4.js","lang-en5.js","lang-en6.js","lang-en7.js","lang-en8.js","lang-en9.js","lang-en10.js","lang-en11.js","lang-en12.js","lang-en13.js","lang-en14.js","lang-en15.js","lang-en16.js","lang-en17.js","lang-en18.js"].forEach(function(f){document.write('<script src="'+f+'"><\/script>')})}}catch(e){}</script>
 <script src="extras26.js"></script>
 <script src="extras27.js"></script>
 <script src="theme2.js"></script>
 <script src="design3.js"></script>
+<script>
+/* Jeux jouables (~230 Ko) : chargés juste après le premier affichage (ou dès le premier toucher), dans l'ordre. window.SMLazy.ready = true quand c'est fini. */
+window.PLAY = window.PLAY || {};
+(function () {
+  var L = window.SMLazy = { ready: false, cbs: [], started: false, whenReady: function (f) { L.ready ? f() : L.cbs.push(f); } };
+  var FILES = ["play-solo.js","play-party.js","play-variantes.js","play-jeux4.js","play-nouveaux.js","quiz-data2.js","play-nouveaux2.js","play-nouveaux3.js","quiz-data3.js","play-nouveaux4.js"];
+  function chain(i) {
+    if (i >= FILES.length) return done();
+    var s = document.createElement("script"); s.src = FILES[i]; s.async = false; s.onload = s.onerror = function () { chain(i + 1); }; document.head.appendChild(s);
+  }
+  // ALL (app.js) est une COPIE du catalogue faite au démarrage : on y reporte les jeux jouables enregistrés après coup (play, min, max, dp, solo) et les nouveaux jeux
+  function syncAll() {
+    try {
+      [["cartes", window.CAT_CARTES], ["autres", window.CAT_AUTRES]].forEach(function (m) {
+        (m[1] || []).forEach(function (g) {
+          var a = ALL.find(function (x) { return x.id === g.id; });
+          if (!a) { ALL.push(Object.assign({}, g, { mode: m[0] })); return; }
+          ["play", "min", "max", "dp", "solo"].forEach(function (k) { if (g[k] !== undefined && a[k] !== g[k]) a[k] = g[k]; });
+        });
+      });
+    } catch (e) {}
+  }
+  L.syncAll = syncAll;
+  function done() {
+    syncAll(); L.ready = true; L.cbs.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
+    try { document.dispatchEvent(new Event("sm-lazy")); } catch (e) {}
+    try { if (typeof draw === "function" && !(typeof typing === "function" && typing())) draw(); } catch (e) {}
+  }
+  L.start = function () { if (L.started) return; L.started = true; chain(0); };
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, L.start, { once: true, capture: true, passive: true }); });
+  function go() { (window.requestIdleCallback || function (f) { setTimeout(f, 120); })(L.start, { timeout: 1200 }); }
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+})();
+</script>
+
 <script>
 if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__rl) { window.__rl = 1; location.reload(); } }); }
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(e => console.log("SW", e)));

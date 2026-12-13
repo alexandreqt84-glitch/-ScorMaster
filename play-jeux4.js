@@ -335,13 +335,23 @@
       const a = active(); let nx = a.find(i => i > cur && val(hands[i]) < 21 && !nat(hands[i]));
       if (nx === undefined) return dealerTurn(); cur = nx; draw();
     };
+    // niveau (Paramètres > Apparence et ordinateurs) : facile = la banque s'arrête à 16 + conseils ; normal = 17 ; difficile = tire sur 17 « souple », blackjack payé 6:5
+    const bjLv = () => (window.SMIA ? window.SMIA.level() : 1);
+    const isSoft = h => { let t = 0, a = 0; for (const k of h) { if (k.r === "A") { a++; t += 11; } else t += typeof k.r === "number" ? k.r : 10; } while (t > 21 && a > 0) { t -= 10; a--; } return a > 0; };
+    const bjRules = () => ["Facile : la banque s'arrête à 16 · Blackjack payé 3:2 · conseils 💡", "Normal : la banque s'arrête à 17 · Blackjack payé 3:2", "Difficile : la banque tire sur 17 « souple » · Blackjack payé 6:5"][bjLv()];
+    const advice = (h, d) => {
+      const v = val(h), soft = isSoft(h), u = d.r === "A" ? 11 : typeof d.r === "number" ? d.r : 10, two = h.length === 2;
+      if (soft) { if (v >= 19) return "Rester"; if (v === 18) return u >= 9 ? "Carte" : u <= 6 && two ? "Doubler (sinon Rester)" : "Rester"; return u >= 5 && u <= 6 && two ? "Doubler (sinon Carte)" : "Carte"; }
+      if (v >= 17) return "Rester"; if (v >= 13) return u <= 6 ? "Rester" : "Carte"; if (v === 12) return u >= 4 && u <= 6 ? "Rester" : "Carte";
+      if (v === 11) return two ? "Doubler (sinon Carte)" : "Carte"; if (v === 10) return u <= 9 && two ? "Doubler (sinon Carte)" : "Carte"; if (v === 9) return u >= 3 && u <= 6 && two ? "Doubler (sinon Carte)" : "Carte"; return "Carte";
+    };
     const dealerTurn = () => {
       phase = "end"; const live = active().some(i => val(hands[i]) <= 21);
-      if (live && !active().every(i => nat(hands[i]))) while (val(dealer) < 17) dealer.push(draw1());
+      if (live && !active().every(i => nat(hands[i]))) while (val(dealer) < (bjLv() === 0 ? 16 : 17) || (bjLv() === 2 && val(dealer) === 17 && isSoft(dealer))) dealer.push(draw1());
       const dv = val(dealer), dn = nat(dealer);
       active().forEach(i => {
         const pv = val(hands[i]), pn = nat(hands[i]); let net;
-        if (pv > 21) net = -bets[i]; else if (pn && !dn) net = Math.floor(bets[i] * 1.5); else if (dn && !pn) net = -bets[i];
+        if (pv > 21) net = -bets[i]; else if (pn && !dn) net = Math.floor(bets[i] * (bjLv() === 2 ? 1.2 : 1.5)); else if (dn && !pn) net = -bets[i];
         else if (dv > 21 || pv > dv) net = bets[i]; else if (pv === dv) net = 0; else net = -bets[i];
         bank[i] += net; res[i] = net;
       });
@@ -356,14 +366,15 @@
       } else {
         body = `<div class="bjr"><p class="muted">Banque</p><div class="hand">${hand(dealer, phase === "play")}</div></div>` +
           a.map(i => `<div class="bjr${phase === "play" && i === cur ? " now" : ""}"><p class="muted">${esc(names[i])} · mise ${bets[i]}${phase === "end" ? ` · <b>${res[i] > 0 ? "+" + res[i] + " 🏆" : res[i] < 0 ? res[i] + " ❌" : "égalité 🤝"}</b>` : ""}</p><div class="hand">${hand(hands[i])}</div></div>`).join("");
-        if (phase === "play") body += `<p class="big">${esc(names[cur])} : tu joues</p><button class="btn main" data-h="1">➕ Carte</button><button class="btn" data-s="1">✋ Rester</button>${hands[cur].length === 2 && bank[cur] >= bets[cur] * 2 ? `<button class="btn" data-d="1">✖2 Doubler</button>` : ""}`;
+        if (phase === "play") body += `<p class="big">${esc(names[cur])} : tu joues</p><button class="btn main" data-h="1">➕ Carte</button><button class="btn" data-s="1">✋ Rester</button>${hands[cur].length === 2 && bank[cur] >= bets[cur] * 2 ? `<button class="btn" data-d="1">✖2 Doubler</button>` : ""}${bjLv() === 0 ? `<button class="btn" data-i="1">💡 Conseil</button>` : ""}`;
         else body += `<button class="btn main" data-n="1">Manche suivante</button>`;
       }
-      c.box.innerHTML = head + body + `<button class="btn" data-f="1">🏁 Terminer</button>`;
+      c.box.innerHTML = head + body + `<p class="muted" style="text-align:center;font-size:12px">🏦 ${bjRules()}</p><button class="btn" data-f="1">🏁 Terminer</button>`;
     };
     c.box.onclick = e => {
       const q = s => e.target.closest(s);
       if (q("[data-f]")) return endAll("Partie terminée");
+      if (q("[data-i]") && phase === "play") { try { FX.toast("💡 Conseil : " + advice(hands[cur], dealer[0])); } catch (e) {} return; }
       if (phase === "bet" && q("[data-b]")) { bets[cur] = Number(q("[data-b]").dataset.b); const nx = nextBetter(); if (nx === undefined) return deal(); cur = nx; return draw(); }
       if (phase === "play" && q("[data-h]")) { hands[cur].push(draw1()); if (val(hands[cur]) >= 21) return advance(); return draw(); }
       if (phase === "play" && q("[data-s]")) return advance();

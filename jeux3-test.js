@@ -1,12 +1,13 @@
 // Test de Trente et un, Zombie Dice, du niveau des ordinateurs et de la banque de quiz : NODE_PATH=<node_modules global> node jeux3-test.js <dossier server/public>
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'); const root = process.argv[2];
+const LZ = async pg => { try { await pg.evaluate(() => window.SMLazy && SMLazy.start()); } catch (e) {} for (let i = 0; i < 150; i++) { if (await pg.evaluate(() => !!(window.SMLazy && window.SMLazy.ready)).catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); } };
 const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, d) => { if (e) { r.statusCode = 404; return r.end() } r.setHeader('Content-Type', p.endsWith('.js') ? 'text/javascript' : p.endsWith('.css') ? 'text/css' : 'text/html'); r.end(d) }) }).listen(0, async () => {
   const base = `http://localhost:${srv.address().port}/`, b = await chromium.launch(); let bad = 0; const errs = [];
   const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   async function open(id, names, level) {
     const ctx = await b.newContext({ viewport: { width: 400, height: 900 }, serviceWorkers: 'block' }); const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(id + ': ' + e.message));
     await pg.clock.install(); await pg.addInitScript(l => { localStorage.setItem('sm_tuto', '1'); localStorage.setItem('sm_eco', 'on'); }, level);
-    await pg.goto(base); await pg.clock.runFor(1500); if (level !== undefined) await pg.evaluate(l => Core.set('ia.level', l), level);
+    await pg.goto(base); await LZ(pg); await pg.clock.runFor(1500); if (level !== undefined) await pg.evaluate(l => Core.set('ia.level', l), level);
     await pg.evaluate(([id, names]) => { Core.setMode('autres'); S.run = { id, names, comptes: [] }; S.res = null; location.hash = '#/jouer'; draw(); }, [id, names]); await pg.clock.runFor(1200); return pg;
   }
   const res = pg => pg.evaluate(() => S.res ? { text: S.res.text, scores: S.res.scores, names: S.res.names, win: S.res.win } : null);
@@ -14,10 +15,10 @@ const srv = http.createServer((q, r) => { let p = path.join(root, q.url.split('?
 
   { const pg = await open('trente-et-un', ['Moi']);
     ok(await pg.evaluate(() => [...CAT_CARTES, ...CAT_AUTRES].filter(x => ['trente-et-un', 'zombie-dice'].includes(x.id)).every(x => x.play && PLAY[x.id] && x.min === 1)), 'catalogue : Trente et un et Zombie Dice jouables dès 1 joueur');
-    ok(await pg.evaluate(() => SMQuizBank.length === 100 && new Set(SMQuizBank.map(q => q[0])).size === 10), 'quiz : 100 questions, 10 thèmes');
+    ok(await pg.evaluate(() => SMQuizBank.length === 160 && new Set(SMQuizBank.map(q => q[0])).size === 16 && SMQuizBank.every(q => new Set(q.slice(2)).size === 4)), 'quiz : 160 questions, 16 thèmes, 4 réponses distinctes partout');
     ok(await pg.evaluate(() => SMIA.level() === 1 && SMIA.names.length === 3), 'niveau des ordinateurs : normal par défaut'); await pg.context().close(); }
   for (const lv of [0, 1, 2]) { const pg = await open('culture-g', ['Solo'], lv); ok(await pg.evaluate(() => SMIA.level()) === lv, 'niveau ' + lv + ' lu depuis Core.get("ia.level")'); await pg.context().close(); }
-  { const pg = await open('culture-g', ['Solo']); const t = (await pg.innerText('body')).toLowerCase(); ok(['cinéma', 'musique', 'cuisine', 'animaux', 'technologie'].every(x => t.includes(x)), 'quiz : les 5 nouveaux thèmes sont proposés'); await pg.context().close(); }
+  { const pg = await open('culture-g', ['Solo']); const t = (await pg.evaluate(() => document.getElementById('root').textContent)).toLowerCase(); ok(['cinéma', 'musique', 'cuisine', 'animaux', 'technologie', 'littérature', 'espace', 'monde et drapeaux', 'corps humain', 'records', 'histoire de france'].every(x => t.includes(x)), 'quiz : les 16 thèmes sont proposés'); await pg.context().close(); }
 
   // ---- Trente et un
   for (const lv of [0, 2]) { const pg = await open('trente-et-un', ['Alice'], lv); let n = 0;

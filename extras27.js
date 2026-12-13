@@ -50,7 +50,8 @@
     const b = document.getElementById("langbtn"); if (!b) return;
     b.textContent = lang === "en" ? "FR" : "EN"; b.setAttribute("aria-label", lang === "en" ? "Passer en français" : "Switch to English");
   }
-  function set(l) { lang = l; try { localStorage.setItem("sm_lang", l); } catch (e) {} btn(); scan(document.body); }
+  function set(l) { lang = l; try { localStorage.setItem("sm_lang", l); } catch (e) {} if (l === "en" && !window.SM_EN) return location.reload();   // les dictionnaires ne sont chargés qu'en anglais
+    btn(); scan(document.body); }
   const hd = document.querySelector("header");
   if (hd && !document.getElementById("langbtn")) {
     const b = document.createElement("button"); b.id = "langbtn"; b.type = "button"; b.onclick = () => set(lang === "en" ? "fr" : "en"); hd.appendChild(b);

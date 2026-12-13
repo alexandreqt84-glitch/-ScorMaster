@@ -1,4 +1,6 @@
 // Variantes (lot 4) : Cochon, Quiz, Action ou Vérité — remplace les versions simples de play-party.js
+// niveau global des ordinateurs (Paramètres > Apparence et ordinateurs) : l'option choisie par défaut dans les menus « 🤖 IA » ; le joueur peut toujours en changer
+function lvFirst(L, map) { const l = window.SMIA ? window.SMIA.level() : 1, i = map[l] === undefined ? 0 : map[l]; return [L[i], ...L.filter((_, j) => j !== i)]; }
 function menu(c, title, defs, go) {
   const o = {}; defs.forEach(d => o[d.k] = d.opts[0][0]);
   const draw = () => { c.box.innerHTML = `<h2>${title}</h2>` + defs.map(d => `<p class="empty">${d.label}</p><div class="picker2">${d.opts.map(([v, l]) => `<button class="choice ${o[d.k] === v ? "on" : ""}" data-k="${d.k}" data-v="${v}"><span>${l}</span></button>`).join("")}</div>`).join("") + `<button class="btn main" data-go="1">▶️ Commencer</button>`; };
@@ -12,7 +14,7 @@ meta("cochon", ["Variantes : objectif 50/100/150 ; 2 dés (Big Pig : un 1 = tour
 PLAY.cochon = c => menu(c, "Variante de Cochon", [
   { k: "t", label: "🎯 Objectif", opts: [[50, "50"], [100, "100"], [150, "150"]] },
   { k: "d", label: "🎲 Dés", opts: [[1, "1 dé (classique)"], [2, "2 dés (Big Pig)"]] },
-  { k: "i", label: "🤖 IA (si tu joues seul)", opts: [[18, "Normale"], [10, "Prudente"], [28, "Audacieuse"]] }], o => {
+  { k: "i", label: "🤖 IA (si tu joues seul)", opts: lvFirst([[18, "Normale"], [10, "Prudente"], [28, "Audacieuse"]], [1, 0, 2]) }], o => {
   const vsIA = c.players.length < 2, P = vsIA ? [c.players[0], "🤖 IA"] : c.players, T = P.map(() => 0), F = "⚀⚁⚂⚃⚄⚅"; let turn = 0, run = 0, last = [], msg = "", busy = false;
   const draw = () => {
     c.box.innerHTML = `<div class="gbar yb">${P.map((n, i) => `<span class="${i === turn ? "now" : ""}">${E(n)} <b>${T[i]}</b></span>`).join("")}</div>
@@ -107,7 +109,7 @@ meta("pfc", ["Variantes : 2, 3 ou 5 manches gagnantes ; 🖖 Pierre-feuille-cise
 PLAY.pfc = c => menu(c, "Variante de Pierre-feuille-ciseaux", [
   { k: "w", label: "🏆 Manches gagnantes", opts: [[3, "3"], [2, "2"], [5, "5"]] },
   { k: "g", label: "✋ Gestes", opts: [[3, "Classique (3)"], [5, "Lézard-Spock (5)"]] },
-  { k: "i", label: "🤖 IA", opts: [["rnd", "Hasard"], ["rus", "Rusée"]] }], o => {
+  { k: "i", label: "🤖 IA", opts: lvFirst([["rnd", "Hasard"], ["rus", "Rusée"]], [0, 0, 1]) }], o => {
   const F = ["✊", "✋", "✌️", "🖖", "🦎"].slice(0, o.g), N = ["Pierre", "Feuille", "Ciseaux", "Spock", "Lézard"], n = o.g;
   const beats = (m, x) => n === 3 ? (m + 2) % 3 === x : [2, 4].includes((x - m + 5) % 5);
   let a = 0, b = 0, last = -1, msg = "Fais ton choix !";
@@ -132,7 +134,7 @@ PLAY.morpion = c => menu(c, "Variante du Morpion", [
   const mm = (s, p) => { const m = s.map((v, i) => v === null ? i : -1).filter(i => i >= 0); if (!m.length) return [0]; let best = -2, mv = m[0];
     for (const i of shuffle(m)) { s[i] = p; const r = res(s, p), v = r || -mm(s, 1 - p)[0]; s[i] = null; if (v > best) { best = v; mv = i; } if (best === 1) break; } return [best, mv]; };
   const ia = () => { const m = b.map((v, i) => v === null ? i : -1).filter(i => i >= 0); let i;
-    if (N === 3) i = Math.random() < .15 ? pick(m) : mm([...b], 1)[1];
+    if (N === 3) i = Math.random() < (window.SMIA ? [.55, .15, 0][window.SMIA.level()] : .15) ? pick(m) : mm([...b], 1)[1];
     else { const t = (p, x) => { b[x] = p; const r = line(b, p); b[x] = null; return r; }, w = m.find(x => t(1, x)), bl = m.find(x => t(0, x)), safe = m.filter(x => !t(1, x));
       i = o.m ? pick(safe.length ? safe : m) : w ?? bl ?? pick([...m].sort((x, y) => nb(y) - nb(x)).slice(0, 3)); }
     b[i] = 1; after(); };
@@ -153,7 +155,7 @@ meta("puissance4", ["Variantes : Classique (7×6, aligner 4), Puissance 3 (5×5,
 PLAY.puissance4 = c => menu(c, "Variante de Puissance 4", [
   { k: "v", label: "🔴 Mode", opts: [["p4", "Classique 7×6 · aligner 4"], ["p3", "Puissance 3 · 5×5"], ["p5", "Puissance 5 · 9×7"]] },
   { k: "m", label: "🎮 Règle", opts: [[0, "Classique"], [1, "🙃 Misère (aligner = perdre)"]] },
-  { k: "d", label: "🤖 IA", opts: [[4, "Normale"], [2, "Facile"], [6, "Experte"]] }], o => {
+  { k: "d", label: "🤖 IA", opts: lvFirst([[4, "Normale"], [2, "Facile"], [6, "Experte"]], [1, 0, 2]) }], o => {
   const [W, H, K] = { p4: [7, 6, 4], p3: [5, 5, 3], p5: [9, 7, 5] }[o.v], L = segs(W, H, K), vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], mid = (W - 1) / 2;
   const order = Array.from({ length: W }, (_, i) => i).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid)), D = o.v === "p5" ? Math.min(o.d, 4) : o.d; let g, turn, score = [0, 0], over;
   const four = (p, gg = g) => L.some(l => l.every(i => gg[i] === p));

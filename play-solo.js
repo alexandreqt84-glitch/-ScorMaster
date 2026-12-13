@@ -25,6 +25,7 @@ function keys(c, fn) { const f = e => fn(e); document.addEventListener("keydown"
 function timer(c, fn, ms) { const t = setInterval(fn, ms); c.onStop(() => clearInterval(t)); return t; }
 function later(c, fn, ms) { const t = setTimeout(fn, ms); c.onStop(() => clearTimeout(t)); return t; }
 function beep(f, ms = 220) {
+  if (window.SMSound && SMSound.beep(f, ms)) return;
   if (!Core.opt("sound")) return;
   try {
     const a = beep.a || (beep.a = new (window.AudioContext || window.webkitAudioContext)()), o = a.createOscillator(), g = a.createGain();
@@ -351,7 +352,7 @@ G({ id: "morpion", name: "Morpion", emoji: "⭕", cat: "Duel", min: 1, max: 2, d
     if (win(b, 0) || win(b, 1)) { const w = win(b, 0) ? 0 : 1; score[w]++; over = true; draw(`🏆 ${names[w]} gagne la manche !`); }
     else if (b.every(v => v !== null)) { over = true; draw("🤝 Égalité"); } else { turn = 1 - turn; draw(); if (vsIA && turn === 1) later(c, ia, 350); }
   };
-  const ia = () => { const m = b.map((v, i) => v === null ? i : -1).filter(i => i >= 0); const i = Math.random() < .15 ? pick(m) : mm([...b], 1)[1]; b[i] = 1; after(); };
+  const ia = () => { const m = b.map((v, i) => v === null ? i : -1).filter(i => i >= 0); const lv = window.SMIA ? SMIA.level() : 1, i = Math.random() < (lv === 0 ? .55 : lv === 2 ? 0 : .15) ? pick(m) : mm([...b], 1)[1]; b[i] = 1; after(); };
   c.box.onclick = e => {
     if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return c.end({ text: "Partie terminée", names, scores: score });
     const k = e.target.closest("[data-i]"); if (!k || over || (vsIA && turn === 1)) return; const i = Number(k.dataset.i); if (b[i] !== null) return; b[i] = turn; after();
@@ -383,7 +384,7 @@ G({ id: "puissance4", name: "Puissance 4", emoji: "🔴", cat: "Duel", min: 1, m
     if (four(0) || four(1)) { const w = four(0) ? 0 : 1; score[w]++; over = true; draw(`🏆 ${names[w]} gagne la manche !`); }
     else if (g.every(v => v !== null)) { over = true; draw("🤝 Égalité"); } else { turn = 1 - turn; draw(); if (vsIA && turn === 1) later(c, ia, 400); }
   };
-  const ia = () => { const x = search([...g], 5, -Infinity, Infinity, 1)[1]; drop(g, x, 1); after(); };
+  const ia = () => { const lv = window.SMIA ? SMIA.level() : 1, fr = [0, 1, 2, 3, 4, 5, 6].filter(k => g[k] === null); let x = search([...g], lv === 0 ? 2 : lv === 2 ? 6 : 5, -Infinity, Infinity, 1)[1]; if (lv === 0 && Math.random() < .3) x = pick(fr); drop(g, x, 1); after(); };
   c.box.onclick = e => {
     if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return c.end({ text: "Partie terminée", names, scores: score });
     const k = e.target.closest("[data-x]"); if (!k || over || (vsIA && turn === 1)) return; const x = Number(k.dataset.x); if (g[x] !== null) return; drop(g, x, turn); after();

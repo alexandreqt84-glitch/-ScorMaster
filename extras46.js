@@ -27,8 +27,10 @@
   ];
   const VARS = { a1: "--a1", a2: "--a2", rgb: "--rgb", soft: "--soft", glow: "--glow", c1: "--c1", c2: "--c2", c3: "--c3" };
   const palId = () => { try { return Core.get("ui.palette") || "auto"; } catch (e) { return "auto"; } };
+  const PAL_CSS = 'body .modes::before{background:linear-gradient(90deg,var(--a1),var(--a2))!important}#neb,#smi2neb{background:radial-gradient(circle at 20% 25%,rgba(var(--rgb),.16),transparent 38%),radial-gradient(circle at 80% 70%,rgba(var(--rgb),.11),transparent 40%),radial-gradient(circle at 65% 12%,rgba(var(--rgb),.08),transparent 34%)!important}body[data-look="clair"] #neb{background:radial-gradient(circle at 20% 25%,rgba(var(--rgb),.10),transparent 38%),radial-gradient(circle at 80% 70%,rgba(var(--rgb),.07),transparent 40%)!important}.split i,.chal.ok .bar i,#smi2bar i,.dbar .a,#annBar{background:linear-gradient(90deg,var(--a1),var(--a2))!important}';
   function applyPalette() {
     const b = document.body; if (!b) return; const p = PALS.find(x => x[0] === palId()), dark = b.dataset.look === "sombre";
+    let ps = document.getElementById("palH"); if (!ps) { ps = document.createElement("style"); ps.id = "palH"; document.head.appendChild(ps); } ps.textContent = p && p[3] ? PAL_CSS : "";   // couleurs de marque écrites en dur (onglets, halo, barres)
     Object.values(VARS).forEach(v => b.style.removeProperty(v));
     if (p && p[3]) Object.entries(p[3]).forEach(([k, v]) => { if (dark && k === "soft") return; b.style.setProperty(VARS[k], v); });
   }

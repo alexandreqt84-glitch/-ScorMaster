@@ -233,7 +233,10 @@
     const s = sig([x.data, x.pend, mySeatOnline()]);
     if (s === V.sig) return;
     V.sig = s;
-    if (prev !== null && x.data.manches.length > prev) { V.val = ""; toast("✅ Manche " + x.data.manches.length + " validée"); buzz(); try { FX.sfx("ok"); } catch (e) {} }
+    if (prev !== null && x.data.manches.length > prev) { V.val = ""; toast("✅ Manche " + x.data.manches.length + " validée"); buzz(); try { FX.sfx("ok"); } catch (e) {}
+      try { window.SMNotify && SMNotify.salon(V.code, x.data.quiz && !x.data.fini ? "Question " + (x.data.manches.length - x.data.quiz.start + 1) + " : à toi de répondre !" : x.data.fini ? "La partie est terminée !" : "Manche " + x.data.manches.length + " validée : à toi !"); } catch (e) {} }
+    else if (prev !== null && x.data.quiz && !(V.d0 && V.d0.quiz)) { try { window.SMNotify && SMNotify.salon(V.code, "🎓 Le quiz commence : première question !"); } catch (e) {} }
+    V.d0 = x.data;
     if (S.page === "salon") { if (typ()) V.dirty = true; else draw(); }
   }
   async function flushOut() {                                      // renvoie un score resté en attente (réseau coupé)
