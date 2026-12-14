@@ -17,7 +17,7 @@ const okPhoto = p => typeof p === "string" && /^(data:image\/(png|jpe?g|webp|gif
 // photo de profil VUE PAR TOUS : une petite vignette (stats.photo) est publiée avec le profil ; seules les images en base64 sont acceptées (jamais d'adresse externe)
 const okThumb = p => typeof p === "string" && p.length < 20000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p);
 const avHtml = p => p && p.stats && okThumb(p.stats.photo) ? `<img src="${E(p.stats.photo)}" alt="">` : E((p && p.avatar) || "🎲");
-const avatarHtml = me => okPhoto(me.photo) ? `<img src="${E(me.photo)}" alt="">` : E(me.emoji || "🎲");
+let avatarHtml = me => okPhoto(me.photo) ? `<img src="${E(me.photo)}" alt="">` : E(me.emoji || "🎲");
 const avc = n => { try { return window.AvFrame ? AvFrame.cls(n) : ""; } catch (e) { return ""; } };   // cadre d'avatar selon la ligue (vitrine.js)
 const mini = n => isMe(n) ? `<span class="av mini ${avc(n)}">${avatarHtml(Core.me())}</span> ` : "";
 

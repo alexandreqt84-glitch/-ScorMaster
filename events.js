@@ -44,7 +44,7 @@
   };
   PAGES.evenements = function () {
     const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + new Date().getFullYear());
-    return `<nav class="evnav">${[["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
+    return `<nav class="evnav">${[["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["vestiaire", "🖼️", "Vestiaire"], ["roue", "🎡", "Roue du jour"], ["tournoi", "🏟️", "Tournoi"], ["choisir", "🤔", "On joue à quoi ?"], ["missions", "🎯", "Missions"], ["album", "📒", "Album"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
       (old && old.t && new Date().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
       `<section class="card"><h2>🏆 Mes récompenses</h2><p>${badges().map(E).join("<br>") || "Aucune pour l’instant."}</p></section>`;
   };
@@ -176,4 +176,147 @@
   }
   PAGES.livre = () => { setTimeout(livre); return `<section class="card"><h2>📜 Livre des records</h2><div id="evl">Calcul en cours…</div></section>`; };
   if (location.hash === "#/livre") document.getElementById("root").innerHTML = PAGES.livre();
+  // ---------- Vestiaire (#/vestiaire) : bordures d'avatar + compagnon ----------
+  const has = re => badges().filter(b => re.test(b)).length;
+  const CADRES = [
+    ["sapin", "🎄 Guirlande", "5 cases de l’Avent", () => badges().filter(b => NOEL.some(x => b.startsWith(x.split("|")[0]))).length >= 5, "#16a34a,#ef4444,#16a34a,#ef4444,#16a34a"],
+    ["givre", "❄️ Givre", "récompense de Nouvel An ou de Chandeleur", () => has(/^(🎆|🥞)/) > 0, "#e0f2fe,#38bdf8,#fff,#38bdf8,#e0f2fe"],
+    ["prairie", "🌸 Printemps", "réussir la chasse aux œufs", () => has(/^🐰/) > 0, "#f9a8d4,#86efac,#fde047,#f9a8d4"],
+    ["pirate", "🏴‍☠️ Pirate", "trouver le trésor de l’été", () => has(/^🏴/) > 0, "#111,#f59e0b,#111,#f59e0b,#111"],
+    ["sorciere", "🎃 Sortilège", "3 potions différentes", () => has(/^🧪/) >= 3, "#f97316,#7c3aed,#111,#f97316"],
+    ["or", "👑 Légende", "20 récompenses", () => badges().length >= 20, "#fde68a,#b45309,#fff7ed,#f59e0b,#fde68a"]
+  ];
+  const BETES = [[0, "🥚", "Œuf mystère"], [3, "🐣", "Poussin"], [8, "🦊", "Renard"], [15, "🦄", "Licorne"], [25, "🐉", "Dragon"]];
+  const bete = () => BETES.filter(b => badges().length >= b[0]).pop();
+  const porte = () => CADRES.find(c => c[0] === Core.get("event.cadre") && c[3]());
+  const ring = c => `conic-gradient(${c[4]})`;
+  const habille = () => { const c = porte(); document.documentElement.style.setProperty("--evring", c ? ring(c) : "none"); document.documentElement.classList.toggle("evframed", !!c); };
+  if (typeof avatarHtml === "function") {
+    const old = avatarHtml;
+    avatarHtml = function (o) { const h = old.apply(this, arguments); return o && Core.norm(o.nom || "") === Core.norm(Core.me().nom || "") ? `<span class="evme">${h}</span>` : h; };
+  }
+  PAGES.vestiaire = () => {
+    const b = bete(), next = BETES.find(x => x[0] > badges().length), c = porte();
+    return `<section class="card"><h2>🐾 Mon compagnon</h2><div class="evpet">${b[1]}</div><p style="text-align:center"><b>${b[2]}</b><br>${next ? `Évolue dans ${next[0] - badges().length} récompense(s)` : "Forme finale !"}</p></section>
+      <section class="card"><h2>🖼️ Bordures d’avatar</h2><div class="evframes">${CADRES.map(x => `<div><i style="background:${ring(x)}"></i><b>${x[1]}</b><small>${x[3]() ? "Débloquée" : "🔒 " + x[2]}</small>${x[3]() ? `<button data-cad="${x[0]}">${c === x ? "✔ Retirer" : "Porter"}</button>` : ""}</div>`).join("")}</div></section>`;
+  };
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-cad]");
+    if (!b) return;
+    Core.set("event.cadre", Core.get("event.cadre") === b.dataset.cad ? "" : b.dataset.cad);
+    habille();
+    document.getElementById("root").innerHTML = PAGES.vestiaire();
+  });
+  document.head.insertAdjacentHTML("beforeend", `<style>
+.evframed .av:has(.evme),.evframed .pring:has(.evme){box-shadow:0 0 14px #fff6;outline:0;position:relative;border-radius:50%}
+.evframed .av:has(.evme)::after,.evframed .pring:has(.evme)::after{content:"";position:absolute;inset:-5px;border-radius:50%;background:var(--evring);-webkit-mask:radial-gradient(closest-side,transparent 84%,#000 86%);mask:radial-gradient(closest-side,transparent 84%,#000 86%);pointer-events:none}
+.evpet{font-size:80px;text-align:center;animation:evp 2s ease-in-out infinite}@keyframes evp{50%{transform:translateY(-10px)}}
+.evframes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.evframes div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}.evframes i{width:64px;height:64px;border-radius:50%;-webkit-mask:radial-gradient(closest-side,transparent 72%,#000 75%);mask:radial-gradient(closest-side,transparent 72%,#000 75%)}
+#root button[data-cad]{border:0;border-radius:14px;padding:10px 18px;font-weight:700;color:#fff;background:linear-gradient(160deg,#4f46e5,#7c3aed)}
+.evnav{grid-template-columns:repeat(2,1fr)!important}</style>`);
+  habille();
+  if (location.hash === "#/vestiaire") document.getElementById("root").innerHTML = PAGES.vestiaire();
+  // ---------- Roue du jour, Tournoi, On joue à quoi ? ----------
+  const hasard = a => a[Math.floor(Math.random() * a.length)];
+  const show = p => { document.getElementById("root").innerHTML = PAGES[p](); };
+  const LOTS = ["🍀 Trèfle porte-bonheur", "⚡ Éclair", "🌈 Arc-en-ciel", "💎 Diamant", "🚀 Fusée", "🐙 Pieuvre", "🍕 Part de pizza", "🎸 Guitare", "🛸 Soucoupe", "🦩 Flamant rose"];
+  PAGES.roue = () => {
+    const s = Core.get("event.roue") || {}, fait = s.day === day();
+    return `<section class="card"><h2>🎡 Roue du jour</h2><div class="evroue" id="evr">${fait ? s.lot.split(" ")[0] : "🎁"}</div><p style="text-align:center">${fait ? `<b>${E(s.lot)}</b><br>Reviens demain !` : "Un tour gratuit par jour."}</p>${fait ? "" : '<button data-x="spin">Tourner la roue</button>'}</section>`;
+  };
+  PAGES.tournoi = () => {
+    const t = Core.get("event.tournoi");
+    if (!t) return `<section class="card"><h2>🏟️ Tournoi de soirée</h2><p>Un prénom par ligne (3 à 16).</p><textarea id="evj" rows="6"></textarea><button data-x="start">Lancer le tournoi</button></section>`;
+    const champ = t.r.length === 1 && !t.n.length;
+    return `<section class="card"><h2>🏟️ Tournoi, tour ${t.tour}</h2>${champ ? `<div class="evroue">🏆</div><p style="text-align:center"><b>${E(t.r[0])}</b> remporte le tournoi !</p>` : `<p>Touche le vainqueur du duel.</p><button data-x="win" data-i="0">${E(t.r[0])}</button> contre <button data-x="win" data-i="1">${E(t.r[1])}</button><p>En attente : ${t.r.slice(2).map(E).join(", ") || "personne"}</p>`}<p><button data-x="reset">Nouveau tournoi</button></p></section>`;
+  };
+  const JEUX = [["Belote", 4, 4], ["Tarot", 3, 5], ["Président", 4, 8], ["Rami", 2, 6], ["Uno", 2, 10], ["Skyjo", 2, 8], ["6 qui prend", 2, 10], ["Yam’s", 2, 8], ["Petits chevaux", 2, 4], ["Dames", 2, 2], ["Échecs", 2, 2], ["Bataille", 2, 4]];
+  PAGES.choisir = () => `<section class="card"><h2>🤔 On joue à quoi ?</h2><p>Combien êtes-vous ?</p><div class="evg">${[2, 3, 4, 5, 6, 7, 8, 10].map(n => `<button data-x="pick" data-i="${n}">${n}</button>`).join("")}</div><div id="evc" class="evroue"></div></section>`;
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b) return;
+    const x = b.dataset.x, i = Number(b.dataset.i);
+    if (x === "pick") { document.getElementById("evc").textContent = hasard(JEUX.filter(j => i >= j[1] && i <= j[2]))[0]; return; }
+    if (x === "spin") {
+      if ((Core.get("event.roue") || {}).day === day()) return;
+      const lot = hasard(LOTS);
+      Core.set("event.roue", { day: day(), lot }); win(lot + " " + new Date().getFullYear());
+      b.remove(); document.getElementById("evr").classList.add("tourne");
+      setTimeout(() => { if (location.hash === "#/roue") show("roue"); }, 1500);
+      return;
+    }
+    let t = Core.get("event.tournoi");
+    if (x === "start") {
+      const r = [...new Set(document.getElementById("evj").value.split("\n").map(n => n.trim()).filter(Boolean))].slice(0, 16);
+      if (r.length < 3) return;
+      t = { r: r.sort(() => Math.random() - .5), n: [], tour: 1 };
+    }
+    if (x === "win" && t) {
+      t = { r: t.r.slice(2), n: [...t.n, t.r[i]], tour: t.tour };
+      if (t.r.length < 2) { const reste = [...t.n, ...t.r]; t = { r: reste, n: [], tour: reste.length > 1 ? t.tour + 1 : t.tour }; }
+    }
+    Core.set("event.tournoi", x === "reset" ? null : t);
+    show("tournoi");
+  });
+  document.head.insertAdjacentHTML("beforeend", `<style>.evroue{font-size:56px;text-align:center;margin:12px 0}.evroue.tourne{animation:evt .5s linear 3}@keyframes evt{to{transform:rotate(360deg)}}
+#root button[data-x]{border:0;border-radius:14px;min-height:46px;padding:10px 16px;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(160deg,#4f46e5,#7c3aed)}
+.evframed .av:has(.evme)::after,.evframed .pring:has(.evme)::after,.evframes i{animation:evt 6s linear infinite}</style>`);
+  if (["#/roue", "#/tournoi", "#/choisir"].includes(location.hash)) show(location.hash.slice(2));
+  // ---------- Encore plus de récompenses ----------
+  const palier = n => () => badges().length >= n;
+  [["bronze", "🥉 Bronze", 5, "#b45309,#fdba74,#b45309"], ["argent", "🥈 Argent", 12, "#64748b,#fff,#64748b"], ["ocean", "🌊 Océan", 18, "#0ea5e9,#1e3a8a,#67e8f9,#0ea5e9"],
+    ["lave", "🌋 Lave", 30, "#111,#ef4444,#f59e0b,#111"], ["galaxie", "🌌 Galaxie", 40, "#1e1b4b,#a855f7,#22d3ee,#1e1b4b"], ["arc", "🌈 Arc-en-ciel", 50, "red,orange,yellow,green,blue,violet,red"]]
+    .forEach(c => CADRES.push([c[0], c[1], c[2] + " récompenses", palier(c[2]), c[3]]));
+  LOTS.push("🐢 Tortue", "🍩 Donut", "🪐 Planète", "🎈 Ballon", "🦖 Dino", "🍉 Pastèque", "🎩 Haut-de-forme", "🪄 Baguette magique", "🐝 Abeille", "⚓ Ancre", "🧩 Puzzle", "🏰 Château", "🦜 Perroquet", "🌵 Cactus", "🍀 Trèfle d’or");
+  BETES.push([40, "🦅", "Phénix"], [60, "🐲", "Dragon ancestral"]);
+  const TITRES = [["Débutant", 0], ["Joueur motivé", 3], ["Collectionneur", 10], ["As des fêtes", 20], ["Maître des saisons", 35], ["Légende vivante", 55]];
+  const titre = () => TITRES.find(t => t[0] === Core.get("event.titre") && badges().length >= t[1]);
+  const ruban = () => { const t = titre(); chip.dataset.titre = t ? "🎖️ " + t[0] : ""; };
+  const vest = PAGES.vestiaire;
+  PAGES.vestiaire = () => vest() + `<section class="card"><h2>🎖️ Titres</h2>${TITRES.map(t => `<p><button data-titre="${t[0]}" ${badges().length < t[1] ? "disabled" : ""}>${badges().length < t[1] ? "🔒 " : ""}${t[0]}</button> <small>${t[1]} récompenses</small></p>`).join("")}</section>
+    <section class="card"><h2>🔥 Série de visites</h2><p>${(Core.get("event.serie") || {}).n || 1} jour(s) d’affilée. Cadeaux à 3, 7, 14 et 30 jours.</p></section>`;
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-titre]");
+    if (!b) return;
+    Core.set("event.titre", b.dataset.titre); ruban(); show("vestiaire");
+  });
+  const s = Core.get("event.serie") || {};
+  if (s.day !== day()) {
+    const n = s.day === new Date(Date.now() - 864e5).toDateString() ? s.n + 1 : 1;
+    Core.set("event.serie", { day: day(), n });
+    const c = { 3: "🔥 Flamme", 7: "☄️ Météore", 14: "⚔️ Fidèle", 30: "🏅 Inarrêtable" }[n];
+    if (c) win(c + " " + new Date().getFullYear());
+  }
+  document.head.insertAdjacentHTML("beforeend", `<style>.evchip:not([data-titre=""])::after{content:" · " attr(data-titre)}#root button[data-titre]{border:0;border-radius:12px;padding:10px 14px;font-weight:700;color:#fff;background:#4f46e5}#root button[data-titre]:disabled{opacity:.35}</style>`);
+  ruban();
+  if (location.hash === "#/vestiaire") show("vestiaire");
+  // ---------- Missions de la semaine, coffre, album ----------
+  const lundi = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+  const RARES = ["🐉 Œuf de dragon", "🔮 Boule de cristal", "🗝️ Clé ancienne", "🌠 Étoile filante", "🦚 Paon royal", "🧿 Amulette", "⚜️ Lys d’or", "🪙 Pièce antique"];
+  const ouverts = () => Core.get("event.coffres") || 0;
+  async function missions() {
+    const all = (await Core.list()).filter(p => p.fini), box = document.getElementById("evm");
+    if (!box) return;
+    const sem = all.filter(p => new Date(p.date) >= lundi());
+    const M = [["Terminer 3 parties", sem.length, 3], ["Essayer 2 jeux différents", new Set(sem.map(p => p.jeu)).size, 2], ["Jouer avec 4 personnes différentes", new Set(sem.flatMap(p => p.joueurs)).size, 4]];
+    M.forEach((m, i) => { if (m[1] >= m[2]) win("🎯 Mission " + (i + 1) + " du " + lundi().toLocaleDateString("fr-FR")); });
+    const dispo = Math.floor(all.length / 5) - ouverts();
+    box.innerHTML = M.map(m => `<p>${m[1] >= m[2] ? "✅" : "⬜"} ${m[0]} <b>${Math.min(m[1], m[2])}/${m[2]}</b><progress max="${m[2]}" value="${m[1]}"></progress></p>`).join("") +
+      `<h2>🧰 Coffres surprise</h2><p>Un coffre toutes les 5 parties terminées.</p><button data-x="coffre" ${dispo > 0 ? "" : "disabled"}>Ouvrir un coffre (${Math.max(0, dispo)})</button>`;
+  }
+  PAGES.missions = () => { setTimeout(missions); return `<section class="card"><h2>🎯 Missions de la semaine</h2><div id="evm">Chargement…</div></section>`; };
+  PAGES.album = () => [["🎄 Noël", NOEL.map(x => x.split("|")[0])], ["🎡 Roue", LOTS], ["🧰 Trésors rares", RARES]].map(([t, l]) => {
+    const a = x => badges().some(b => b.startsWith(x + " "));
+    return `<section class="card"><h2>${t} ${l.filter(a).length}/${l.length}</h2><div class="evalbum">${l.map(x => `<div class="${a(x) ? "" : "non"}"><span>${x.split(" ")[0]}</span><small>${a(x) ? x.slice(x.indexOf(" ") + 1) : "???"}</small></div>`).join("")}</div></section>`;
+  }).join("");
+  document.addEventListener("click", ev => {
+    if (!ev.target.closest('[data-x="coffre"]')) return;
+    const manque = RARES.filter(x => !badges().some(b => b.startsWith(x + " ")));
+    const lot = hasard(manque.length ? manque : RARES);
+    Core.set("event.coffres", ouverts() + 1); win(lot + " " + new Date().getFullYear());
+    show("missions");
+    document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><div class="evroue tourne">${lot.split(" ")[0]}</div><p style="text-align:center">Tu as trouvé : <b>${lot}</b></p></section>`);
+  });
+  document.head.insertAdjacentHTML("beforeend", `<style>#evm progress{width:100%;height:10px}#root button[data-x]:disabled{opacity:.4}.evalbum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.evalbum div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 2px;border-radius:12px;border:1px solid #fbbf24}.evalbum span{font-size:28px}.evalbum small{font-size:10px}.evalbum .non{opacity:.3;border-color:currentColor}.evalbum .non span{filter:grayscale(1) brightness(0)}</style>`);
+  if (["#/missions", "#/album"].includes(location.hash)) show(location.hash.slice(2));
 })();
