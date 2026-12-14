@@ -44,7 +44,7 @@
   };
   PAGES.evenements = function () {
     const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + new Date().getFullYear());
-    return `<section class="card"><a href="#/bilan">🎬 Mon année</a> · <a href="#/anniversaires">🎂 Anniversaires</a></section><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
+    return `<section class="card"><a href="#/livre">📜 Records</a> · <a href="#/bilan">🎬 Mon année</a> · <a href="#/anniversaires">🎂 Anniversaires</a></section><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
       (old && old.t && new Date().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
       `<section class="card"><h2>🏆 Mes récompenses</h2><p>${badges().map(E).join("<br>") || "Aucune pour l’instant."}</p></section>`;
   };
@@ -133,4 +133,31 @@
   });
   if (today().length) { chip.textContent = "👑 Anniversaire"; chip.href = "#/anniversaires"; }
   if (["#/bilan", "#/anniversaires"].includes(location.hash)) document.getElementById("root").innerHTML = PAGES[location.hash.slice(2)]();
+  // ---------- Livre des records (#/livre) ----------
+  async function livre() {
+    const all = (await Core.list()).filter(p => p.fini && !p.coop && !p.teamOf && p.manches && p.manches.length && p.joueurs.length > 1);
+    const box = document.getElementById("evl");
+    if (!box) return;
+    let come = null, close = null, long = null;
+    all.forEach(p => {
+      const t = Core.totals(p), rk = Core.rank(p, t).rk, w = rk.indexOf(Math.min(...rk));
+      if (rk.filter(r => r === rk[w]).length > 1) return;
+      const scale = Math.max(1, ...t.map(Math.abs));
+      const gap = Math.min(...t.filter((_, i) => i !== w).map(x => Math.abs(x - t[w])));
+      const info = { p, nom: p.joueurs[w] };
+      if (!close || gap / scale < close.r) close = { ...info, r: gap / scale, gap };
+      if (!long || p.manches.length > long.p.manches.length) long = info;
+      for (let k = 1; k < p.manches.length; k++) {
+        const c = Core.totals({ ...p, manches: p.manches.slice(0, k) });
+        const d = p.low ? c[w] - Math.min(...c) : Math.max(...c) - c[w];
+        if (d > 0 && (!come || d / scale > come.r)) come = { ...info, r: d / scale, d };
+      }
+    });
+    const line = (titre, x, txt) => x ? `<p>${titre}<br><b>${E(x.nom)}</b>, ${E(x.p.jeu)} : ${txt}<br><small>${new Date(x.p.date).toLocaleDateString("fr-FR")}</small></p>` : "";
+    box.innerHTML = line("🚀 Plus grosse remontée", come, come && come.d + " points de retard effacés") +
+      line("😰 Victoire la plus serrée", close, close && close.gap + " point(s) d’écart") +
+      line("🐢 Partie la plus longue", long, long && long.p.manches.length + " manches") || "<p>Pas encore de record : termine une partie !</p>";
+  }
+  PAGES.livre = () => { setTimeout(livre); return `<section class="card"><h2>📜 Livre des records</h2><div id="evl">Calcul en cours…</div></section>`; };
+  if (location.hash === "#/livre") document.getElementById("root").innerHTML = PAGES.livre();
 })();
