@@ -19,7 +19,7 @@
   const put = (id, s) => Core.set(key(id), s);
   const badges = () => Core.get("event.badges") || [];
   const win = b => { if (!badges().includes(b)) Core.set("event.badges", [...badges(), b]); };
-  const btn = (a, t, off) => `<button data-ev="${a}" ${off ? "disabled" : ""}>${t}</button>`;
+  const btn = (a, t, off, c) => `<button class="${c || ""}" data-ev="${a}" ${off ? "disabled" : ""}>${t}</button>`;
   // 24 cases, 24 surprises différentes
   const NOEL = ["⛄ Bonhomme de neige|Défi : laisse le plus jeune choisir le jeu.","🦌 Renne|Défi : une partie sans dire « non ».","🍪 Sablé|Recette : 250 g farine, 125 g beurre, 100 g sucre, 1 œuf.","🧦 Chaussette|Joker : rejoue un tour (à annoncer avant).","🔔 Clochette|Défi : chaque gagnant de manche chante.","🎅 Saint-Nicolas|Cadeau : tu choisis la place à table.","🕯️ Bougie|Dis un compliment à chaque joueur.","🍊 Clémentine|Saviez-tu ? On l’offrait autrefois en cadeau de Noël.","🎁 Paquet|Joker : échange une carte avec un volontaire.","⭐ Étoile|Défi : gagne en restant silencieux.","🍫 Chocolat|Le perdant prépare les boissons chaudes.","🛷 Luge|Défi : partie éclair, 30 secondes par tour.","🧝 Lutin|Tu inventes une règle pour une manche.","❄️ Flocon|Saviez-tu ? Un flocon a souvent six branches.","🎶 Chant|Fredonne, les autres devinent.","🧣 Écharpe|Joker : passe un tour sans pénalité.","🍯 Pain d’épices|Raconte ton meilleur souvenir de Noël.","🐧 Manchot|Défi : lance les dés de l’autre main.","🌟 Comète|Fais un vœu pour la prochaine partie.","🎿 Ski|Revanche offerte à qui la demande.","🦉 Chouette|Devinette : plus on en prend, plus on en laisse ? Des pas.","🔥 Cheminée|Partie coopérative : entraidez-vous.","🥂 Fête|Porte un toast au meilleur perdant.","👑 Grand cadeau|Titre « Gardien de Noël » !"];
   const INGR = ["🕷️", "🍄", "🦇", "🌰", "🍁"];
@@ -27,7 +27,7 @@
   const BODY = {
     noel(s) {
       const o = s.o || [], d = new Date().getDate();
-      return `<p>Une case par jour. Les jours passés se rattrapent.</p><div class="evg">${NOEL.map((x, i) => btn("noel:" + i, o.includes(i) ? x.split(" ")[0] : i + 1, i >= d)).join("")}</div>` +
+      return `<p>Une case par jour. Les jours passés se rattrapent.</p><div class="evg">${NOEL.map((x, i) => btn("noel:" + i, o.includes(i) ? x.split(" ")[0] : i + 1, i >= d, o.includes(i) ? "done" : i === d - 1 ? "today" : "")).join("")}</div>` +
         (s.last != null ? `<p><b>${NOEL[s.last].split("|")[0]}</b><br>${NOEL[s.last].split("|")[1]}</p>` : "") + `<p>${o.length}/24 cases ouvertes</p>`;
     },
     nouvel(s) { return s.t ? `<p>💌 Capsule scellée. Elle s’ouvrira en décembre.</p>` : `<p>Écris ton défi de l’année. Il restera caché jusqu’en décembre.</p><textarea id="evt" maxlength="300"></textarea>` + btn("seal", "Sceller"); },
@@ -44,7 +44,7 @@
   };
   PAGES.evenements = function () {
     const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + new Date().getFullYear());
-    return `<section class="card"><a href="#/livre">📜 Records</a> · <a href="#/bilan">🎬 Mon année</a> · <a href="#/anniversaires">🎂 Anniversaires</a></section><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
+    return `<nav class="evnav">${[["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
       (old && old.t && new Date().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
       `<section class="card"><h2>🏆 Mes récompenses</h2><p>${badges().map(E).join("<br>") || "Aucune pour l’instant."}</p></section>`;
   };
@@ -80,7 +80,23 @@
     document.body.insertAdjacentHTML("beforeend", '<button class="evegg" data-ev="egg" aria-label="Œuf caché">🥚</button>');
   };
   addEventListener("hashchange", egg); egg();
-  document.head.insertAdjacentHTML("beforeend", "<style>.evchip{margin-left:8px;text-decoration:none;color:inherit;border:1px solid;border-radius:99px;padding:3px 10px}.evg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.evg button{min-height:44px;padding:0}.evg button:disabled{opacity:.5}.evbar{position:relative;height:24px;border:1px solid;margin:12px 0}.evbar b{position:absolute;left:40%;width:20%;height:100%;background:#4c48}.evbar i{position:absolute;width:6px;height:100%;background:currentColor;animation:evm 1.3s linear infinite alternate}@keyframes evm{to{left:96%}}.evegg{position:fixed;right:14px;bottom:110px;font-size:26px;z-index:50}#evt{width:100%;min-height:80px}</style>");
+  document.head.insertAdjacentHTML("beforeend", `<style>
+.evchip{display:table;margin:12px auto 0;padding:9px 20px;border-radius:99px;text-decoration:none;font-weight:700;color:#fff;background:linear-gradient(90deg,#e11d48,#f59e0b);box-shadow:0 4px 14px #e11d4866}
+.evnav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.evnav a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border-radius:18px;text-decoration:none;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(160deg,#4f46e5,#7c3aed);box-shadow:0 4px 0 #312e81}
+.evnav a span{font-size:28px}
+#root button[data-ev],#root button[data-an]{border:0;border-radius:14px;min-height:46px;padding:8px 16px;font:700 16px inherit;font-family:inherit;color:#fff;background:linear-gradient(160deg,#e11d48,#9f1239);box-shadow:0 4px 0 #5b0a22;cursor:pointer}
+#root button:active,.evnav a:active{transform:translateY(3px);box-shadow:none}
+.evg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+#root .evg button{aspect-ratio:1;padding:0;font-size:22px}
+#root .evg button:nth-child(even){background:linear-gradient(160deg,#16a34a,#14532d);box-shadow:0 4px 0 #052e16}
+#root .evg button:disabled{opacity:.35;box-shadow:none;cursor:default}
+#root .evg button.done{opacity:1;font-size:30px;background:linear-gradient(160deg,#fde68a,#f59e0b)}
+#root .evg button.today{outline:3px solid #fde047;outline-offset:2px}
+#root input,#root textarea,#root select{box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:12px;font-size:16px}
+.evbar{position:relative;height:24px;border:1px solid;border-radius:99px;overflow:hidden;margin:12px 0}.evbar b{position:absolute;left:40%;width:20%;height:100%;background:#4c48}.evbar i{position:absolute;width:6px;height:100%;background:currentColor;animation:evm 1.3s linear infinite alternate}@keyframes evm{to{left:96%}}
+.evegg{position:fixed;right:14px;bottom:110px;font-size:26px;z-index:50}
+</style>`);
   if (location.hash === "#/evenements") draw();
   // ---------- Bilan de l'année (#/bilan) ----------
   const an = () => new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0);
