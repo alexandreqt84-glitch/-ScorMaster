@@ -706,4 +706,50 @@
   GROUPES[1][1].push(["atelier", "⚗️", "Atelier"]);
   { const o = PAGES.atelier; PAGES.atelier = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
   if (location.hash === "#/atelier") show("atelier");
+  // ---------- Page triée + réglages de toute l'appli ----------
+  const APP = () => Object.assign({ zoom: 100, anim: true, lisible: false, veille: false, son: true, vib: true }, Core.get("app.opts") || {});
+  const ZOOMS = [90, 100, 110, 120, 135];
+  let wl = null;
+  const veille = async () => { try { if (wl) { await wl.release(); wl = null; } if (APP().veille && navigator.wakeLock && document.visibilityState === "visible") wl = await navigator.wakeLock.request("screen"); } catch (e) { } };
+  const appliquer = () => {
+    const o = APP(), h = document.documentElement;
+    h.style.zoom = o.zoom === 100 ? "" : o.zoom / 100;
+    h.classList.toggle("evnomo", !o.anim); h.classList.toggle("evlisible", o.lisible);
+    veille();
+  };
+  { const v = navigator.vibrate && navigator.vibrate.bind(navigator);
+    if (v) navigator.vibrate = function () { return APP().vib === false ? false : v.apply(null, arguments); };
+    if (typeof AudioNode !== "undefined") { const c = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d) { if (APP().son === false && typeof AudioDestinationNode !== "undefined" && d instanceof AudioDestinationNode) return d; return c.apply(this, arguments); }; }
+    if (typeof HTMLMediaElement !== "undefined") { const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { return APP().son === false ? Promise.resolve() : p.apply(this, arguments); }; } }
+  document.addEventListener("visibilitychange", veille);
+  appliquer();
+  const sw = (k, t, d) => `<p><button data-x="app" data-k="${k}" class="${APP()[k] ? "done" : ""}" style="min-width:64px">${APP()[k] ? "Oui" : "Non"}</button> <b>${t}</b><br><small>${d}</small></p>`;
+  const appSection = () => `<section class="card"><h2>📱 Réglages de l’appli</h2>
+    <p><b>🔎 Taille de l’interface</b><br><small>Agrandit ou réduit toute l’appli.</small></p><div class="evg" style="grid-template-columns:repeat(5,1fr)">${ZOOMS.map(z => `<button data-x="zoom" data-i="${z}" class="${APP().zoom === z ? "done" : ""}" style="aspect-ratio:auto;padding:8px 0;font-size:14px">${z}%</button>`).join("")}</div>
+    ${sw("anim", "✨ Animations", "Coupe-les pour économiser la batterie.")}${sw("lisible", "🔤 Police lisible", "Texte plus espacé, plus facile à lire.")}${sw("veille", "💡 Écran toujours allumé", "Pratique pendant une partie.")}${sw("son", "🔊 Sons de l’appli", "Coupe tous les sons.")}${sw("vib", "📳 Vibrations", "Coupe toutes les vibrations.")}</section>`;
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["app", "zoom"].includes(b.dataset.x)) return;
+    const o = APP();
+    if (b.dataset.x === "zoom") o.zoom = Number(b.dataset.i); else o[b.dataset.k] = !o[b.dataset.k];
+    Core.set("app.opts", o); appliquer(); show("reglages");
+  });
+  { const r0 = PAGES.reglages; PAGES.reglages = () => { const h = r0(), i = h.indexOf("</a>"); return i < 0 ? appSection() + h : h.slice(0, i + 4) + appSection() + h.slice(i + 4); }; }
+  { const g = GROUPES[3][1].find(x => x[0] === "reglages"); if (g) g[2] = "Réglages appli"; }
+  // Page triée : niveau, à faire, événement en cours, puis menus repliables
+  const faits = () => [["roue", "🎡", "Roue", (Core.get("event.roue") || {}).day === day()], ["defi", "⭐", "Défi", (Core.get("event.defi") || {}).day === day()], ["question", "🧠", "Question", (Core.get("event.quizj") || {}).day === day()], ["cartes", "🃏", "Booster", Core.get("event.pack") === day()]];
+  const ev0 = PAGES.evenements;
+  PAGES.evenements = () => {
+    const h = ev0(), m = h.match(/^([\s\S]*?)(<input id="evsearch"[\s\S]*<\/nav>)([\s\S]*)$/);
+    if (!m) return h;
+    const jour = `<section class="card"><h2>📋 À faire aujourd’hui</h2><div class="evtod">${faits().map(f => `<a href="#/${f[0]}" class="${f[3] ? "ok" : ""}">${f[3] ? "✅" : f[1]} ${f[2]}</a>`).join("")}<a href="#/reglages">⚙️ Réglages</a></div></section>`;
+    let i = 0;
+    const menu = m[2].replace(/<h3 class="evh">(.*?)<\/h3>(<nav class="evnav[^"]*">[\s\S]*?<\/nav>)/g, (_, t, n) => `<details class="evdet" ${i++ < 2 ? "open" : ""}><summary>${t}</summary>${n}</details>`);
+    return m[1] + jour + m[3] + '<h2 class="evh">🧭 Tous les menus</h2>' + menu;
+  };
+  document.head.insertAdjacentHTML("beforeend", `<style>.evnomo *,.evnomo *::before,.evnomo *::after{animation:none!important;transition:none!important}
+.evlisible,.evlisible *{font-family:Verdana,Tahoma,sans-serif!important;letter-spacing:.02em;line-height:1.5}
+#root .evnav{grid-template-columns:repeat(4,1fr)!important;gap:8px}#root .evnav a{padding:10px 2px;font-size:11px;border-radius:14px}#root .evnav a span{font-size:24px}
+.evdet{margin:10px 0}.evdet summary{font-weight:800;font-size:18px;padding:10px 0;cursor:pointer}
+.evtod{display:flex;flex-wrap:wrap;gap:8px}.evtod a{padding:10px 14px;border-radius:99px;text-decoration:none;font-weight:700;color:#fff;background:#4f46e5}.evtod a.ok{background:#15803d}</style>`);
 })();
