@@ -359,7 +359,7 @@
     document.querySelectorAll(".evamb").forEach(x => x.remove());
     if (Core.get("event.amb") === false) return;
     const d = document.createElement("div"); d.className = "evamb";
-    d.innerHTML = Array.from({ length: 14 }, () => `<i style="left:${Math.random() * 100}%;animation-duration:${8 + Math.random() * 8}s;animation-delay:-${Math.random() * 12}s;font-size:${12 + Math.random() * 14}px">${SAISON()[0]}</i>`).join("");
+    d.innerHTML = Array.from({ length: 14 }, () => `<i style="left:${Math.random() * 100}%;animation-duration:${8 + Math.random() * 8}s;animation-delay:-${Math.random() * 12}s;font-size:${12 + Math.random() * 14}px">${(window.evAmbEmoji ? window.evAmbEmoji() : SAISON()[0])}</i>`).join("");
     document.body.appendChild(d);
   };
   ambiance();
@@ -520,7 +520,7 @@
   const PALIERS = { 3: "🌱 Niveau 3", 5: "🌟 Niveau 5", 8: "💫 Niveau 8", 10: "🔱 Niveau 10", 15: "👑 Niveau 15" };
   const barre = () => { const n = niveau(); Object.keys(PALIERS).filter(k => n >= k).forEach(k => win(PALIERS[k]));
     const a = seuil(n), b = seuil(n + 1), p = Math.round((xp() - a) / (b - a) * 100), t = titre();
-    return `<section class="card"><h2>⚡ Niveau ${n}${t ? " · " + E(t[0]) : ""}</h2><progress max="100" value="${p}" style="width:100%;height:14px"></progress><p style="text-align:center">${xp()} XP · encore ${b - xp()} XP pour le niveau ${n + 1}</p></section>`; };
+    return `<section class="card"><h2>${rang(n)[1]} ${rang(n)[2]} · Niveau ${n}${t ? " · " + E(t[0]) : ""}</h2><progress max="100" value="${p}" style="width:100%;height:14px"></progress><p style="text-align:center">${xp()} XP · encore ${b - xp()} XP pour le niveau ${n + 1}</p></section>`; };
   const evp3 = PAGES.evenements;
   PAGES.evenements = () => barre() + evp3();
   // ---------- Finitions : retour, notifications, sécurité, accessibilité ----------
@@ -567,4 +567,143 @@
   GROUPES[3][1].push(["carnet", "📓", "Carnet"]);
   { const orig = PAGES.carnet; PAGES.carnet = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + orig(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
   if (location.hash === "#/carnet") show("carnet");
+  // ---------- Gros pack de contenu : cadres, titres, rangs, ambiances, compagnons, cartes... ----------
+  const nv = n => () => niveau() >= n;
+  [["bois", "🪵 Bois", 2, "#92400e,#d97706,#92400e"], ["menthe", "🍃 Menthe", 3, "#6ee7b7,#059669,#6ee7b7"], ["rose", "🌺 Rose", 4, "#f9a8d4,#be185d,#f9a8d4"], ["soleil", "🌞 Soleil", 6, "#fde047,#f97316,#fde047"], ["glace", "🧊 Glace", 7, "#bae6fd,#fff,#38bdf8,#bae6fd"],
+    ["foret", "🌲 Forêt", 9, "#14532d,#4ade80,#14532d"], ["rubis", "❤️ Rubis", 11, "#7f1d1d,#f87171,#7f1d1d"], ["saphir", "💙 Saphir", 12, "#1e3a8a,#60a5fa,#1e3a8a"], ["emeraude", "💚 Émeraude", 13, "#064e3b,#34d399,#064e3b"], ["neon", "🟣 Néon", 14, "#f0abfc,#22d3ee,#f0abfc"],
+    ["aurore", "🌌 Aurore", 16, "#22d3ee,#a855f7,#4ade80,#22d3ee"], ["eclair", "⚡ Éclair", 18, "#fde047,#1e1b4b,#fde047"], ["diamant", "💎 Diamant", 20, "#e0f2fe,#a5f3fc,#fff,#c4b5fd,#e0f2fe"], ["cosmos", "🪐 Cosmos", 25, "#0f172a,#7c3aed,#f472b6,#0f172a"], ["dragon", "🐉 Dragon", 30, "#7f1d1d,#f59e0b,#16a34a,#7f1d1d"],
+    ["royal", "👸 Royal", 35, "#fde68a,#7c3aed,#fde68a,#7c3aed"], ["infini", "♾️ Infini", 40, "red,orange,yellow,lime,cyan,blue,magenta,red"]]
+    .forEach(c => CADRES.push([c[0], c[1], "niveau " + c[2], nv(c[2]), c[3]]));
+  [["Curieux", 1], ["Apprenti", 2], ["Joueur du dimanche", 5], ["Joueur assidu", 7], ["Pro des fêtes", 15], ["Expert", 25], ["Maître", 30], ["Grand maître", 45], ["Roi des jeux", 70], ["Empereur", 90], ["Dieu du jeu", 120], ["Immortel", 160], ["Mythique", 200]].forEach(t => TITRES.push(t));
+  TITRES.sort((a, b) => a[1] - b[1]);
+  Object.assign(PALIERS, { 2: "🌿 Niveau 2", 4: "🌼 Niveau 4", 6: "🔆 Niveau 6", 12: "💎 Niveau 12", 20: "🌠 Niveau 20", 25: "🪐 Niveau 25", 30: "🐲 Niveau 30", 40: "♾️ Niveau 40", 50: "🏛️ Niveau 50" });
+  const RANGS = [[1, "🪵", "Novice"], [3, "🥉", "Apprenti"], [5, "🥈", "Joueur"], [8, "🥇", "Expert"], [12, "💎", "Maître"], [16, "🏆", "Champion"], [20, "👑", "Légende"], [30, "🌟", "Mythe"], [40, "♾️", "Éternel"]];
+  const rang = n => RANGS.filter(r => n >= r[0]).pop();
+  BETES.push([80, "🦕", "Titan"], [100, "🌈", "Esprit arc-en-ciel"], [130, "🪐", "Gardien des étoiles"]);
+  CARTES.push(["🐙", "Pieuvre", 0], ["🦀", "Crabe", 0], ["🐌", "Escargot", 0], ["🐞", "Coccinelle", 0], ["🦆", "Canard", 0], ["🐓", "Coq", 0], ["🐷", "Cochon", 0], ["🦔", "Hérisson", 0], ["🦘", "Kangourou", 1], ["🦓", "Zèbre", 1], ["🐻‍❄️", "Ours polaire", 1], ["🦩", "Flamant", 1], ["🦜", "Perroquet", 1], ["🧞", "Génie", 2], ["🧙", "Magicien", 2], ["🐉", "Dragon d’or", 3], ["🌌", "Galaxie", 3]);
+  LOTS.push("🍎 Pomme", "🍓 Fraise", "🥐 Croissant", "🎯 Cible", "🎻 Violon", "🚁 Hélicoptère", "🏆 Trophée", "🛡️ Bouclier", "⚔️ Épée", "🧸 Nounours", "🪁 Cerf-volant", "🎨 Palette", "📚 Livres", "🔭 Télescope", "🚲 Vélo", "🍿 Pop-corn", "🥁 Tambour", "🛶 Canoë", "🏝️ Île", "🌋 Volcan");
+  RARES.push("🏺 Vase ancien", "📜 Parchemin secret", "💍 Anneau magique", "🧬 Fossile", "🪬 Talisman", "🛞 Roue du destin");
+  SUCCES.push(["Roi des cartes", () => Object.keys(Core.get("event.cartes") || {}).length >= 20], ["Collection d’or", () => Object.keys(Core.get("event.cartes") || {}).length >= CARTES.length], ["Niveau 10", () => niveau() >= 10], ["Niveau 25", () => niveau() >= 25], ["Sérieux", () => ((Core.get("event.defi") || {}).n || 0) >= 10], ["Savant", () => ((Core.get("event.quizj") || {}).n || 0) >= 5], ["Mémoire d’éléphant", () => ((Core.get("event.mem") || {}).best || 99) <= 12], ["Chroniqueur", () => carnet().length >= 5], ["Rêveur", () => badges().some(b => b.startsWith("✉️"))], ["Roi de la roue", () => LOTS.filter(l => badges().some(b => b.startsWith(l + " "))).length >= 10]);
+  QUIZ.push(["Quel jeu utilise des dominos ?", ["Le mah-jong", "Le mexican train", "Le Uno"], 1], ["Combien de points vaut un as au blackjack ?", ["1 ou 11", "10", "5"], 0], ["Quelle pièce se déplace en L aux échecs ?", ["Le fou", "Le cavalier", "La tour"], 1], ["Au Scrabble, quelle lettre vaut 10 points ?", ["Z", "A", "E"], 0], ["Combien de dés au Petits chevaux ?", ["1", "2", "3"], 0], ["Quel jeu s’appelle aussi « Mille Bornes » ?", ["Un jeu de cartes", "Un jeu de dés", "Un jeu de plateau"], 0]);
+  BLAGUES.push(["Pourquoi le roi n’aime-t-il pas les échecs ?", "Parce qu’il finit toujours mat."], ["Que dit un joueur de poker fatigué ?", "Je me couche."], ["Quel est le jeu préféré des chats ?", "Le Mistigri."], ["Pourquoi le dé est-il toujours content ?", "Il a de la chance à chaque tour."], ["Quel jeu se joue en silence ?", "Le Memory, mais personne ne s’en souvient."]);
+  GAGES.push("Parle comme un robot 2 minutes", "Fais le tour de la table en marchant en crabe", "Invente un slogan pour le jeu", "Dessine le vainqueur en 20 secondes", "Fais une déclaration d’amour à un objet", "Prends la voix d’un présentateur télé");
+  DEFIS2.push("Fais un compliment sincère à chaque joueur", "Gagne une manche en restant debout", "Joue une partie avec une règle inventée", "Propose un jeu à quelqu’un qui hésite", "Range le jeu seul après la partie");
+  JOURS.push([501, "🌼", "Fête du muguet"], [1111, "🕊️", "Armistice"], [1101, "🕯️", "Toussaint"], [1217, "🎄", "Veillée de Noël"]);
+  JEUX.push(["Mille Bornes", 2, 6], ["Dobble", 2, 8], ["Scrabble", 2, 4], ["Bonne paye", 2, 6], ["Cartes à mémoriser", 2, 5], ["Poker", 2, 9], ["Mistigri", 3, 8], ["Mölkky", 2, 8]);
+  // Ambiances
+  const AMBS = [["auto", "🔄", "Selon la saison", 1], ["neige", "❄️", "Neige", 1], ["petales", "🌸", "Pétales", 1], ["lucioles", "✨", "Lucioles", 2], ["feuilles", "🍂", "Feuilles", 3], ["etoiles", "⭐", "Étoiles", 4], ["bulles", "🫧", "Bulles", 5], ["coeurs", "💖", "Cœurs", 6], ["fantomes", "👻", "Fantômes", 8], ["pluie", "💧", "Pluie", 10], ["confettis", "🎉", "Confettis", 12], ["flammes", "🔥", "Flammes", 15], ["licornes", "🦄", "Licornes", 20], ["galaxie", "🪐", "Galaxie", 25], ["dragons", "🐉", "Dragons", 30]];
+  window.evAmbEmoji = () => { const a = AMBS.find(x => x[0] === Core.get("event.ambid")); return a && a[0] !== "auto" && niveau() >= a[3] ? a[1] : SAISON()[0]; };
+  PAGES.ambiances = () => `<section class="card"><h2>🎨 Ambiances</h2><p>Niveau ${niveau()}. Choisis les particules qui flottent dans l’appli.</p><div class="evg" style="grid-template-columns:repeat(3,1fr)">${AMBS.map((a, i) => `<button data-x="amb2" data-i="${i}" ${niveau() < a[3] ? "disabled" : ""} class="${(Core.get("event.ambid") || "auto") === a[0] ? "done" : ""}" style="aspect-ratio:auto;padding:8px;font-size:15px">${a[1]}<br><small>${niveau() < a[3] ? "🔒 niv. " + a[3] : a[2]}</small></button>`).join("")}</div></section>`;
+  document.addEventListener("click", ev => { const b = ev.target.closest('[data-x="amb2"]'); if (!b) return; Core.set("event.ambid", AMBS[Number(b.dataset.i)][0]); ambiance(); show("ambiances"); });
+  CLES.push("ambid", "mem", "carnet");
+  GROUPES[1][1].push(["ambiances", "🎨", "Ambiances"]);
+  { const o = PAGES.ambiances; PAGES.ambiances = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
+  ambiance();
+  if (location.hash === "#/ambiances") show("ambiances");
+  // ---------- Événements éclair (bonus) ----------
+  const bk = id => "event.bonus." + id + "." + new Date().getFullYear();
+  const bget = id => Core.get(bk(id)) || {};
+  const NOTES = [262, 294, 330, 349, 392, 440, 494, 523];
+  const CHOCO = [["🍫 Chocolat noir", "Un cœur solide comme ton esprit d’équipe."], ["🥛 Chocolat au lait", "Tu rends chaque partie plus douce."], ["🤍 Chocolat blanc", "Un peu de magie dans ta journée."], ["🍓 Fraise enrobée", "Tu es la star de la soirée."], ["🌰 Praliné", "Un secret : tu es meilleur(e) que tu ne le crois."], ["🍊 Orangette", "Une idée vive, comme tes coups de génie."], ["🥜 Noisette", "Tu mérites une revanche… et une victoire."], ["💝 Cœur en sucre", "Les meilleurs jeux se jouent à plusieurs."]];
+  const FARCES = ["Tu as gagné… un poisson en papier 🐟", "Récompense : une médaille en chocolat (imaginaire) 🥇", "Attention : ton compagnon a changé de tête (non)", "Bravo, tu as cliqué sur le bouton !", "Mission accomplie : rien. C’est parfait.", "Un poisson s’est caché dans l’appli. Il est parti."];
+  const BONUS = [
+    ["choco", "💘", "Boîte de chocolats", 207, 214, s => `<p>Un chocolat par jour avec un petit mot doux.</p><div class="evg">${CHOCO.map((c, i) => `<button data-x="choc" data-i="${i}" class="${(s.o || []).includes(i) ? "done" : ""}" ${(s.o || []).includes(i) || s.day === day() ? "disabled" : ""}>${(s.o || []).includes(i) ? c[0].split(" ")[0] : "🎁"}</button>`).join("")}</div><p>${s.last != null ? `<b>${CHOCO[s.last][0]}</b><br>${CHOCO[s.last][1]}` : ""}</p>`],
+    ["farce", "🐟", "Poisson d’avril", 328, 401, s => `<p>Ne clique pas sur le gros bouton… ou fais-le.</p><button data-x="farce">🎣 Ne pas cliquer</button><p>${s.t ? E(s.t) : ""}</p><p>Farces : ${s.n || 0}/5</p>`],
+    ["piano", "🎵", "Fête de la musique", 618, 621, s => `<p>Joue des notes ! 30 notes = badge.</p><div class="evg" style="grid-template-columns:repeat(4,1fr)">${NOTES.map((n, i) => `<button data-x="note" data-i="${i}">${["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si", "Do"][i]}</button>`).join("")}</div><p id="evn2">Notes jouées : ${s.n || 0}/30</p>`],
+    ["feu", "🎆", "Feu d’artifice", 710, 714, s => `<p>Touche le ciel pour lancer des feux ! 30 feux = badge.</p><div id="evfx" data-x="feu" style="position:relative;height:240px;border-radius:16px;background:linear-gradient(#0f172a,#1e1b4b);overflow:hidden"></div><p id="evn2">Feux lancés : ${s.n || 0}/30</p>`],
+    ["hantee", "🏚️", "Maison hantée", 1024, 1031, s => `<p>Une porte par jour : bonbon ou sortilège ?</p><div class="evg" style="grid-template-columns:repeat(3,1fr)">${[0, 1, 2, 3, 4, 5].map(i => `<button data-x="porte" data-i="${i}" ${s.day === day() ? "disabled" : ""}>🚪</button>`).join("")}</div><p>🍬 Bonbons : ${s.b || 0}/6 · 👻 Sortilèges : ${s.g || 0}</p><p>${s.t ? E(s.t) : ""}</p>`]
+  ];
+  const bonusActif = () => BONUS.filter(b => md(new Date()) >= b[3] && md(new Date()) <= b[4]);
+  PAGES.bonus = () => { const a = bonusActif(); return a.length ? a.map(b => `<section class="card"><h2>${b[1]} ${b[2]}</h2>${b[5](bget(b[0]))}</section>`).join("") : `<section class="card"><h2>⚡ Événements éclair</h2><p>Aucun pour l’instant. Prochains :</p>${BONUS.map(b => `<p>${b[1]} <b>${b[2]}</b><br><small>du ${b[3] % 100}/${Math.floor(b[3] / 100)} au ${b[4] % 100}/${Math.floor(b[4] / 100)}</small></p>`).join("")}</section>`; };
+  document.addEventListener("click", ev => {
+    const el = ev.target.closest("[data-x]");
+    if (!el) return;
+    const x = el.dataset.x, i = Number(el.dataset.i), id = { choc: "choco", farce: "farce", note: "piano", feu: "feu", porte: "hantee" }[x];
+    if (!id || !bonusActif().some(b => b[0] === id)) return;
+    const s = bget(id), an = " " + new Date().getFullYear();
+    if (x === "choc") { s.o = [...(s.o || []), i]; s.last = i; s.day = day(); win(CHOCO[i][0] + an); if (s.o.length === 8) win("💘 Cœur en or" + an); }
+    if (x === "farce") { s.n = (s.n || 0) + 1; s.t = hasard(FARCES); if (s.n === 5) win("🐟 Farceur" + an); }
+    if (x === "note") { s.n = (s.n || 0) + 1; try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = NOTES[i]; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .6); o.start(); o.stop(c.currentTime + .6); } catch (e) { } if (s.n === 30) win("🎹 Pianiste" + an); }
+    if (x === "feu") { s.n = (s.n || 0) + 1; try { const r = el.getBoundingClientRect(), f = document.createElement("span"); f.textContent = hasard(["🎆", "🎇", "✨"]); f.style.cssText = `position:absolute;font-size:34px;left:${ev.clientX - r.left - 15}px;top:${ev.clientY - r.top - 15}px;animation:evd .6s`; el.appendChild(f); } catch (e) { } if (s.n === 30) win("🎆 Artificier" + an); }
+    if (x === "porte") { s.day = day(); if (Math.random() < .65) { s.b = (s.b || 0) + 1; s.t = "🍬 Un bonbon !"; if (s.b === 6) win("🎃 Roi des bonbons" + an); } else { s.g = (s.g || 0) + 1; s.t = "👻 Un sortilège : " + hasard(GAGES); } }
+    Core.set(bk(id), s);
+    if (x === "note" || x === "feu") { const o = document.getElementById("evn2"); if (o) o.textContent = (x === "note" ? "Notes jouées : " : "Feux lancés : ") + s.n + "/30"; } else show("bonus");
+  });
+  { const o = PAGES.bonus; PAGES.bonus = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
+  GROUPES[0][1].unshift(["bonus", "⚡", "Événements éclair"]);
+  ["choco", "farce", "piano", "feu", "hantee"].forEach(id => [new Date().getFullYear() - 1, new Date().getFullYear()].forEach(y => CLES.push("bonus." + id + "." + y)));
+  if (bonusActif().length) { chip.textContent = bonusActif()[0][1] + " Événement"; }
+  { const o = PAGES.evenements; PAGES.evenements = () => (bonusActif().length ? `<a class="evback" href="#/bonus" style="display:block;text-align:center">⚡ ${bonusActif()[0][1]} ${E(bonusActif()[0][2])} : c’est maintenant !</a>` : "") + o(); }
+  if (location.hash === "#/bonus") show("bonus");
+  // ---------- Quêtes de saison et guide ----------
+  const saisonNom = () => { const m = new Date().getMonth(); return m === 11 || m < 2 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3; };
+  const NOMSAI = [["⛄", "Hiver"], ["🌸", "Printemps"], ["☀️", "Été"], ["🍂", "Automne"]];
+  const QUETES = [
+    [["Ouvrir 12 cases de l’Avent", () => (get("noel").o || []).length >= 12], ["Sceller la capsule du Nouvel An", () => !!get("nouvel").t], ["Réussir 5 crêpes", () => (get("crepe").n || 0) >= 5], ["Envoyer ta lettre au Père Noël", () => !!(Core.get("event.lettre") || {}).t]],
+    [["Trouver 6 œufs", () => (get("oeufs").d || []).length >= 6], ["Avoir 10 cartes différentes", () => Object.keys(Core.get("event.cartes") || {}).length >= 10], ["Atteindre le niveau 5", () => niveau() >= 5], ["Réussir 3 défis du jour", () => ((Core.get("event.defi") || {}).n || 0) >= 3]],
+    [["Creuser 10 cases du trésor", () => (get("tresor").o || []).length >= 10], ["Jouer 1 note au piano ou 1 feu d’artifice", () => (bget("piano").n || 0) + (bget("feu").n || 0) > 0], ["Gagner 5 objets à la roue", () => LOTS.filter(l => badges().some(b => b.startsWith(l + " "))).length >= 5], ["Finir une partie de mémoire", () => !!(Core.get("event.mem") || {}).best]],
+    [["Préparer 3 potions", () => (get("chaudron").found || []).length >= 3], ["Ouvrir une porte de la maison hantée", () => (bget("hantee").b || 0) + (bget("hantee").g || 0) > 0], ["Ouvrir 3 coffres", () => (Core.get("event.coffres") || 0) >= 3], ["Avoir 15 récompenses", () => badges().length >= 15]]
+  ];
+  PAGES.quetes = () => { const s = saisonNom(), q = QUETES[s], ok = q.filter(x => x[1]()).length;
+    if (ok === q.length) win("🏅 Saison " + NOMSAI[s][1] + " " + new Date().getFullYear());
+    return `<section class="card"><h2>${NOMSAI[s][0]} Quêtes de saison : ${NOMSAI[s][1]}</h2><p>Termine les 4 quêtes pour un badge de saison.</p>${q.map(x => `<p>${x[1]() ? "✅" : "⬜"} ${x[0]}</p>`).join("")}<progress max="4" value="${ok}" style="width:100%;height:12px"></progress><p style="text-align:center">${ok}/4</p></section>`; };
+  PAGES.aide = () => `<section class="card"><h2>❓ Guide des événements</h2>
+    <p>🎄 <b>Événement principal</b> : en haut de la page, change selon la période de l’année (Avent en décembre, chasse aux œufs au printemps…).</p>
+    <p>⚡ <b>Événements éclair</b> : de courtes fêtes (Saint-Valentin, Poisson d’avril, Fête de la musique, 14 juillet, Halloween).</p>
+    <p>🎁 <b>Récompenses</b> : chaque badge te donne de l’expérience, fait grandir ton compagnon et débloque des bordures, titres et ambiances.</p>
+    <p>🔔 Le chiffre sur le bouton « Événement » indique ce qu’il te reste à faire aujourd’hui.</p>
+    <p>💾 Pense à faire une <b>sauvegarde</b> dans Outils avant de changer de téléphone.</p></section>
+    <section class="card"><h2>📊 Mon tableau de bord</h2><p>🎁 ${badges().length} récompenses · ⚡ niveau ${niveau()} (${xp()} XP)<br>🃏 ${Object.keys(Core.get("event.cartes") || {}).length}/${CARTES.length} cartes · 🧰 ${Core.get("event.coffres") || 0} coffres<br>🏅 ${SUCCES.filter(s => s[1]()).length}/${SUCCES.length} succès · 🔥 série ${(Core.get("event.serie") || {}).n || 1} j</p></section>`;
+  [["quetes"], ["aide"]].forEach(([id]) => { const o = PAGES[id]; PAGES[id] = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; });
+  GROUPES[1][1].unshift(["quetes", "🧭", "Quêtes de saison"]);
+  GROUPES[3][1].push(["aide", "❓", "Guide"]);
+  if (["#/quetes", "#/aide"].includes(location.hash)) show(location.hash.slice(2));
+  // ---------- Réglages ----------
+  const opts = () => Object.assign({ son: false, vib: true, conf: true, toast: true }, Core.get("event.opts") || {});
+  const carillon = () => { try { const c = new (window.AudioContext || window.webkitAudioContext)(); [523, 659, 784].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.connect(g); g.connect(c.destination); const t = c.currentTime + i * .12; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .4); o.start(t); o.stop(t + .4); }); } catch (e) { } };
+  { const c0 = confetti, t0 = toast;
+    confetti = function () { if (opts().conf) c0(); };
+    toast = function (t) { if (opts().son) carillon(); if (opts().toast) t0(t); if (!opts().vib && navigator.vibrate) navigator.vibrate(0); }; }
+  const LBL = [["son", "🔊 Sons de récompense"], ["vib", "📳 Vibrations"], ["conf", "🎉 Confettis"], ["toast", "🎁 Messages de récompense"]];
+  PAGES.reglages = () => `<section class="card"><h2>⚙️ Réglages</h2>${LBL.map(l => `<p><button data-x="opt" data-k="${l[0]}" class="${opts()[l[0]] ? "done" : ""}" style="min-width:64px">${opts()[l[0]] ? "Oui" : "Non"}</button> ${l[1]}</p>`).join("")}
+    <p><button data-x="amb">${Core.get("event.amb") === false ? "Activer" : "Couper"} les particules d’ambiance</button></p></section>
+    <section class="card"><h2>🗑️ Remise à zéro</h2><p>Efface toutes tes récompenses d’événements. Pense à faire une sauvegarde avant.</p><button data-x="raz">Tout effacer</button><p id="evrz"></p></section>`;
+  let confirme = false;
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b) return;
+    if (b.dataset.x === "opt") { const o = opts(); o[b.dataset.k] = !o[b.dataset.k]; Core.set("event.opts", o); if (b.dataset.k === "son" && o.son) carillon(); show("reglages"); }
+    if (b.dataset.x === "raz") {
+      if (!confirme) { confirme = true; document.getElementById("evrz").textContent = "Touche encore une fois pour confirmer. Action définitive."; setTimeout(() => { confirme = false; }, 5000); return; }
+      confirme = false; CLES.forEach(k => Core.set("event." + k, null)); Core.set("event.opts", null); habille(); ambiance(); show("reglages");
+      document.getElementById("root").insertAdjacentHTML("afterbegin", '<section class="card"><p>✅ Tout a été remis à zéro.</p></section>');
+    }
+  });
+  CLES.push("opts", "recent", "ambid", "weekend", "serie", "lettre");
+  { const o = PAGES.reglages; PAGES.reglages = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
+  GROUPES[3][1].push(["reglages", "⚙️", "Réglages"]);
+  if (location.hash === "#/reglages") show("reglages");
+  // ---------- Atelier de doublons + pack de contenu 2 ----------
+  const doublons = () => Object.values(Core.get("event.cartes") || {}).reduce((t, n) => t + Math.max(0, n - 1), 0) - 5 * (Core.get("event.recycle") || 0);
+  PAGES.atelier = () => { const d = doublons(); return `<section class="card"><h2>⚗️ Atelier</h2><p>Échange <b>5 doublons</b> de cartes contre un trésor rare.</p><div class="evroue" id="evat">⚗️</div><p style="text-align:center">Doublons disponibles : <b>${d}</b></p><button data-x="recycle" ${d >= 5 ? "" : "disabled"}>Fabriquer un trésor</button></section>`; };
+  document.addEventListener("click", ev => {
+    if (!ev.target.closest('[data-x="recycle"]') || doublons() < 5) return;
+    const manque = RARES.filter(x => !badges().some(b => b.startsWith(x + " "))), lot = hasard(manque.length ? manque : RARES);
+    Core.set("event.recycle", (Core.get("event.recycle") || 0) + 1); win(lot + " " + new Date().getFullYear());
+    show("atelier"); document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><div class="evroue tourne">${lot.split(" ")[0]}</div><p style="text-align:center">Fabriqué : <b>${lot}</b></p></section>`);
+  });
+  CLES.push("recycle");
+  [["nuit", "🌙 Nuit", 5, "#1e1b4b,#6366f1,#1e1b4b"], ["corail", "🪸 Corail", 8, "#fb7185,#fdba74,#fb7185"], ["lavande", "💜 Lavande", 10, "#ddd6fe,#8b5cf6,#ddd6fe"], ["miel", "🍯 Miel", 15, "#fde68a,#d97706,#fde68a"], ["jade", "🟢 Jade", 17, "#a7f3d0,#047857,#a7f3d0"], ["orage", "⛈️ Orage", 19, "#334155,#a5b4fc,#334155"], ["sakura", "🌸 Sakura", 22, "#fbcfe8,#fff,#f472b6,#fbcfe8"], ["magma", "🌋 Magma", 24, "#450a0a,#f97316,#fde047,#450a0a"], ["abysses", "🌊 Abysses", 27, "#082f49,#0ea5e9,#082f49"], ["prisme", "🔮 Prisme", 32, "red,yellow,lime,cyan,blue,magenta,red"], ["celeste", "☁️ Céleste", 38, "#e0f2fe,#fff,#fde68a,#e0f2fe"], ["supreme", "👑 Suprême", 45, "#fde68a,#f43f5e,#7c3aed,#22d3ee,#fde68a"]]
+    .forEach(c => CADRES.push([c[0], c[1], "niveau " + c[2], nv(c[2]), c[3]]));
+  AMBS.push(["nuages", "☁️", "Nuages", 3], ["papillons", "🦋", "Papillons", 7], ["roses", "🌹", "Roses", 9], ["bonbons", "🍬", "Bonbons", 11], ["pizzas", "🍕", "Pizzas", 13], ["lunes", "🌙", "Lunes", 14], ["ballons", "🎈", "Ballons", 16], ["cartes", "🃏", "Cartes", 18], ["des", "🎲", "Dés", 22], ["aliens", "👽", "Extraterrestres", 28], ["couronnes", "👑", "Couronnes", 35], ["arc", "🌈", "Arcs-en-ciel", 45]);
+  [["Pionnier", 3], ["Débrouillard", 4], ["Éclaireur", 6], ["Habitué des fêtes", 10], ["Gardien des saisons", 12], ["Virtuose", 20], ["Prodige", 35], ["Légende des fêtes", 40], ["Champion du monde", 55], ["Titan", 100], ["Éternel", 140], ["Divinité", 250], ["L’Unique", 300]].forEach(t => TITRES.push(t));
+  TITRES.sort((a, b) => a[1] - b[1]);
+  CARTES.push(["🐿️", "Écureuil", 0], ["🦥", "Paresseux", 0], ["🦦", "Loutre", 0], ["🐹", "Hamster", 0], ["🦢", "Cygne", 0], ["🐠", "Poisson", 0], ["🦎", "Lézard", 0], ["🐊", "Crocodile", 1], ["🦏", "Rhinocéros", 1], ["🐆", "Léopard", 1], ["🦬", "Bison", 1], ["🪼", "Méduse", 1], ["🧚", "Fée", 2], ["🧛", "Vampire", 2], ["🥷", "Ninja", 2], ["🤴", "Prince", 3], ["👸", "Princesse", 3]);
+  LOTS.push("🥨 Bretzel", "🧁 Cupcake", "🍪 Cookie", "🎷 Saxophone", "🎺 Trompette", "🧭 Boussole", "⛺ Tente", "🪂 Parachute", "🚂 Locomotive", "🔔 Cloche", "🕹️ Manette", "🎳 Quilles", "♟️ Pion", "🪀 Yo-yo", "🧿 Œil bleu", "🎠 Manège", "🎡 Grande roue", "🍭 Sucette", "🍀 Quatre feuilles", "🌻 Tournesol");
+  RARES.push("🔱 Trident", "🪽 Aile d’ange", "🗡️ Dague ancienne", "🏵️ Rosette d’or");
+  PALIERS[60] = "🌌 Niveau 60"; PALIERS[75] = "🌠 Niveau 75"; PALIERS[100] = "👑 Niveau 100";
+  RANGS.push([50, "🌌", "Divin"], [75, "🌠", "Cosmique"], [100, "👑", "Absolu"]);
+  GROUPES[1][1].push(["atelier", "⚗️", "Atelier"]);
+  { const o = PAGES.atelier; PAGES.atelier = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
+  if (location.hash === "#/atelier") show("atelier");
 })();
