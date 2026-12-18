@@ -1,10 +1,13 @@
 // ScoreMaster v2.87.0 : événements de saison (#/evenements). Dates = heure de l'appareil.
 (function () {
   "use strict";
+  const fakeAdm = () => { try { return !!(window.SM_ADM && window.SM_ADM.on()); } catch (e) { return false; } };
+  const NOW = () => { try { const f = fakeAdm() && localStorage.getItem("sm_fakedate"); if (f && /^\d{4}-\d{2}-\d{2}$/.test(f)) { const d = new Date(f + "T12:00:00"); const t = new Date(); d.setHours(t.getHours(), t.getMinutes(), t.getSeconds()); return d; } } catch (e) { } return new Date(); };
+  const NOWMS = () => NOW().getTime();
   if (typeof Core === "undefined" || typeof PAGES === "undefined") return;
   const E = Core.esc;
   const md = d => (d.getMonth() + 1) * 100 + d.getDate();
-  const day = () => new Date().toDateString();
+  const day = () => NOW().toDateString();
   const EV = [
     ["nouvel", "🎆", "Capsule du Nouvel An", 101, 115],
     ["crepe", "🥞", "Fête de la Chandeleur", 116, 319],
@@ -13,8 +16,8 @@
     ["chaudron", "🎃", "Le chaudron d’automne", 922, 1130],
     ["noel", "🎄", "Calendrier de l’Avent", 1201, 1231]
   ];
-  const cur = () => EV.find(e => md(new Date()) >= e[3] && md(new Date()) <= e[4]);
-  const key = id => "event." + id + "." + new Date().getFullYear();
+  const cur = () => EV.find(e => md(NOW()) >= e[3] && md(NOW()) <= e[4]);
+  const key = id => "event." + id + "." + NOW().getFullYear();
   const get = id => Core.get(key(id)) || {};
   const put = (id, s) => Core.set(key(id), s);
   const badges = () => Core.get("event.badges") || [];
@@ -26,7 +29,7 @@
   const POT = ["Potion de chance", "Élixir du bluffeur", "Brume du stratège", "Sirop de revanche", "Philtre du fou rire", "Essence de citrouille", "Tonique du hibou", "Nectar d’or", "Fumée mystère"];
   const BODY = {
     noel(s) {
-      const o = s.o || [], d = new Date().getDate();
+      const o = s.o || [], d = NOW().getDate();
       return `<p>Une case par jour. Les jours passés se rattrapent.</p><div class="evg">${NOEL.map((x, i) => btn("noel:" + i, o.includes(i) ? x.split(" ")[0] : i + 1, i >= d, o.includes(i) ? "done" : i === d - 1 ? "today" : "")).join("")}</div>` +
         (s.last != null ? `<p><b>${NOEL[s.last].split("|")[0]}</b><br>${NOEL[s.last].split("|")[1]}</p>` : "") + `<p>${o.length}/24 cases ouvertes</p>`;
     },
@@ -43,16 +46,16 @@
     }
   };
   PAGES.evenements = function () {
-    const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + new Date().getFullYear());
+    const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + NOW().getFullYear());
     return `<nav class="evnav">${[["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["vestiaire", "🖼️", "Vestiaire"], ["roue", "🎡", "Roue du jour"], ["tournoi", "🏟️", "Tournoi"], ["choisir", "🤔", "On joue à quoi ?"], ["missions", "🎯", "Missions"], ["album", "📒", "Album"], ["boss", "👹", "Boss du mois"], ["defi", "⭐", "Défi du jour"], ["gage", "🎭", "Gage"], ["jours", "🗓️", "Jours spéciaux"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
-      (old && old.t && new Date().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
+      (old && old.t && NOW().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
       `<section class="card"><h2>🏆 Mes récompenses</h2><p>${badges().map(E).join("<br>") || "Aucune pour l’instant."}</p></section>`;
   };
   const draw = () => { document.getElementById("root").innerHTML = PAGES.evenements(); };
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-ev]"), e = cur();
     if (!b || !e) return;
-    const [a, v] = b.dataset.ev.split(":"), i = Number(v), s = get(e[0]), y = " " + new Date().getFullYear();
+    const [a, v] = b.dataset.ev.split(":"), i = Number(v), s = get(e[0]), y = " " + NOW().getFullYear();
     if (a === "egg") { s.d = [...new Set([...(s.d || []), day()])]; put("oeufs", s); if (s.d.length >= 12) win("🐰 Maître des œufs" + y); b.remove(); return; }
     if (a === "noel") { s.o = [...new Set([...(s.o || []), i])]; s.last = i; win(NOEL[i].split("|")[0] + y); }
     if (a === "seal") { const t = document.getElementById("evt").value.trim(); if (!t) return; s.t = t; win("🎆 Visionnaire" + y); }
@@ -76,7 +79,7 @@
   const egg = () => {
     document.querySelectorAll(".evegg").forEach(x => x.remove());
     const e = cur(), pages = ["classement", "profil", "nouvelle", "plus"];
-    if (!e || e[0] !== "oeufs" || (get("oeufs").d || []).includes(day()) || location.hash !== "#/" + pages[new Date().getDate() % 4]) return;
+    if (!e || e[0] !== "oeufs" || (get("oeufs").d || []).includes(day()) || location.hash !== "#/" + pages[NOW().getDate() % 4]) return;
     document.body.insertAdjacentHTML("beforeend", '<button class="evegg" data-ev="egg" aria-label="Œuf caché">🥚</button>');
   };
   addEventListener("hashchange", egg); egg();
@@ -99,7 +102,7 @@
 </style>`);
   if (location.hash === "#/evenements") draw();
   // ---------- Bilan de l'année (#/bilan) ----------
-  const an = () => new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0);
+  const an = () => NOW().getFullYear() - (NOW().getMonth() === 0 ? 1 : 0);
   const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
   const games = async () => (await Core.list()).filter(p => p.fini && new Date(p.date).getFullYear() === an()).sort((a, b) => new Date(a.date) - new Date(b.date));
   async function bilan(who) {
@@ -129,10 +132,10 @@
   document.addEventListener("change", ev => { if (ev.target.id === "evw") bilan(ev.target.value); });
   // ---------- Anniversaires (#/anniversaires) ----------
   const annivs = () => Core.get("event.anniv") || {};
-  const today = () => { const d = md(new Date()), b = new Date(new Date().getFullYear(), 1, 29).getMonth() === 1;
+  const today = () => { const d = md(NOW()), b = new Date(NOW().getFullYear(), 1, 29).getMonth() === 1;
     return Object.keys(annivs()).filter(n => annivs()[n] === d || (!b && d === 228 && annivs()[n] === 229)); };
   const DEFIS = ["choisit le jeu et les équipes.", "commence toutes les parties.", "a droit à un joker « on recommence ».", "invente une règle pour une manche.", "se fait applaudir à chaque manche gagnée."];
-  const fete = () => today().map(n => `<section class="card"><h2>👑 Joyeux anniversaire ${E(n)} !</h2><p>Défi du jour : ${E(n)} ${DEFIS[new Date().getFullYear() % DEFIS.length]}</p></section>`).join("");
+  const fete = () => today().map(n => `<section class="card"><h2>👑 Joyeux anniversaire ${E(n)} !</h2><p>Défi du jour : ${E(n)} ${DEFIS[NOW().getFullYear() % DEFIS.length]}</p></section>`).join("");
   PAGES.anniversaires = () => fete() + `<section class="card"><h2>🎂 Anniversaires</h2><input id="evn" placeholder="Prénom" maxlength="30"><input id="evd" type="date"><button data-an="add">Ajouter</button>
     ${Object.entries(annivs()).map(([n, d]) => `<p>${E(n)} : ${d % 100}/${Math.floor(d / 100)} <button data-an="del" data-n="${E(n)}">✕</button></p>`).join("")}</section>`;
   document.addEventListener("click", ev => {
@@ -197,7 +200,7 @@
   }
   PAGES.vestiaire = () => {
     const b = bete(), next = BETES.find(x => x[0] > badges().length), c = porte();
-    return `<section class="card"><h2>🐾 Mon compagnon</h2><div class="evpet">${b[1]}<sup style="font-size:.45em">${["⛄", "⛄", "🌸", "🌸", "🌸", "😎", "😎", "😎", "🍂", "🎃", "🍂", "🎅"][new Date().getMonth()]}</sup></div><p style="text-align:center"><b>${b[2]}</b><br>${next ? `Évolue dans ${next[0] - badges().length} récompense(s)` : "Forme finale !"}</p></section>
+    return `<section class="card"><h2>🐾 Mon compagnon</h2><div class="evpet">${b[1]}<sup style="font-size:.45em">${["⛄", "⛄", "🌸", "🌸", "🌸", "😎", "😎", "😎", "🍂", "🎃", "🍂", "🎅"][NOW().getMonth()]}</sup></div><p style="text-align:center"><b>${b[2]}</b><br>${next ? `Évolue dans ${next[0] - badges().length} récompense(s)` : "Forme finale !"}</p></section>
       <section class="card"><h2>🖼️ Bordures d’avatar</h2><div class="evframes">${CADRES.map(x => `<div><i style="background:${ring(x)}"></i><b>${x[1]}</b><small>${x[3]() ? "Débloquée" : "🔒 " + x[2]}</small>${x[3]() ? `<button data-cad="${x[0]}">${c === x ? "✔ Retirer" : "Porter"}</button>` : ""}</div>`).join("")}</div></section>`;
   };
   document.addEventListener("click", ev => {
@@ -240,7 +243,7 @@
     if (x === "spin") {
       if ((Core.get("event.roue") || {}).day === day()) return;
       const lot = hasard(LOTS);
-      Core.set("event.roue", { day: day(), lot }); win(lot + " " + new Date().getFullYear());
+      Core.set("event.roue", { day: day(), lot }); win(lot + " " + NOW().getFullYear());
       b.remove(); document.getElementById("evr").classList.add("tourne");
       setTimeout(() => { if (location.hash === "#/roue") show("roue"); }, 1500);
       return;
@@ -282,16 +285,16 @@
   });
   const s = Core.get("event.serie") || {};
   if (s.day !== day()) {
-    const n = s.day === new Date(Date.now() - 864e5).toDateString() ? s.n + 1 : 1;
+    const n = s.day === new Date(NOWMS() - 864e5).toDateString() ? s.n + 1 : 1;
     Core.set("event.serie", { day: day(), n });
     const c = { 3: "🔥 Flamme", 7: "☄️ Météore", 14: "⚔️ Fidèle", 30: "🏅 Inarrêtable" }[n];
-    if (c) win(c + " " + new Date().getFullYear());
+    if (c) win(c + " " + NOW().getFullYear());
   }
   document.head.insertAdjacentHTML("beforeend", `<style>.evchip:not([data-titre=""])::after{content:" · " attr(data-titre)}#root button[data-titre]{border:0;border-radius:12px;padding:10px 14px;font-weight:700;color:#fff;background:#4f46e5}#root button[data-titre]:disabled{opacity:.35}</style>`);
   ruban();
   if (location.hash === "#/vestiaire") show("vestiaire");
   // ---------- Missions de la semaine, coffre, album ----------
-  const lundi = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+  const lundi = () => { const d = NOW(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
   const RARES = ["🐉 Œuf de dragon", "🔮 Boule de cristal", "🗝️ Clé ancienne", "🌠 Étoile filante", "🦚 Paon royal", "🧿 Amulette", "⚜️ Lys d’or", "🪙 Pièce antique"];
   const ouverts = () => Core.get("event.coffres") || 0;
   async function missions() {
@@ -313,7 +316,7 @@
     if (!ev.target.closest('[data-x="coffre"]')) return;
     const manque = RARES.filter(x => !badges().some(b => b.startsWith(x + " ")));
     const lot = hasard(manque.length ? manque : RARES);
-    Core.set("event.coffres", ouverts() + 1); win(lot + " " + new Date().getFullYear());
+    Core.set("event.coffres", ouverts() + 1); win(lot + " " + NOW().getFullYear());
     show("missions");
     document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><div class="evroue tourne">${lot.split(" ")[0]}</div><p style="text-align:center">Tu as trouvé : <b>${lot}</b></p></section>`);
   });
@@ -327,34 +330,34 @@
   }
   const BOSS = [["🧊", "Roi des Glaces"], ["💘", "Cupidon rebelle"], ["🌪️", "Tempête de Mars"], ["🐛", "Ver géant d’Avril"], ["🌷", "Reine des Ronces"], ["☀️", "Titan Solaire"], ["🦈", "Requin Mégalodon"], ["🏜️", "Sphinx du Désert"], ["🍂", "Esprit d’Automne"], ["👻", "Fantôme Ancestral"], ["🦃", "Dindon Colossal"], ["🎅", "Père Fouettard"]];
   async function boss() {
-    const m = new Date().getMonth(), b = BOSS[m], box = document.getElementById("evbo");
+    const m = NOW().getMonth(), b = BOSS[m], box = document.getElementById("evbo");
     if (!box) return;
-    const debut = new Date(new Date().getFullYear(), m, 1);
+    const debut = new Date(NOW().getFullYear(), m, 1);
     const n = (await Core.list()).filter(p => p.fini && new Date(p.date) >= debut).length, pv = 10, rest = Math.max(0, pv - n);
-    if (!rest) win("🏆 Vainqueur : " + b[1] + " " + new Date().getFullYear());
+    if (!rest) win("🏆 Vainqueur : " + b[1] + " " + NOW().getFullYear());
     box.innerHTML = `<div class="evroue">${rest ? b[0] : "💥"}</div><p style="text-align:center"><b>${b[1]}</b></p><progress max="${pv}" value="${rest}" style="width:100%;height:14px"></progress><p style="text-align:center">${rest ? `${rest} PV restants : chaque partie terminée inflige 1 coup.` : "Vaincu ! Reviens le mois prochain."}</p>`;
   }
   PAGES.boss = () => { setTimeout(boss); return `<section class="card"><h2>👹 Boss du mois</h2><div id="evbo">Chargement…</div></section>`; };
   const GAGES = ["Imite un animal jusqu’au prochain tour", "Raconte une blague", "Parle en rimes pendant 2 minutes", "Fais 10 pompes ou 10 squats", "Chante le refrain d’une chanson au choix des autres", "Fais un compliment à chaque joueur", "Joue la prochaine manche les yeux fermés", "Parle avec un accent jusqu’à la fin de la partie", "Prépare une boisson pour tout le monde", "Mime un film, les autres devinent", "Dis ton secret le plus drôle", "Danse 20 secondes"];
   const DEFIS2 = ["Fais gagner quelqu’un d’autre", "Joue une partie sans parler", "Essaie un jeu que tu n’as jamais joué", "Invite un nouveau joueur", "Termine une partie en moins de 10 minutes", "Joue avec ta main non dominante", "Annonce ta victoire avant de jouer"];
   PAGES.gage = () => `<section class="card"><h2>🎭 Gage du perdant</h2><div class="evroue" id="evgg">🎭</div><button data-x="gage">Tirer un gage</button></section>`;
-  PAGES.defi = () => { const s = Core.get("event.defi") || {}, i = Math.floor(Date.now() / 864e5) % DEFIS2.length, fait = s.day === day();
+  PAGES.defi = () => { const s = Core.get("event.defi") || {}, i = Math.floor(NOWMS() / 864e5) % DEFIS2.length, fait = s.day === day();
     return `<section class="card"><h2>⭐ Défi du jour</h2><p style="text-align:center;font-size:20px"><b>${DEFIS2[i]}</b></p><p>Défis réussis : ${s.n || 0}</p><button data-x="defi" ${fait ? "disabled" : ""}>${fait ? "Réussi aujourd’hui !" : "Je l’ai fait"}</button></section>`; };
   const JOURS = [[214, "💘", "Saint-Valentin"], [321, "🌱", "Premier jour du printemps"], [401, "🐟", "Poisson d’avril"], [621, "🎵", "Fête de la musique"], [714, "🎆", "Fête nationale"], [1031, "🎃", "Halloween"], [1224, "🎁", "Réveillon de Noël"], [1231, "🥂", "Saint-Sylvestre"]];
-  PAGES.jours = () => { const aujourdhui = JOURS.find(j => j[0] === md(new Date())), pris = badges();
-    return `<section class="card"><h2>🗓️ Jours spéciaux</h2>${aujourdhui ? `<p>Aujourd’hui : <b>${aujourdhui[1]} ${aujourdhui[2]}</b></p><button data-x="jour" ${pris.some(b => b.startsWith(aujourdhui[1] + " " + aujourdhui[2] + " " + new Date().getFullYear())) ? "disabled" : ""}>Récupérer mon cadeau</button>` : "<p>Pas de jour spécial aujourd’hui.</p>"}
+  PAGES.jours = () => { const aujourdhui = JOURS.find(j => j[0] === md(NOW())), pris = badges();
+    return `<section class="card"><h2>🗓️ Jours spéciaux</h2>${aujourdhui ? `<p>Aujourd’hui : <b>${aujourdhui[1]} ${aujourdhui[2]}</b></p><button data-x="jour" ${pris.some(b => b.startsWith(aujourdhui[1] + " " + aujourdhui[2] + " " + NOW().getFullYear())) ? "disabled" : ""}>Récupérer mon cadeau</button>` : "<p>Pas de jour spécial aujourd’hui.</p>"}
       <p>${JOURS.map(j => `${pris.some(b => b.startsWith(j[1] + " " + j[2])) ? "✅" : "⬜"} ${j[1]} ${j[2]} (${j[0] % 100}/${Math.floor(j[0] / 100)})`).join("<br>")}</p></section>`; };
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-x]");
     if (!b) return;
     if (b.dataset.x === "gage") document.getElementById("evgg").textContent = hasard(GAGES);
     if (b.dataset.x === "defi") { const s = Core.get("event.defi") || {}; Core.set("event.defi", { day: day(), n: (s.n || 0) + 1 }); win("⭐ Défi n°" + ((s.n || 0) + 1)); show("defi"); }
-    if (b.dataset.x === "jour") { const j = JOURS.find(x => x[0] === md(new Date())); if (j) { win(j[1] + " " + j[2] + " " + new Date().getFullYear()); show("jours"); } }
+    if (b.dataset.x === "jour") { const j = JOURS.find(x => x[0] === md(NOW())); if (j) { win(j[1] + " " + j[2] + " " + NOW().getFullYear()); show("jours"); } }
   });
   document.head.insertAdjacentHTML("beforeend", `<style>.evconf{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}.evconf i{position:absolute;top:-30px;font-style:normal;font-size:26px;animation:evf 2s ease-in forwards}@keyframes evf{to{transform:translateY(105vh) rotate(360deg)}}#evgg{font-size:22px;min-height:60px}</style>`);
   if (["#/boss", "#/gage", "#/defi", "#/jours"].includes(location.hash)) show(location.hash.slice(2));
   // ---------- Ambiance de saison, question du jour, succès, duel ----------
-  const SAISON = () => { const m = new Date().getMonth(); return m === 11 || m < 2 ? ["❄️", "Neige"] : m < 5 ? ["🌸", "Pétales"] : m < 8 ? ["✨", "Lucioles"] : ["🍂", "Feuilles"]; };
+  const SAISON = () => { const m = NOW().getMonth(); return m === 11 || m < 2 ? ["❄️", "Neige"] : m < 5 ? ["🌸", "Pétales"] : m < 8 ? ["✨", "Lucioles"] : ["🍂", "Feuilles"]; };
   const ambiance = () => {
     document.querySelectorAll(".evamb").forEach(x => x.remove());
     if (Core.get("event.amb") === false) return;
@@ -364,7 +367,7 @@
   };
   ambiance();
   const QUIZ = [["Combien de cartes dans un jeu classique ?", ["32 ou 52 (selon le jeu)", "40", "60"], 0], ["Quel jeu se joue avec des petits chevaux ?", ["Les dames", "Le ludo", "Le tarot"], 1], ["Au Yam’s, combien de dés lance-t-on ?", ["3", "5", "6"], 1], ["Combien de cases sur un échiquier ?", ["64", "81", "100"], 0], ["Au Uno, que fait la carte +2 ?", ["Inverse le sens", "Fait piocher 2 cartes", "Passe un tour"], 1], ["Combien de joueurs à la belote ?", ["2", "4", "6"], 1], ["Quelle couleur n’existe pas aux cartes ?", ["Cœur", "Trèfle", "Étoile"], 2], ["Combien de faces a un dé classique ?", ["6", "8", "12"], 0], ["Que vaut la dame de cœur au Président ?", ["Plus que le roi", "Moins que le roi", "Pareil que l’as"], 1], ["Que signifie « jouer atout » ?", ["Jouer sa meilleure couleur", "Jouer la couleur maîtresse", "Passer"], 1]];
-  PAGES.question = () => { const s = Core.get("event.quizj") || {}, i = Math.floor(Date.now() / 864e5) % QUIZ.length, q = QUIZ[i];
+  PAGES.question = () => { const s = Core.get("event.quizj") || {}, i = Math.floor(NOWMS() / 864e5) % QUIZ.length, q = QUIZ[i];
     return `<section class="card"><h2>🧠 Question du jour</h2><p><b>${q[0]}</b></p>${s.day === day() ? `<p>${s.ok ? "✅ Bravo !" : "❌ Raté, retente demain."} Bonnes réponses : ${s.n || 0}</p>` : q[1].map((x, k) => `<p><button data-x="rep" data-i="${k}">${x}</button></p>`).join("")}</section>`; };
   const SUCCES = [["Premier pas", () => badges().length >= 1], ["Collectionneur", () => badges().length >= 10], ["Habitué", () => badges().length >= 25], ["Légende", () => badges().length >= 50], ["Champion de Noël", () => badges().filter(b => NOEL.some(x => b.startsWith(x.split("|")[0]))).length >= 12], ["Chasseur de trésors", () => badges().some(b => /^(🏴|🐰)/.test(b))], ["Alchimiste", () => has(/^🧪/) >= 3], ["Fidèle", () => badges().some(b => /^(☄️|⚔️|🏅)/.test(b))], ["Chanceux", () => has(/^(🐉|🔮|🗝️|🌠|🦚|🧿|⚜️|🪙)/) >= 3], ["Invaincu", () => badges().some(b => b.startsWith("🏆 Vainqueur"))], ["Fêtard", () => has(/^(💘|🌱|🐟|🎵|🎆 Fête|🎃 Halloween|🎁 Réveillon|🥂)/) >= 3], ["Stratège", () => (Core.get("event.duel") || {}).v >= 5]];
   PAGES.succes = () => `<section class="card"><h2>🏅 Succès ${SUCCES.filter(s => s[1]()).length}/${SUCCES.length}</h2>${SUCCES.map(s => `<p>${s[1]() ? "✅" : "🔒"} <b>${s[0]}</b></p>`).join("")}</section>`;
@@ -375,7 +378,7 @@
     const b = ev.target.closest("[data-x]");
     if (!b) return;
     const i = Number(b.dataset.i);
-    if (b.dataset.x === "rep") { const q = QUIZ[Math.floor(Date.now() / 864e5) % QUIZ.length], s = Core.get("event.quizj") || {}, ok = i === q[2];
+    if (b.dataset.x === "rep") { const q = QUIZ[Math.floor(NOWMS() / 864e5) % QUIZ.length], s = Core.get("event.quizj") || {}, ok = i === q[2];
       Core.set("event.quizj", { day: day(), ok, n: (s.n || 0) + (ok ? 1 : 0) }); if (ok) win("🧠 Quiz n°" + ((s.n || 0) + 1)); show("question"); }
     if (b.dataset.x === "duel") { const o = Math.floor(Math.random() * 3), d = Core.get("event.duel") || {}, g = (i - o + 3) % 3 === 1;
       if (g) { d.v = (d.v || 0) + 1; if (d.v === 5) win("⚔️ Maître du duel"); } Core.set("event.duel", d);
@@ -399,7 +402,7 @@
     return `<section class="card"><h2>🔮 Paris entre amis</h2><p>Avant la partie, chacun devine le vainqueur.</p><input id="evpa" placeholder="Parieur"><input id="evpb" placeholder="Il parie sur…"><button data-x="pari">Parier</button>
       <p>${Object.entries(d.p).map(([a, b]) => `${E(a)} → ${E(b)}`).join("<br>") || "Aucun pari."}</p>${n ? `<input id="evpw" placeholder="Qui a gagné ?"><button data-x="verdict">Valider le résultat</button><button data-x="razp">Vider</button>` : ""}
       <h3>Points de voyant</h3><p>${Object.entries(d.s).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${E(a)} : ${b}`).join("<br>") || "—"}</p></section>`; };
-  PAGES.lettre = () => { const m = new Date().getMonth(), s = Core.get("event.lettre") || {};
+  PAGES.lettre = () => { const m = NOW().getMonth(), s = Core.get("event.lettre") || {};
     return `<section class="card"><h2>🎅 Lettre au Père Noël</h2>${m !== 10 && m !== 11 ? "<p>Le Père Noël ne reçoit le courrier qu’en novembre et décembre.</p>" : `<textarea id="evlt" rows="6" placeholder="Cher Père Noël…">${E(s.t || "")}</textarea><button data-x="lettre">${s.t ? "Mettre à jour" : "Envoyer au pôle Nord"}</button>${s.t ? "<p>✉️ Ta lettre est partie !</p>" : ""}`}</section>`; };
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-x]");
@@ -413,7 +416,7 @@
     if (x === "razp") { const d = P(); d.p = {}; Core.set("event.paris", d); show("paris"); }
     if (x === "verdict") { const d = P(), g = Core.norm(v("evpw")); if (!g) return; Object.entries(d.p).forEach(([a, c]) => { if (Core.norm(c) === g) d.s[a] = (d.s[a] || 0) + 1; });
       d.p = {}; Core.set("event.paris", d); if (Object.values(d.s).some(n => n >= 3)) win("🔮 Grand voyant"); show("paris"); }
-    if (x === "lettre") { const t = v("evlt"); if (t) { Core.set("event.lettre", { t }); win("✉️ Lettre au Père Noël " + new Date().getFullYear()); show("lettre"); } }
+    if (x === "lettre") { const t = v("evlt"); if (t) { Core.set("event.lettre", { t }); win("✉️ Lettre au Père Noël " + NOW().getFullYear()); show("lettre"); } }
   });
   GROUPES.push(["🧰 Outils", [["sablier", "⏳", "Sablier"], ["lanceur", "🎲", "Lanceur"], ["paris", "🔮", "Paris"], ["lettre", "🎅", "Lettre Père Noël"]]]);
   if (["#/sablier", "#/lanceur", "#/paris", "#/lettre"].includes(location.hash)) show(location.hash.slice(2));
@@ -436,18 +439,18 @@
   PAGES.rivalite = () => { setTimeout(rival); return `<section class="card"><h2>⚔️ Rivalités</h2><div id="evr2">Calcul…</div></section>`; };
   document.addEventListener("change", ev => { if (ev.target.id === "evra" || ev.target.id === "evrb") rival(document.getElementById("evra").value, document.getElementById("evrb").value); });
   const CLES = ["badges", "anniv", "cadre", "titre", "serie", "roue", "defi", "duel", "paris", "lettre", "coffres", "quizj", "tournoi", "amb", "cartes", "pack", "mem"];
-  for (const id of EV.map(e => e[0])) for (const y of [new Date().getFullYear() - 1, new Date().getFullYear()]) CLES.push(id + "." + y);
-  PAGES.sauvegarde = () => `<section class="card"><h2>💾 Sauvegarde et partage</h2><p>🎁 ${badges().length} récompenses · ${bete()[1]} ${bete()[2]}</p><button data-x="partage">Partager ma collection</button><h3>Sauvegarde</h3><p>Copie ce texte pour garder tes récompenses en lieu sûr.</p><button data-x="export">Copier ma sauvegarde</button><textarea id="evsv" rows="4" placeholder="Colle ici une sauvegarde pour la restaurer"></textarea><button data-x="import">Restaurer</button><p id="evsm"></p></section>`;
+  for (const id of EV.map(e => e[0])) for (const y of [NOW().getFullYear() - 1, NOW().getFullYear()]) CLES.push(id + "." + y);
+  PAGES.sauvegarde = () => `<section class="card"><h2>💾 Sauvegarde et partage</h2><p>🎁 ${badges().length} récompenses · ${bete()[1]} ${bete()[2]}</p><button data-x="partage">Partager ma collection</button><h3>Sauvegarde</h3><p>Copie ce texte pour garder tes récompenses en lieu sûr.</p><button data-x="export">Copier ma sauvegarde</button><textarea id="evsv" rows="3" hidden></textarea><p id="evsm"></p><p><small>Pour restaurer une sauvegarde, utilise le mode admin (zone dangereuse).</small></p></section>`;
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-x]");
     if (!b) return;
     const m = t => { const o = document.getElementById("evsm"); if (o) o.textContent = t; };
     if (b.dataset.x === "partage") { const t = `J’ai ${badges().length} récompenses sur ScoreMaster ! Mon compagnon : ${bete()[1]} ${bete()[2]}.`; try { navigator.share ? await navigator.share({ text: t }) : (await navigator.clipboard.writeText(t), m("Texte copié !")); } catch (e) { } }
     if (b.dataset.x === "export") { const o = {}; CLES.forEach(k => { const v = Core.get("event." + k); if (v !== undefined && v !== null) o[k] = v; }); try { await navigator.clipboard.writeText(JSON.stringify(o)); m("Sauvegarde copiée !"); } catch (e) { document.getElementById("evsv").value = JSON.stringify(o); m("Copie-la depuis la zone de texte."); } }
-    if (b.dataset.x === "import") { try { const o = JSON.parse(document.getElementById("evsv").value); Object.keys(o).filter(k => CLES.includes(k)).forEach(k => Core.set("event." + k, o[k])); m("Restauré ! " + Object.keys(o).length + " éléments."); habille(); } catch (e) { m("Sauvegarde invalide."); } }
+    if (b.dataset.x === "import") { if (!admin()) return; try { const o = JSON.parse(document.getElementById("evsv").value); let n = 0; Object.keys(o).filter(k => CLES.includes(k) && Object.prototype.hasOwnProperty.call(o, k)).forEach(k => { const v = propre(k, o[k]); if (v !== null) { Core.set("event." + k, v); n++; } }); m("Restauré : " + n + " éléments contrôlés."); habille(); } catch (e) { m("Sauvegarde invalide."); } }
   });
   const ann = PAGES.anniversaires;
-  PAGES.anniversaires = () => { const t = new Date(), prochains = Object.entries(annivs()).map(([n, d]) => { let j = new Date(t.getFullYear(), Math.floor(d / 100) - 1, d % 100); if (j < new Date(t.getFullYear(), t.getMonth(), t.getDate())) j.setFullYear(t.getFullYear() + 1); return [n, Math.round((j - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5)]; }).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  PAGES.anniversaires = () => { const t = NOW(), prochains = Object.entries(annivs()).map(([n, d]) => { let j = new Date(t.getFullYear(), Math.floor(d / 100) - 1, d % 100); if (j < new Date(t.getFullYear(), t.getMonth(), t.getDate())) j.setFullYear(t.getFullYear() + 1); return [n, Math.round((j - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5)]; }).sort((a, b) => a[1] - b[1]).slice(0, 3);
     return ann() + (prochains.length ? `<section class="card"><h2>⏰ Prochains</h2>${prochains.map(p => `<p>${E(p[0])} : ${p[1] ? "dans " + p[1] + " jour(s)" : "aujourd’hui 🎉"}</p>`).join("")}</section>` : ""); };
   GROUPES[0][1].push(["rivalite", "⚔️", "Rivalités"]);
   GROUPES[3][1].push(["sauvegarde", "💾", "Sauvegarde"]);
@@ -466,11 +469,11 @@
     const col = { ...(Core.get("event.cartes") || {}) }, tir = [tirer(), tirer(), tirer()];
     tir.forEach(c => { col[c[1]] = (col[c[1]] || 0) + 1; if (c[2] === 3) win("🃏 Carte légendaire : " + c[1]); });
     Core.set("event.cartes", col); Core.set("event.pack", day());
-    if (CARTES.every(c => col[c[1]])) win("🃏 Collection complète " + new Date().getFullYear());
+    if (CARTES.every(c => col[c[1]])) win("🃏 Collection complète " + NOW().getFullYear());
     show("cartes"); confetti();
     document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><h2>Ton booster</h2><div class="evalbum" style="grid-template-columns:repeat(3,1fr)">${tir.map(c => `<div style="border-color:${["#94a3b8", "#38bdf8", "#a855f7", "#f59e0b"][c[2]]}"><span>${c[0]}</span><small>${c[1]}<br>${RAR[c[2]]}</small></div>`).join("")}</div></section>`);
   });
-  PAGES.calendrier = () => { const t = new Date(), auj = md(t), an = t.getFullYear();
+  PAGES.calendrier = () => { const t = NOW(), auj = md(t), an = t.getFullYear();
     const jours = e => Math.round((new Date(an + (e[3] <= auj && !(auj >= e[3] && auj <= e[4]) ? 1 : 0), Math.floor(e[3] / 100) - 1, e[3] % 100) - new Date(an, t.getMonth(), t.getDate())) / 864e5);
     return `<section class="card"><h2>📅 Calendrier des événements</h2>${EV.map(e => { const actif = auj >= e[3] && auj <= e[4]; return `<p>${e[1]} <b>${E(e[2])}</b><br><small>${e[3] % 100}/${Math.floor(e[3] / 100)} → ${e[4] % 100}/${Math.floor(e[4] / 100)} · ${actif ? "🟢 En cours !" : "dans " + jours(e) + " jour(s)"}</small></p>`; }).join("")}</section>`; };
   GROUPES[0][1].push(["calendrier", "📅", "Calendrier"]);
@@ -481,12 +484,12 @@
   const memHtml = () => `<p>Coups : <b>${mem.moves}</b> · Record : <b>${(Core.get("event.mem") || {}).best || "—"}</b></p><div class="evg">${mem.c.map((x, i) => `<button data-x="mem" data-i="${i}" ${mem.f.has(i) ? 'class="done" disabled' : ""}>${mem.f.has(i) || mem.o.includes(i) ? x : "❓"}</button>`).join("")}</div>${mem.f.size === mem.c.length ? `<p style="text-align:center"><b>Bravo, en ${mem.moves} coups !</b></p>` : ""}`;
   PAGES.memoire = () => { mem = { c: [..."🐱🐶🦊🐼🐸🦉🐝🦋"].flatMap(x => [x, x]).sort(() => Math.random() - .5), o: [], f: new Set(), moves: 0, lock: false }; return `<section class="card"><h2>🧩 Mémoire</h2><div id="evm2">${memHtml()}</div><button data-x="mrej">Rejouer</button></section>`; };
   const BLAGUES = [["Que dit un 0 à un 8 ?", "Jolie ceinture !"], ["Pourquoi les plongeurs plongent-ils en arrière ?", "Sinon ils tomberaient dans le bateau."], ["Quel est le comble pour un joueur de cartes ?", "Perdre la face."], ["Que fait un dé qui a perdu ?", "Il passe son tour… de rôle."], ["Pourquoi le joueur de belote est-il toujours calme ?", "Il a de l’atout."], ["Que dit un fantôme à la fin de la partie ?", "C’était à se rouler… en boule de drap !"], ["Quel jeu est toujours en retard ?", "Le Monopoly : il passe toujours par la case départ."], ["Comment appelle-t-on un joueur d’échecs qui triche ?", "Un roque-fort."], ["Pourquoi les cartes sont-elles fatiguées ?", "Elles se font battre toute la soirée."], ["Que dit le joueur de Yam’s en rentrant ?", "J’ai fait un carré, je suis au calme !"]];
-  PAGES.blague = () => { const b = BLAGUES[Math.floor(Date.now() / 864e5) % BLAGUES.length]; return `<section class="card"><h2>😄 Blague du jour</h2><p style="font-size:18px"><b>${b[0]}</b></p><button data-x="rep2">Voir la réponse</button><p id="evrp" style="font-size:18px"></p></section>`; };
+  PAGES.blague = () => { const b = BLAGUES[Math.floor(NOWMS() / 864e5) % BLAGUES.length]; return `<section class="card"><h2>😄 Blague du jour</h2><p style="font-size:18px"><b>${b[0]}</b></p><button data-x="rep2">Voir la réponse</button><p id="evrp" style="font-size:18px"></p></section>`; };
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-x]");
     if (!b) return;
     const x = b.dataset.x, i = Number(b.dataset.i);
-    if (x === "rep2") document.getElementById("evrp").textContent = BLAGUES[Math.floor(Date.now() / 864e5) % BLAGUES.length][1];
+    if (x === "rep2") document.getElementById("evrp").textContent = BLAGUES[Math.floor(NOWMS() / 864e5) % BLAGUES.length][1];
     if (x === "mrej") show("memoire");
     if (x === "mem" && mem && !mem.lock && !mem.o.includes(i) && !mem.f.has(i)) {
       mem.o.push(i);
@@ -530,12 +533,12 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 3200);
     if (navigator.vibrate) navigator.vibrate(60);
   }
-  const dispos = () => { let n = 0; const d = day(), m = new Date().getMonth();
+  const dispos = () => { let n = 0; const d = day(), m = NOW().getMonth();
     if ((Core.get("event.roue") || {}).day !== d) n++;
     if ((Core.get("event.defi") || {}).day !== d) n++;
     if ((Core.get("event.quizj") || {}).day !== d) n++;
     if (Core.get("event.pack") !== d) n++;
-    if (m === 11 && new Date().getDate() <= 24 && !((get("noel").o || []).includes(new Date().getDate() - 1))) n++;
+    if (m === 11 && NOW().getDate() <= 24 && !((get("noel").o || []).includes(NOW().getDate() - 1))) n++;
     return n; };
   const majPuce = () => { chip.dataset.n = dispos(); };
   majPuce(); addEventListener("hashchange", majPuce); document.addEventListener("click", () => setTimeout(majPuce, 50));
@@ -557,11 +560,11 @@
     const b = ev.target.closest("[data-x]");
     if (!b || !["carnet", "cdel"].includes(b.dataset.x)) return;
     let l = carnet().slice();
-    if (b.dataset.x === "carnet") { const t = document.getElementById("evcn").value.trim(); if (!t) return; l.unshift({ d: new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), t }); l = l.slice(0, 30); if (l.length === 5) win("📓 Chroniqueur"); }
+    if (b.dataset.x === "carnet") { const t = document.getElementById("evcn").value.trim(); if (!t) return; l.unshift({ d: NOW().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), t }); l = l.slice(0, 30); if (l.length === 5) win("📓 Chroniqueur"); }
     else l.splice(Number(b.dataset.i), 1);
     Core.set("event.carnet", l); show("carnet");
   });
-  const wk = new Date(), sem = String(lundi().getTime());
+  const wk = NOW(), sem = String(lundi().getTime());
   if ((wk.getDay() === 0 || wk.getDay() === 6) && Core.get("event.weekend") !== sem) { Core.set("event.weekend", sem); win("🏖️ Week-end du " + wk.toLocaleDateString("fr-FR")); }
   CLES.push("carnet", "weekend");
   GROUPES[3][1].push(["carnet", "📓", "Carnet"]);
@@ -601,7 +604,7 @@
   ambiance();
   if (location.hash === "#/ambiances") show("ambiances");
   // ---------- Événements éclair (bonus) ----------
-  const bk = id => "event.bonus." + id + "." + new Date().getFullYear();
+  const bk = id => "event.bonus." + id + "." + NOW().getFullYear();
   const bget = id => Core.get(bk(id)) || {};
   const NOTES = [262, 294, 330, 349, 392, 440, 494, 523];
   const CHOCO = [["🍫 Chocolat noir", "Un cœur solide comme ton esprit d’équipe."], ["🥛 Chocolat au lait", "Tu rends chaque partie plus douce."], ["🤍 Chocolat blanc", "Un peu de magie dans ta journée."], ["🍓 Fraise enrobée", "Tu es la star de la soirée."], ["🌰 Praliné", "Un secret : tu es meilleur(e) que tu ne le crois."], ["🍊 Orangette", "Une idée vive, comme tes coups de génie."], ["🥜 Noisette", "Tu mérites une revanche… et une victoire."], ["💝 Cœur en sucre", "Les meilleurs jeux se jouent à plusieurs."]];
@@ -613,14 +616,14 @@
     ["feu", "🎆", "Feu d’artifice", 710, 714, s => `<p>Touche le ciel pour lancer des feux ! 30 feux = badge.</p><div id="evfx" data-x="feu" style="position:relative;height:240px;border-radius:16px;background:linear-gradient(#0f172a,#1e1b4b);overflow:hidden"></div><p id="evn2">Feux lancés : ${s.n || 0}/30</p>`],
     ["hantee", "🏚️", "Maison hantée", 1024, 1031, s => `<p>Une porte par jour : bonbon ou sortilège ?</p><div class="evg" style="grid-template-columns:repeat(3,1fr)">${[0, 1, 2, 3, 4, 5].map(i => `<button data-x="porte" data-i="${i}" ${s.day === day() ? "disabled" : ""}>🚪</button>`).join("")}</div><p>🍬 Bonbons : ${s.b || 0}/6 · 👻 Sortilèges : ${s.g || 0}</p><p>${s.t ? E(s.t) : ""}</p>`]
   ];
-  const bonusActif = () => BONUS.filter(b => md(new Date()) >= b[3] && md(new Date()) <= b[4]);
+  const bonusActif = () => BONUS.filter(b => md(NOW()) >= b[3] && md(NOW()) <= b[4]);
   PAGES.bonus = () => { const a = bonusActif(); return a.length ? a.map(b => `<section class="card"><h2>${b[1]} ${b[2]}</h2>${b[5](bget(b[0]))}</section>`).join("") : `<section class="card"><h2>⚡ Événements éclair</h2><p>Aucun pour l’instant. Prochains :</p>${BONUS.map(b => `<p>${b[1]} <b>${b[2]}</b><br><small>du ${b[3] % 100}/${Math.floor(b[3] / 100)} au ${b[4] % 100}/${Math.floor(b[4] / 100)}</small></p>`).join("")}</section>`; };
   document.addEventListener("click", ev => {
     const el = ev.target.closest("[data-x]");
     if (!el) return;
     const x = el.dataset.x, i = Number(el.dataset.i), id = { choc: "choco", farce: "farce", note: "piano", feu: "feu", porte: "hantee" }[x];
     if (!id || !bonusActif().some(b => b[0] === id)) return;
-    const s = bget(id), an = " " + new Date().getFullYear();
+    const s = bget(id), an = " " + NOW().getFullYear();
     if (x === "choc") { s.o = [...(s.o || []), i]; s.last = i; s.day = day(); win(CHOCO[i][0] + an); if (s.o.length === 8) win("💘 Cœur en or" + an); }
     if (x === "farce") { s.n = (s.n || 0) + 1; s.t = hasard(FARCES); if (s.n === 5) win("🐟 Farceur" + an); }
     if (x === "note") { s.n = (s.n || 0) + 1; try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = NOTES[i]; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .6); o.start(); o.stop(c.currentTime + .6); } catch (e) { } if (s.n === 30) win("🎹 Pianiste" + an); }
@@ -631,12 +634,12 @@
   });
   { const o = PAGES.bonus; PAGES.bonus = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
   GROUPES[0][1].unshift(["bonus", "⚡", "Événements éclair"]);
-  ["choco", "farce", "piano", "feu", "hantee"].forEach(id => [new Date().getFullYear() - 1, new Date().getFullYear()].forEach(y => CLES.push("bonus." + id + "." + y)));
+  ["choco", "farce", "piano", "feu", "hantee"].forEach(id => [NOW().getFullYear() - 1, NOW().getFullYear()].forEach(y => CLES.push("bonus." + id + "." + y)));
   if (bonusActif().length) { chip.textContent = bonusActif()[0][1] + " Événement"; }
   { const o = PAGES.evenements; PAGES.evenements = () => (bonusActif().length ? `<a class="evback" href="#/bonus" style="display:block;text-align:center">⚡ ${bonusActif()[0][1]} ${E(bonusActif()[0][2])} : c’est maintenant !</a>` : "") + o(); }
   if (location.hash === "#/bonus") show("bonus");
   // ---------- Quêtes de saison et guide ----------
-  const saisonNom = () => { const m = new Date().getMonth(); return m === 11 || m < 2 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3; };
+  const saisonNom = () => { const m = NOW().getMonth(); return m === 11 || m < 2 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3; };
   const NOMSAI = [["⛄", "Hiver"], ["🌸", "Printemps"], ["☀️", "Été"], ["🍂", "Automne"]];
   const QUETES = [
     [["Ouvrir 12 cases de l’Avent", () => (get("noel").o || []).length >= 12], ["Sceller la capsule du Nouvel An", () => !!get("nouvel").t], ["Réussir 5 crêpes", () => (get("crepe").n || 0) >= 5], ["Envoyer ta lettre au Père Noël", () => !!(Core.get("event.lettre") || {}).t]],
@@ -645,7 +648,7 @@
     [["Préparer 3 potions", () => (get("chaudron").found || []).length >= 3], ["Ouvrir une porte de la maison hantée", () => (bget("hantee").b || 0) + (bget("hantee").g || 0) > 0], ["Ouvrir 3 coffres", () => (Core.get("event.coffres") || 0) >= 3], ["Avoir 15 récompenses", () => badges().length >= 15]]
   ];
   PAGES.quetes = () => { const s = saisonNom(), q = QUETES[s], ok = q.filter(x => x[1]()).length;
-    if (ok === q.length) win("🏅 Saison " + NOMSAI[s][1] + " " + new Date().getFullYear());
+    if (ok === q.length) win("🏅 Saison " + NOMSAI[s][1] + " " + NOW().getFullYear());
     return `<section class="card"><h2>${NOMSAI[s][0]} Quêtes de saison : ${NOMSAI[s][1]}</h2><p>Termine les 4 quêtes pour un badge de saison.</p>${q.map(x => `<p>${x[1]() ? "✅" : "⬜"} ${x[0]}</p>`).join("")}<progress max="4" value="${ok}" style="width:100%;height:12px"></progress><p style="text-align:center">${ok}/4</p></section>`; };
   PAGES.aide = () => `<section class="card"><h2>❓ Guide des événements</h2>
     <p>🎄 <b>Événement principal</b> : en haut de la page, change selon la période de l’année (Avent en décembre, chasse aux œufs au printemps…).</p>
@@ -666,16 +669,16 @@
     toast = function (t) { if (opts().son) carillon(); if (opts().toast) t0(t); if (!opts().vib && navigator.vibrate) navigator.vibrate(0); }; }
   const LBL = [["son", "🔊 Sons de récompense"], ["vib", "📳 Vibrations"], ["conf", "🎉 Confettis"], ["toast", "🎁 Messages de récompense"]];
   PAGES.reglages = () => `<section class="card"><h2>⚙️ Réglages</h2>${LBL.map(l => `<p><button data-x="opt" data-k="${l[0]}" class="${opts()[l[0]] ? "done" : ""}" style="min-width:64px">${opts()[l[0]] ? "Oui" : "Non"}</button> ${l[1]}</p>`).join("")}
-    <p><button data-x="amb">${Core.get("event.amb") === false ? "Activer" : "Couper"} les particules d’ambiance</button></p></section>
-    <section class="card"><h2>🗑️ Remise à zéro</h2><p>Efface toutes tes récompenses d’événements. Pense à faire une sauvegarde avant.</p><button data-x="raz">Tout effacer</button><p id="evrz"></p></section>`;
+    <p><button data-x="amb">${Core.get("event.amb") === false ? "Activer" : "Couper"} les particules d’ambiance</button></p></section>`;
   let confirme = false;
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-x]");
     if (!b) return;
     if (b.dataset.x === "opt") { const o = opts(); o[b.dataset.k] = !o[b.dataset.k]; Core.set("event.opts", o); if (b.dataset.k === "son" && o.son) carillon(); show("reglages"); }
     if (b.dataset.x === "raz") {
+      if (!admin()) return;
       if (!confirme) { confirme = true; document.getElementById("evrz").textContent = "Touche encore une fois pour confirmer. Action définitive."; setTimeout(() => { confirme = false; }, 5000); return; }
-      confirme = false; CLES.forEach(k => Core.set("event." + k, null)); Core.set("event.opts", null); habille(); ambiance(); show("reglages");
+      confirme = false; CLES.forEach(k => Core.set("event." + k, null)); Core.set("event.opts", null); habille(); ambiance(); redraw();
       document.getElementById("root").insertAdjacentHTML("afterbegin", '<section class="card"><p>✅ Tout a été remis à zéro.</p></section>');
     }
   });
@@ -689,7 +692,7 @@
   document.addEventListener("click", ev => {
     if (!ev.target.closest('[data-x="recycle"]') || doublons() < 5) return;
     const manque = RARES.filter(x => !badges().some(b => b.startsWith(x + " "))), lot = hasard(manque.length ? manque : RARES);
-    Core.set("event.recycle", (Core.get("event.recycle") || 0) + 1); win(lot + " " + new Date().getFullYear());
+    Core.set("event.recycle", (Core.get("event.recycle") || 0) + 1); win(lot + " " + NOW().getFullYear());
     show("atelier"); document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><div class="evroue tourne">${lot.split(" ")[0]}</div><p style="text-align:center">Fabriqué : <b>${lot}</b></p></section>`);
   });
   CLES.push("recycle");
@@ -752,4 +755,143 @@
 #root .evnav{grid-template-columns:repeat(4,1fr)!important;gap:8px}#root .evnav a{padding:10px 2px;font-size:11px;border-radius:14px}#root .evnav a span{font-size:24px}
 .evdet{margin:10px 0}.evdet summary{font-weight:800;font-size:18px;padding:10px 0;cursor:pointer}
 .evtod{display:flex;flex-wrap:wrap;gap:8px}.evtod a{padding:10px 14px;border-radius:99px;text-decoration:none;font-weight:700;color:#fff;background:#4f46e5}.evtod a.ok{background:#15803d}</style>`);
+  // ---------- Sécurité : actions dangereuses réservées à l'admin, données importées contrôlées ----------
+  const admin = () => { try { return !!(window.SM_ADM && window.SM_ADM.on()); } catch (e) { return false; } };
+  const propre = (k, v) => { try {
+    if (k === "badges") return Array.isArray(v) ? v.filter(x => typeof x === "string").map(x => x.slice(0, 80)).slice(0, 2000) : null;
+    if (k === "amb") return typeof v === "boolean" ? v : null;
+    if (["cadre", "titre", "ambid", "pack", "weekend"].includes(k)) return typeof v === "string" ? v.slice(0, 60) : null;
+    if (k === "coffres" || k === "recycle") return Number.isFinite(v) ? Math.max(0, Math.min(100000, Math.floor(v))) : null;
+    if (k === "carnet") return Array.isArray(v) ? v.slice(0, 30).map(c => ({ d: String((c || {}).d || "").slice(0, 60), t: String((c || {}).t || "").slice(0, 300) })) : null;
+    if (k === "anniv") { const o = {}; Object.entries(v || {}).slice(0, 100).forEach(([n, d]) => { if (Number.isInteger(d) && d >= 101 && d <= 1231) o[String(n).slice(0, 30)] = d; }); return o; }
+    const j = JSON.stringify(v); return j && j.length < 50000 ? JSON.parse(j) : null;
+  } catch (e) { return null; } };
+  const redraw = () => { document.getElementById("root").innerHTML = location.hash.startsWith("#/admin") ? PAGES.admin() : PAGES[location.hash.slice(2)](); };
+  const dangerHtml = () => `<section class="card"><h2>🗑️ Événements : zone dangereuse</h2><p class="hint">Ces actions n’existent plus dans les pages publiques.</p>
+    <p><b>Remise à zéro</b><br><small>Efface toutes les récompenses, cartes, niveaux et progressions des événements sur cet appareil.</small></p><button class="btn danger" data-x="raz">Tout effacer</button><p id="evrz"></p>
+    <p><b>Restaurer une sauvegarde</b><br><small>Remplace les données d’événements par celles d’une sauvegarde. Le contenu est vérifié avant d’être appliqué.</small></p><textarea id="evsv" rows="4" placeholder="Colle ici une sauvegarde"></textarea><button class="btn danger" data-x="import">Restaurer</button><p id="evsm"></p></section>`;
+  if (PAGES.admin) { const a0 = PAGES.admin; PAGES.admin = function () { const h = a0.apply(this, arguments); return /^#\/admin\/danger/.test(location.hash) && admin() ? h + dangerHtml() : h; }; }
+  // ---------- Export Excel complet + admin « Événements » ----------
+  const jrn = t => { try { const l = JSON.parse(localStorage.getItem("sm_admin_journal")) || []; l.push({ t: Date.now(), x: String(t).slice(0, 140) }); while (l.length > 100) l.shift(); localStorage.setItem("sm_admin_journal", JSON.stringify(l)); } catch (e) { } };
+  const loadX = () => new Promise((ok, ko) => { if (typeof XLSX !== "undefined") return ok(); const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"; s.onload = () => ok(); s.onerror = () => ko(new Error("Librairie Excel introuvable (connexion internet nécessaire)")); document.head.appendChild(s); });
+  async function exporterExcel(complet) {
+    await loadX();
+    const all = (await Core.list()).filter(p => p.fini && p.joueurs && p.manches).sort((a, b) => new Date(a.date) - new Date(b.date));
+    const DT = "dd/mm/yyyy hh:mm", sheets = [], joueurs = {}, jeux = {};
+    const rowsP = [["Date", "Jeu", "Joueurs", "Nb joueurs", "Scores totaux", "Gagnant(s)", "Manches", "Mode"]], rowsM = [["Date", "Jeu", "Manche", "Joueur", "Score", "Cumul"]];
+    all.forEach(p => {
+      const t = Core.totals(p), rk = Core.rank(p, t).rk, best = Math.min(...rk), d = new Date(p.date), coop = !!(p.coop || p.teamOf);
+      const win2 = p.joueurs.filter((_, i) => rk[i] === best);
+      rowsP.push([d, p.jeu, p.joueurs.join(", "), p.joueurs.length, p.joueurs.map((n, i) => n + " " + t[i]).join(" · "), coop ? "—" : win2.join(", "), p.manches.length, coop ? "Coopératif / équipes" : p.low ? "Plus petit score gagne" : "Plus grand score gagne"]);
+      const cum = p.joueurs.map(() => 0);
+      p.manches.forEach((m, k) => p.joueurs.forEach((n, i) => { const v = Number(m[i]) || 0; cum[i] += v; rowsM.push([d, p.jeu, k + 1, n, v, cum[i]]); }));
+      const g = jeux[p.jeu] = jeux[p.jeu] || { n: 0, js: new Set(), last: d, best: -Infinity, win: {} }; g.n++; g.last = d; p.joueurs.forEach(x => g.js.add(Core.norm(x))); g.best = Math.max(g.best, ...t);
+      p.joueurs.forEach((n, i) => { const k = Core.norm(n), j = joueurs[k] = joueurs[k] || { nom: n, n: 0, v: 0, pts: 0, jeux: {}, last: d, serie: 0, best: 0 }; j.n++; j.pts += t[i]; j.jeux[p.jeu] = (j.jeux[p.jeu] || 0) + 1; j.last = d;
+        if (!coop && rk[i] === best && win2.length === 1) { j.v++; j.serie++; j.best = Math.max(j.best, j.serie); g.win[n] = (g.win[n] || 0) + 1; } else j.serie = 0; });
+    });
+    const top = o => (Object.entries(o).sort((a, b) => b[1] - a[1])[0] || ["—"])[0];
+    const rowsJ = [["Joueur", "Parties", "Victoires", "% victoires", "Points totaux", "Points / partie", "Jeu favori", "Meilleure série", "Dernière partie"]];
+    Object.values(joueurs).sort((a, b) => b.v - a.v || b.n - a.n).forEach(j => rowsJ.push([j.nom, j.n, j.v, j.n ? j.v / j.n : 0, j.pts, j.n ? Math.round(j.pts / j.n * 10) / 10 : 0, top(j.jeux), j.best, j.last]));
+    const rowsG = [["Jeu", "Parties", "Joueurs différents", "Meilleur total", "Gagnant le plus fréquent", "Dernière partie"]];
+    Object.entries(jeux).sort((a, b) => b[1].n - a[1].n).forEach(([n, g]) => rowsG.push([n, g.n, g.js.size, g.best, top(g.win), g.last]));
+    const rowsR = [["Exporté le", new Date()], ["Parties terminées", all.length], ["Joueurs", Object.keys(joueurs).length], ["Jeux différents", Object.keys(jeux).length], ["Première partie", all.length ? new Date(all[0].date) : "—"], ["Dernière partie", all.length ? new Date(all[all.length - 1].date) : "—"], ["Version", Core.VERSION]];
+    const add = (nom, rows, dates, pct) => { const ws = XLSX.utils.aoa_to_sheet(rows, { cellDates: true }), ref = XLSX.utils.decode_range(ws["!ref"]);
+      for (let R = 1; R <= ref.e.r; R++) { (dates || []).forEach(C => { const c = ws[XLSX.utils.encode_cell({ r: R, c: C })]; if (c && c.t === "d") c.z = DT; }); (pct || []).forEach(C => { const c = ws[XLSX.utils.encode_cell({ r: R, c: C })]; if (c) c.z = "0%"; }); }
+      ws["!cols"] = rows[0].map((_, C) => ({ wch: Math.min(48, Math.max(10, ...rows.map(r => String(r[C] instanceof Date ? "00/00/0000 00:00" : r[C] ?? "").length) ) + 2) }));
+      if (rows.length > 1 && nom !== "Résumé" && nom !== "Progression") ws["!autofilter"] = { ref: ws["!ref"] }; sheets.push([nom, ws]); };
+    add("Résumé", rowsR, [1, 1].slice(0, 0)); { const ws = sheets[0][1]; [1, 4, 5].forEach(R => { const c = ws[XLSX.utils.encode_cell({ r: R, c: 1 })]; if (c && c.t === "d") c.z = DT; }); const c0 = ws[XLSX.utils.encode_cell({ r: 0, c: 1 })]; if (c0 && c0.t === "d") c0.z = DT; }
+    add("Parties", rowsP, [0]); add("Manches", rowsM, [0]); add("Joueurs", rowsJ, [8], [3]); add("Jeux", rowsG, [5]);
+    if (complet) {
+      add("Récompenses", [["Récompense"], ...badges().map(b => [b])]);
+      add("Cartes", [["Carte", "Rareté", "Quantité"], ...CARTES.map(c => [c[1], RAR[c[2]], (Core.get("event.cartes") || {})[c[1]] || 0])]);
+      add("Progression", [["Niveau", niveau()], ["XP", xp()], ["Compagnon", bete()[2]], ["Récompenses", badges().length], ["Coffres ouverts", Core.get("event.coffres") || 0], ["Succès", SUCCES.filter(s => s[1]()).length + "/" + SUCCES.length]]);
+    }
+    const wb = XLSX.utils.book_new(); sheets.forEach(([n, w]) => XLSX.utils.book_append_sheet(wb, w, n));
+    const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = "scoremaster-" + NOW().toISOString().slice(0, 10) + (complet ? "-complet" : "") + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    return all.length;
+  }
+  document.addEventListener("click", async ev => {
+    const b = ev.target.closest('[data-x="xlsx"]');
+    if (!b) return;
+    const complet = b.dataset.i === "1", m = t => { const o = document.getElementById("evsm"); if (o) o.textContent = t; };
+    if (complet && !admin()) return;
+    m("⏳ Création du fichier Excel…");
+    try { const n = await exporterExcel(complet); m("✅ Fichier créé : " + n + " partie(s), " + (complet ? "8" : "5") + " feuilles."); if (complet) jrn("📊 Export Excel complet"); } catch (e) { m("❌ " + (e.message || "Export impossible")); }
+  });
+  { const s0 = PAGES.sauvegarde; PAGES.sauvegarde = () => s0().replace("<h3>Sauvegarde</h3>", '<h3>Excel</h3><p>Un classeur avec tes parties, manches, joueurs et jeux (filtres et dates prêts à l’emploi).</p><button data-x="xlsx" data-i="0">📊 Exporter en Excel</button><h3>Sauvegarde</h3>'); }
+  // Admin : page Événements
+  const bar = t => `<a class="back" href="#/admin">← ${t}</a>`;
+  const fakeD = () => { try { return localStorage.getItem("sm_fakedate") || ""; } catch (e) { return ""; } };
+  const evAdmin = () => { const b = badges(), cs = Core.get("event.cartes") || {};
+    return `${bar("Mode admin")}<section class="card"><h1>🎉 Événements (admin)</h1><p class="hint">Outils de test et de gestion. Visible uniquement en mode admin.</p>
+      <p>🎁 ${b.length} récompenses · ⚡ niveau ${niveau()} (${xp()} XP) · 🃏 ${Object.keys(cs).length}/${CARTES.length} cartes · 🧰 ${Core.get("event.coffres") || 0} coffres ouverts</p></section>
+    <section class="card"><h2>⏱️ Date simulée</h2><p class="hint">Teste un événement à une autre date. Seuls les événements sont concernés : tes parties gardent leur vraie date.</p>
+      <p>${fakeD() ? `<b>Actif : ${E(fakeD())}</b>` : "Aucune : date réelle."}</p><input type="date" id="evfd" value="${E(fakeD() || NOW().toISOString().slice(0, 10))}"><button class="btn" data-x="fake">Simuler cette date</button> <button class="btn" data-x="fakeoff">Revenir à aujourd’hui</button>
+      <p class="hint">Raccourcis : ${[["Noël", "-12-10"], ["Pâques", "-04-05"], ["Été", "-07-12"], ["Halloween", "-10-28"], ["Saint-Valentin", "-02-10"]].map(([n, d]) => `<button class="btn" data-x="fakeq" data-i="${d}">${n}</button>`).join(" ")}</p></section>
+    <section class="card"><h2>🎁 Récompenses</h2><input id="evgv" placeholder="Nom de la récompense (ex : 👑 Cadeau spécial)" maxlength="80"><button class="btn" data-x="give">Offrir</button>
+      <p>${b.slice(-30).map((x, i) => `<span style="display:inline-block;margin:3px">${E(x)} <button class="btn danger" data-x="take" data-i="${b.length - Math.min(30, b.length) + i}" style="padding:0 8px">✕</button></span>`).join("") || "Aucune."}</p><p class="hint">Les 30 plus récentes sont affichées.</p></section>
+    <section class="card"><h2>🧰 Outils</h2><p><select id="evgc">${CARTES.map(c => `<option>${E(c[1])}</option>`).join("")}</select> <button class="btn" data-x="gcard">+1 carte</button></p>
+      <p><button class="btn" data-x="gchest">🧰 Offrir un coffre</button> <button class="btn" data-x="daily">🔄 Réinitialiser les actions du jour</button></p>
+      <p><button class="btn main" data-x="xlsx" data-i="1">📊 Export Excel complet</button> <button class="btn" data-x="export">💾 Copier la sauvegarde</button></p><p id="evsm" class="hint"></p></section>`; };
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["fake", "fakeoff", "fakeq", "give", "take", "gcard", "gchest", "daily"].includes(b.dataset.x)) return;
+    if (!admin()) return;
+    const x = b.dataset.x, v = id => { const o = document.getElementById(id); return o ? String(o.value || "").trim() : ""; };
+    try {
+      if (x === "fake" || x === "fakeq") { const d = x === "fakeq" ? NOW().getFullYear() + b.dataset.i : v("evfd"); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(new Date(d))) return; localStorage.setItem("sm_fakedate", d); jrn("⏱️ Date simulée : " + d); location.reload(); return; }
+      if (x === "fakeoff") { localStorage.removeItem("sm_fakedate"); jrn("⏱️ Date réelle rétablie"); location.reload(); return; }
+      if (x === "give") { const t = v("evgv").slice(0, 80); if (!t) return; win(t); jrn("🎁 Récompense offerte : " + t); }
+      if (x === "take") { const l = badges().slice(), i = Number(b.dataset.i); if (i >= 0 && i < l.length) { jrn("🗑️ Récompense retirée : " + l[i]); l.splice(i, 1); Core.set("event.badges", l); } }
+      if (x === "gcard") { const n = v("evgc"), col = { ...(Core.get("event.cartes") || {}) }; if (CARTES.some(c => c[1] === n)) { col[n] = (col[n] || 0) + 1; Core.set("event.cartes", col); jrn("🃏 Carte offerte : " + n); } }
+      if (x === "gchest") { Core.set("event.coffres", (Core.get("event.coffres") || 0) - 1); jrn("🧰 Coffre offert"); }
+      if (x === "daily") { ["roue", "defi", "quizj", "pack", "weekend"].forEach(k => Core.set("event." + k, null)); jrn("🔄 Actions du jour réinitialisées"); }
+    } catch (e) { }
+    redraw();
+  });
+  if (PAGES.admin) { const a1 = PAGES.admin; PAGES.admin = function () { const h = a1.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/evenements/.test(location.hash)) return evAdmin();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/evenements"><i>🎉</i><span>Événements<small>Date simulée, récompenses, cartes, export Excel complet</small></span><u>›</u></a>');
+    if (/^#\/admin\/export/.test(location.hash)) return h.replace("</section>", '<button class="btn main" data-x="xlsx" data-i="1">📊 Excel complet (8 feuilles)</button><p id="evsm" class="hint"></p></section>');
+    return h; }; }
+  if (fakeD() && admin()) { const d = document.createElement("div"); d.className = "evfake"; d.textContent = "⏱️ Date simulée : " + fakeD() + " (admin)"; document.body.appendChild(d); document.head.insertAdjacentHTML("beforeend", "<style>.evfake{position:fixed;left:0;right:0;bottom:0;z-index:130;padding:4px;text-align:center;font:700 12px sans-serif;color:#fff;background:#b91c1c;pointer-events:none}</style>"); }
+  // ---------- Carte joueur (image) + contrôle d'intégrité admin ----------
+  function dessinerCarte(cv) {
+    const g = cv.getContext("2d"), n = niveau(), r = rang(n), c = porte(), b = bete(), t = titre(), nom = (Core.me() || {}).nom || "Joueur";
+    cv.width = 720; cv.height = 400;
+    const fond = g.createLinearGradient(0, 0, 720, 400); fond.addColorStop(0, "#1e1b4b"); fond.addColorStop(1, "#7c3aed"); g.fillStyle = fond; g.fillRect(0, 0, 720, 400);
+    g.fillStyle = "#ffffff22"; for (let i = 0; i < 18; i++) { g.beginPath(); g.arc((i * 97) % 720, (i * 61) % 400, 3 + (i % 4), 0, 7); g.fill(); }
+    g.lineWidth = 10; g.strokeStyle = c ? c[4].split(",")[1] || "#fde68a" : "#ffffff55"; g.beginPath(); g.arc(130, 150, 78, 0, 7); g.stroke();
+    g.font = "90px sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.fillText(b[1], 130, 182);
+    g.textAlign = "left"; g.font = "bold 42px sans-serif"; g.fillText(nom.slice(0, 18), 250, 120);
+    g.font = "28px sans-serif"; g.fillStyle = "#fde68a"; g.fillText(r[1] + " " + r[2] + " · Niveau " + n, 250, 165); g.fillStyle = "#e9d5ff"; g.fillText(t ? "🎖️ " + t[0] : "Compagnon : " + b[2], 250, 205);
+    g.fillStyle = "#fff"; g.font = "bold 30px sans-serif";
+    [["🎁", badges().length, "récompenses"], ["🃏", Object.keys(Core.get("event.cartes") || {}).length, "cartes"], ["🏅", SUCCES.filter(s => s[1]()).length, "succès"], ["🔥", (Core.get("event.serie") || {}).n || 1, "jours"]].forEach((x, i) => { g.textAlign = "center"; g.fillText(x[0] + " " + x[1], 100 + i * 170, 300); g.font = "20px sans-serif"; g.fillStyle = "#ddd6fe"; g.fillText(x[2], 100 + i * 170, 330); g.font = "bold 30px sans-serif"; g.fillStyle = "#fff"; });
+    g.textAlign = "right"; g.font = "18px sans-serif"; g.fillStyle = "#c4b5fd"; g.fillText("ScoreMaster · " + NOW().toLocaleDateString("fr-FR"), 700, 385);
+  }
+  PAGES.carte = () => { setTimeout(() => { const cv = document.getElementById("evcv"); if (cv && cv.getContext) dessinerCarte(cv); }); return `<section class="card"><h2>🪪 Ma carte joueur</h2><canvas id="evcv" style="width:100%;border-radius:16px"></canvas><button data-x="cartepng">📤 Partager / enregistrer l’image</button><p id="evsm"></p></section>`; };
+  document.addEventListener("click", ev => {
+    if (!ev.target.closest('[data-x="cartepng"]')) return;
+    const cv = document.getElementById("evcv"), m = t => { const o = document.getElementById("evsm"); if (o) o.textContent = t; };
+    if (!cv || !cv.toBlob) return;
+    cv.toBlob(async bl => { if (!bl) return;
+      try { const f = new File([bl], "scoremaster-carte.png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: "Ma carte joueur ScoreMaster" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "scoremaster-carte.png"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); m("✅ Image enregistrée.");
+    }, "image/png");
+  });
+  { const o = PAGES.carte; PAGES.carte = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; }
+  GROUPES[1][1].unshift(["carte", "🪪", "Ma carte joueur"]);
+  // Admin : contrôle d'intégrité
+  const verif = () => { let ok = 0; const bad = []; CLES.forEach(k => { const v = Core.get("event." + k); if (v === undefined || v === null) return; (propre(k, v) === null ? bad : { push: () => ok++ }).push(k); }); return { ok, bad }; };
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["check", "repair"].includes(b.dataset.x) || !admin()) return;
+    const v = verif(), o = document.getElementById("evsm");
+    if (b.dataset.x === "repair") { v.bad.forEach(k => Core.set("event." + k, null)); jrn("🩺 Réparation : " + v.bad.length + " élément(s) supprimé(s)"); }
+    if (o) o.textContent = b.dataset.x === "repair" ? "🔧 " + v.bad.length + " élément(s) invalide(s) supprimé(s)." : v.bad.length ? "⚠️ " + v.bad.length + " élément(s) invalide(s) : " + v.bad.join(", ") + ". Touche « Réparer »." : "✅ Tout est en ordre : " + v.ok + " élément(s) contrôlé(s).";
+  });
+  if (PAGES.admin) { const a2 = PAGES.admin; PAGES.admin = function () { const h = a2.apply(this, arguments); return admin() && /^#\/admin\/evenements/.test(location.hash) ? h.replace('<p id="evsm" class="hint"></p>', '<p><button class="btn" data-x="check">🩺 Vérifier les données</button> <button class="btn danger" data-x="repair">🔧 Réparer</button></p><p id="evsm" class="hint"></p>') : h; }; }
 })();
