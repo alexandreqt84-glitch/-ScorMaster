@@ -248,6 +248,7 @@
       setTimeout(() => { if (location.hash === "#/roue") show("roue"); }, 1500);
       return;
     }
+    if (!["start", "win", "reset"].includes(x)) return;
     let t = Core.get("event.tournoi");
     if (x === "start") {
       const r = [...new Set(document.getElementById("evj").value.split("\n").map(n => n.trim()).filter(Boolean))].slice(0, 16);
