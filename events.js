@@ -917,13 +917,13 @@
   const SQLAUTO = [
     "create or replace function public.admin_pending_accounts() returns integer language plpgsql security definer set search_path = public, auth as $$",
     "begin",
-    "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;",
+    "  if not public.is_admin() then raise exception 'Réservé à l''administrateur.' using errcode = '42501'; end if;",
     "  return (select count(*)::integer from auth.users where email_confirmed_at is null);",
     "end $$;",
     "create or replace function public.admin_confirm_accounts() returns integer language plpgsql security definer set search_path = public, auth as $$",
     "declare n integer;",
     "begin",
-    "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;",
+    "  if not public.is_admin() then raise exception 'Réservé à l''administrateur.' using errcode = '42501'; end if;",
     "  update auth.users set email_confirmed_at = now() where email_confirmed_at is null;",
     "  get diagnostics n = row_count; return n;",
     "end $$;",
@@ -957,7 +957,8 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const FI = { list: null, card: null, uid: "", msg: "", edit: null, busy: false };
   const G = "language plpgsql security definer set search_path = public, auth, extensions as $$";
-  const CHK = "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;";
+  const PROT = "  if p_uid = auth.uid() or exists (select 1 from public.admins where user_id = p_uid) then raise exception 'Compte protégé.' using errcode = '42501'; end if;";
+  const CHK = "  if not public.is_admin() then raise exception 'Réservé à l''administrateur.' using errcode = '42501'; end if;";
   const SQLF = [
     "create or replace function public.admin_users() returns jsonb " + G, "begin", CHK,
     "  return coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (select jsonb_build_object('id', u.id, 'email', u.email, 'created_at', u.created_at, 'last', u.last_sign_in_at, 'confirmed', u.email_confirmed_at is not null, 'pseudo', coalesce(p.pseudo, u.raw_user_meta_data->>'pseudo'), 'parties', (select count(*) from public.parties q where q.owner::text = u.id::text)) as x from auth.users u left join public.profiles p on p.user_id::text = u.id::text order by u.created_at desc limit 500) t), '[]'::jsonb);", "end $$;",
@@ -967,14 +968,14 @@
     "    'reglages', (select to_jsonb(r) from public.reglages r where r.user_id::text = p_uid::text),",
     "    'nb', (select count(*) from public.parties q where q.owner::text = p_uid::text),",
     "    'parties', coalesce((select jsonb_agg(to_jsonb(q) order by q.updated_at desc) from (select owner, id, data, updated_at from public.parties where owner::text = p_uid::text order by updated_at desc limit 50) q), '[]'::jsonb));", "end $$;",
-    "create or replace function public.admin_set_password(p_uid uuid, p_pw text) returns boolean " + G, "begin", CHK,
+    "create or replace function public.admin_set_password(p_uid uuid, p_pw text) returns boolean " + G, "begin", CHK, PROT,
     "  if length(coalesce(p_pw, '')) < 6 then raise exception 'short password'; end if;",
     "  update auth.users set encrypted_password = crypt(p_pw, gen_salt('bf')), updated_at = now() where id = p_uid;", "  return found;", "end $$;",
-    "create or replace function public.admin_set_email(p_uid uuid, p_email text) returns boolean " + G, "begin", CHK,
+    "create or replace function public.admin_set_email(p_uid uuid, p_email text) returns boolean " + G, "begin", CHK, PROT,
     "  update auth.users set email = lower(trim(p_email)), email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = p_uid;",
     "  begin update auth.identities set identity_data = coalesce(identity_data, '{}'::jsonb) || jsonb_build_object('email', lower(trim(p_email))) where user_id = p_uid and provider = 'email'; exception when others then null; end;",
     "  begin update auth.identities set provider_id = lower(trim(p_email)) where user_id = p_uid and provider = 'email'; exception when others then null; end;", "  return true;", "end $$;",
-    "create or replace function public.admin_edit(p_kind text, p_uid uuid, p_id text, p_val jsonb) returns boolean " + G, "begin", CHK,
+    "create or replace function public.admin_edit(p_kind text, p_uid uuid, p_id text, p_val jsonb) returns boolean " + G, "begin", CHK, PROT,
     "  if p_kind = 'avatar' then update public.profiles set avatar = p_val #>> '{}', updated_at = now() where user_id::text = p_uid::text;",
     "  elsif p_kind = 'stats' then update public.profiles set stats = p_val, updated_at = now() where user_id::text = p_uid::text;",
     "  elsif p_kind = 'entries' then update public.reglages set entries = p_val, updated_at = now() where user_id::text = p_uid::text;",
@@ -983,7 +984,7 @@
     ...["admin_users()", "admin_user_card(uuid)", "admin_set_password(uuid, text)", "admin_set_email(uuid, text)", "admin_edit(text, uuid, text, jsonb)"].flatMap(f => ["revoke all on function public." + f + " from public, anon;", "grant execute on function public." + f + " to authenticated;"])
   ].join("\n");
   const rpc = (f, a) => Cloud.rest("POST", "rpc/" + f, a || {});
-  const errF = e => { const m = String((e && e.message) || e); return /PGRST202|42883|404|Could not find/i.test(m) ? "Installe d’abord le SQL (bloc « Installer » en bas de page)." : /not admin|42501|403/i.test(m) ? "Ton compte n’est pas administrateur : connecte-toi dans Mode admin › Connexion." : /short password/i.test(m) ? "Mot de passe trop court (6 caractères minimum)." : m.slice(0, 160); };
+  const errF = e => { const m = String((e && e.message) || e); return /protégé/i.test(m) ? "Compte protégé : les comptes administrateurs ne peuvent pas être modifiés ici." : /PGRST202|42883|404|Could not find/i.test(m) ? "Installe d’abord le SQL (bloc « Installer » en bas de page)." : /not admin|42501|403/i.test(m) ? "Ton compte n’est pas administrateur : connecte-toi dans Mode admin › Connexion." : /short password/i.test(m) ? "Mot de passe trop court (6 caractères minimum)." : m.slice(0, 160); };
   const dt = s => { try { return s ? new Date(s).toLocaleString("fr-FR") : "—"; } catch (e) { return "—"; } };
   const redrawF = () => { if (/^#\/admin\/fiche/.test(location.hash)) document.getElementById("root").innerHTML = PAGES.admin(); };
   async function loadList() { FI.busy = true; FI.msg = ""; try { FI.list = await rpc("admin_users"); } catch (e) { FI.list = []; FI.msg = errF(e); } FI.busy = false; redrawF(); }
