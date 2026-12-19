@@ -94,14 +94,15 @@ const Cloud = {
     if (mail && !(await Cloud.pseudoLibre(pseudo))) throw new Error("Ce pseudo est déjà pris.");
     let d; try { d = await Cloud._auth("signup", { email: mail || Cloud.email(pseudo), password: pw, data: { pseudo } }); }
     catch (e) { throw new Error(/already|registered|exists/i.test(e.message) ? (mail ? "Cet e-mail est déjà utilisé (ou ce pseudo est pris)." : "Ce pseudo est déjà pris.") : e.message); }
-    if (!d.access_token) throw new Error("Compte créé mais la confirmation par e-mail est activée dans Supabase : désactive « Confirm email » (voir LISEZ-MOI-COMPTES.txt).");
+    if (!d.access_token) { try { d = await Cloud._auth("token?grant_type=password", { email: mail || Cloud.email(pseudo), password: pw }); } catch (e2) { } }
+    if (!d.access_token) { const adm = (() => { try { return !!(window.SM_ADM && window.SM_ADM.on()); } catch (e) { return false; } })(); throw new Error(adm ? "Compte créé mais la confirmation par e-mail est activée dans Supabase : va dans Mode admin › Dépannage des comptes." : "Ton compte est créé, mais il n’est pas encore activé sur le serveur. Prévient l’administrateur, puis réessaie avec « Se connecter » dans quelques minutes."); }
     return Cloud._after(d, pseudo);
   },
   async login(pseudo, pw) {
     pseudo = (pseudo || "").trim(); if (!pseudo || !pw) throw new Error("Pseudo (ou e-mail) et mot de passe requis.");
     const mail = Cloud.isMail(pseudo);
     let d; try { d = await Cloud._auth("token?grant_type=password", { email: mail ? pseudo.toLowerCase() : Cloud.email(pseudo), password: pw }); }
-    catch (e) { throw new Error(/invalid|credentials/i.test(e.message) ? "Pseudo (ou e-mail) ou mot de passe incorrect. Si tu as ajouté un e-mail à ton compte, connecte-toi avec cet e-mail." : e.message); }
+    catch (e) { throw new Error(/not confirmed|email_not_confirmed/i.test(e.message) ? "Ton compte n’est pas encore activé sur le serveur. Prévient l’administrateur, puis réessaie." : /invalid|credentials/i.test(e.message) ? "Pseudo (ou e-mail) ou mot de passe incorrect. Si tu as ajouté un e-mail à ton compte, connecte-toi avec cet e-mail." : e.message); }
     return Cloud._after(d, null);
   },
   // ----- e-mail facultatif : mot de passe oublié, ajout d'un e-mail, nouveau mot de passe -----

@@ -894,4 +894,144 @@
     if (o) o.textContent = b.dataset.x === "repair" ? "🔧 " + v.bad.length + " élément(s) invalide(s) supprimé(s)." : v.bad.length ? "⚠️ " + v.bad.length + " élément(s) invalide(s) : " + v.bad.join(", ") + ". Touche « Réparer »." : "✅ Tout est en ordre : " + v.ok + " élément(s) contrôlé(s).";
   });
   if (PAGES.admin) { const a2 = PAGES.admin; PAGES.admin = function () { const h = a2.apply(this, arguments); return admin() && /^#\/admin\/evenements/.test(location.hash) ? h.replace('<p id="evsm" class="hint"></p>', '<p><button class="btn" data-x="check">🩺 Vérifier les données</button> <button class="btn danger" data-x="repair">🔧 Réparer</button></p><p id="evsm" class="hint"></p>') : h; }; }
+  // ---------- Dépannage des comptes (admin) ----------
+  const SQLC = "update auth.users set email_confirmed_at = now() where email_confirmed_at is null;";
+  const depAdmin = () => `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>🔑 Dépannage des comptes</h1>
+    <p><b>Symptôme :</b> un joueur crée son compte et l’appli lui dit que la confirmation par e-mail est activée.</p>
+    <p class="hint">Cause : Supabase attend un clic dans un e-mail. Les comptes de l’appli utilisent un e-mail interne, donc la confirmation ne peut jamais arriver.</p>
+    <h2>⚡ Réparation automatique (recommandée)</h2><p>À installer <b>une seule fois</b>, depuis ton téléphone : colle ce SQL dans Supabase › SQL Editor › Run. Ensuite, les nouveaux comptes sont activés tout seuls, et tu peux activer les anciens d’un bouton, d’où que tu sois.</p><textarea class="admta" rows="8" readonly id="evsql2">${E(SQLAUTO)}</textarea><button class="btn main" data-x="copysql2">📋 Copier tout le SQL</button><p><button class="btn" data-x="pend">🔎 Comptes en attente</button> <button class="btn main" data-x="confirmall">✅ Activer les comptes en attente</button></p><h2>Méthode manuelle : 1. Désactiver la confirmation</h2><p>Supabase → <b>Authentication</b> → <b>Sign In / Providers</b> → <b>Email</b> → désactive <b>Confirm email</b> → <b>Save</b>.</p>
+    <h2>2. Activer les comptes déjà créés</h2><p>Supabase → <b>SQL Editor</b> → colle cette ligne → <b>Run</b> (une seule fois).</p>
+    <textarea class="admta" rows="3" readonly id="evsql">${E(SQLC)}</textarea><button class="btn main" data-x="copysql">📋 Copier la ligne SQL</button><p id="evsm" class="hint"></p>
+    <h2>3. Prévenir le joueur</h2><p>Il doit toucher <b>🔑 Se connecter</b> (et non « Créer mon compte »), avec le même pseudo et le même mot de passe.</p></section>`;
+  document.addEventListener("click", async ev => {
+    if (!ev.target.closest('[data-x="copysql"]') || !admin()) return;
+    const o = document.getElementById("evsm");
+    try { await navigator.clipboard.writeText(SQLC); if (o) o.textContent = "✅ Copié. Colle-le dans Supabase › SQL Editor."; jrn("🔑 Ligne SQL de dépannage copiée"); } catch (e) { if (o) o.textContent = "Sélectionne le texte ci-dessus et copie-le à la main."; }
+  });
+  if (PAGES.admin) { const a3 = PAGES.admin; PAGES.admin = function () { const h = a3.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/depannage/.test(location.hash)) return depAdmin();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/depannage"><i>🔑</i><span>Dépannage des comptes<small>Un joueur ne peut pas créer son compte ? Guide pas à pas</small></span><u>›</u></a>');
+    return h; }; }
+  // ---------- Comptes : réparation automatique à distance ----------
+  const SQLAUTO = [
+    "create or replace function public.admin_pending_accounts() returns integer language plpgsql security definer set search_path = public, auth as $$",
+    "begin",
+    "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;",
+    "  return (select count(*)::integer from auth.users where email_confirmed_at is null);",
+    "end $$;",
+    "create or replace function public.admin_confirm_accounts() returns integer language plpgsql security definer set search_path = public, auth as $$",
+    "declare n integer;",
+    "begin",
+    "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;",
+    "  update auth.users set email_confirmed_at = now() where email_confirmed_at is null;",
+    "  get diagnostics n = row_count; return n;",
+    "end $$;",
+    "revoke all on function public.admin_pending_accounts() from public, anon;",
+    "revoke all on function public.admin_confirm_accounts() from public, anon;",
+    "grant execute on function public.admin_pending_accounts() to authenticated;",
+    "grant execute on function public.admin_confirm_accounts() to authenticated;",
+    "create or replace function public.sm_auto_confirm() returns trigger language plpgsql security definer set search_path = public, auth as $$",
+    "begin",
+    "  if new.email_confirmed_at is null then new.email_confirmed_at := now(); end if;",
+    "  return new;",
+    "end $$;",
+    "revoke all on function public.sm_auto_confirm() from public, anon, authenticated;",
+    "drop trigger if exists sm_auto_confirm on auth.users;",
+    "create trigger sm_auto_confirm before insert on auth.users for each row execute function public.sm_auto_confirm();"
+  ].join("\n");
+  document.addEventListener("click", async ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["copysql2", "pend", "confirmall"].includes(b.dataset.x) || !admin()) return;
+    const o = document.getElementById("evsm"), say = t => { if (o) o.textContent = t; };
+    try {
+      if (b.dataset.x === "copysql2") { await navigator.clipboard.writeText(SQLAUTO); say("✅ SQL copié. Colle-le dans Supabase › SQL Editor puis touche Run."); jrn("🔑 SQL de réparation copié"); return; }
+      if (typeof Cloud === "undefined" || !Cloud.rest) { say("Le cloud n’est pas disponible sur cet appareil."); return; }
+      say("⏳ Un instant…");
+      const fn = b.dataset.x === "pend" ? "admin_pending_accounts" : "admin_confirm_accounts", n = await Cloud.rest("POST", "rpc/" + fn, {});
+      if (b.dataset.x === "pend") say(n ? "⏳ " + n + " compte(s) en attente d’activation." : "✅ Aucun compte en attente.");
+      else { say("✅ " + n + " compte(s) activé(s)."); jrn("✅ Comptes activés : " + n); }
+    } catch (e) { const m = String((e && e.message) || e); say(/PGRST202|42883|404|does not exist|Could not find/i.test(m) ? "Installe d’abord le SQL ci-dessus (une seule fois), puis réessaie." : /not admin|42501|403/i.test(m) ? "Ton compte n’est pas administrateur : connecte-toi dans Mode admin › Connexion." : "❌ " + m.slice(0, 160)); }
+  });
+  // ---------- Admin : fiches des comptes (infos, profil, parties, modification) ----------
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const FI = { list: null, card: null, uid: "", msg: "", edit: null, busy: false };
+  const G = "language plpgsql security definer set search_path = public, auth, extensions as $$";
+  const CHK = "  if not exists (select 1 from public.admins where user_id = auth.uid()) then raise exception 'not admin'; end if;";
+  const SQLF = [
+    "create or replace function public.admin_users() returns jsonb " + G, "begin", CHK,
+    "  return coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (select jsonb_build_object('id', u.id, 'email', u.email, 'created_at', u.created_at, 'last', u.last_sign_in_at, 'confirmed', u.email_confirmed_at is not null, 'pseudo', coalesce(p.pseudo, u.raw_user_meta_data->>'pseudo'), 'parties', (select count(*) from public.parties q where q.owner::text = u.id::text)) as x from auth.users u left join public.profiles p on p.user_id::text = u.id::text order by u.created_at desc limit 500) t), '[]'::jsonb);", "end $$;",
+    "create or replace function public.admin_user_card(p_uid uuid) returns jsonb " + G, "begin", CHK,
+    "  return jsonb_build_object('auth', (select jsonb_build_object('id', u.id, 'email', u.email, 'created_at', u.created_at, 'last', u.last_sign_in_at, 'confirmed', u.email_confirmed_at, 'meta', u.raw_user_meta_data, 'banned_until', u.banned_until) from auth.users u where u.id = p_uid),",
+    "    'profile', (select to_jsonb(p) from public.profiles p where p.user_id::text = p_uid::text),",
+    "    'reglages', (select to_jsonb(r) from public.reglages r where r.user_id::text = p_uid::text),",
+    "    'nb', (select count(*) from public.parties q where q.owner::text = p_uid::text),",
+    "    'parties', coalesce((select jsonb_agg(to_jsonb(q) order by q.updated_at desc) from (select owner, id, data, updated_at from public.parties where owner::text = p_uid::text order by updated_at desc limit 50) q), '[]'::jsonb));", "end $$;",
+    "create or replace function public.admin_set_password(p_uid uuid, p_pw text) returns boolean " + G, "begin", CHK,
+    "  if length(coalesce(p_pw, '')) < 6 then raise exception 'short password'; end if;",
+    "  update auth.users set encrypted_password = crypt(p_pw, gen_salt('bf')), updated_at = now() where id = p_uid;", "  return found;", "end $$;",
+    "create or replace function public.admin_set_email(p_uid uuid, p_email text) returns boolean " + G, "begin", CHK,
+    "  update auth.users set email = lower(trim(p_email)), email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = p_uid;",
+    "  begin update auth.identities set identity_data = coalesce(identity_data, '{}'::jsonb) || jsonb_build_object('email', lower(trim(p_email))) where user_id = p_uid and provider = 'email'; exception when others then null; end;",
+    "  begin update auth.identities set provider_id = lower(trim(p_email)) where user_id = p_uid and provider = 'email'; exception when others then null; end;", "  return true;", "end $$;",
+    "create or replace function public.admin_edit(p_kind text, p_uid uuid, p_id text, p_val jsonb) returns boolean " + G, "begin", CHK,
+    "  if p_kind = 'avatar' then update public.profiles set avatar = p_val #>> '{}', updated_at = now() where user_id::text = p_uid::text;",
+    "  elsif p_kind = 'stats' then update public.profiles set stats = p_val, updated_at = now() where user_id::text = p_uid::text;",
+    "  elsif p_kind = 'entries' then update public.reglages set entries = p_val, updated_at = now() where user_id::text = p_uid::text;",
+    "  elsif p_kind = 'partie' then update public.parties set data = p_val, updated_at = now() where owner::text = p_uid::text and id::text = p_id;",
+    "  else raise exception 'bad kind'; end if;", "  return found;", "end $$;",
+    ...["admin_users()", "admin_user_card(uuid)", "admin_set_password(uuid, text)", "admin_set_email(uuid, text)", "admin_edit(text, uuid, text, jsonb)"].flatMap(f => ["revoke all on function public." + f + " from public, anon;", "grant execute on function public." + f + " to authenticated;"])
+  ].join("\n");
+  const rpc = (f, a) => Cloud.rest("POST", "rpc/" + f, a || {});
+  const errF = e => { const m = String((e && e.message) || e); return /PGRST202|42883|404|Could not find/i.test(m) ? "Installe d’abord le SQL (bloc « Installer » en bas de page)." : /not admin|42501|403/i.test(m) ? "Ton compte n’est pas administrateur : connecte-toi dans Mode admin › Connexion." : /short password/i.test(m) ? "Mot de passe trop court (6 caractères minimum)." : m.slice(0, 160); };
+  const dt = s => { try { return s ? new Date(s).toLocaleString("fr-FR") : "—"; } catch (e) { return "—"; } };
+  const redrawF = () => { if (/^#\/admin\/fiche/.test(location.hash)) document.getElementById("root").innerHTML = PAGES.admin(); };
+  async function loadList() { FI.busy = true; FI.msg = ""; try { FI.list = await rpc("admin_users"); } catch (e) { FI.list = []; FI.msg = errF(e); } FI.busy = false; redrawF(); }
+  async function loadCard(uid) { FI.busy = true; FI.msg = ""; try { FI.card = await rpc("admin_user_card", { p_uid: uid }); FI.uid = uid; } catch (e) { FI.card = null; FI.msg = errF(e); } FI.busy = false; redrawF(); }
+  const instBox = () => `<details class="evdet"><summary>🛠️ Installer / mettre à jour le SQL (une seule fois)</summary><textarea class="admta" rows="8" readonly>${E(SQLF)}</textarea><button class="btn main" data-x="copysqlf">📋 Copier le SQL</button><p class="hint">Supabase › SQL Editor › colle › Run. Réservé aux administrateurs.</p></details>`;
+  const fichesPage = () => { if (!FI.list && !FI.busy) setTimeout(loadList);
+    return `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>👤 Fiches des comptes</h1><p class="hint">Toutes les infos d’un compte, et la possibilité de les modifier.</p><input id="evfq" placeholder="🔍 Chercher un pseudo ou un e-mail" autocomplete="off">
+      ${FI.msg ? `<p>⚠️ ${E(FI.msg)}</p>` : ""}${FI.busy && !FI.list ? "<p>⏳ Chargement…</p>" : ""}
+      ${(FI.list || []).map(u => `<p class="evfrow" data-q="${E(Core.norm((u.pseudo || "") + " " + (u.email || "")))}"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a><br><small>${E(u.email || "")} · créé le ${E(dt(u.created_at))} · ${u.parties || 0} partie(s)${u.confirmed ? "" : " · ⏳ non activé"}</small></p>`).join("")}
+      <button class="btn" data-x="fref">🔄 Recharger</button></section><section class="card">${instBox()}</section>`; };
+  const fichePage = uid => { if (!UUID.test(uid)) return fichesPage(); const c = FI.card;
+    if ((!c || FI.uid !== uid) && !FI.busy) { FI.card = null; setTimeout(() => loadCard(uid)); }
+    const back = '<a class="back" href="#/admin/fiches">← Fiches des comptes</a>';
+    if (!c || FI.uid !== uid) return back + `<section class="card"><p>${FI.msg ? "⚠️ " + E(FI.msg) : "⏳ Chargement…"}</p></section><section class="card">${instBox()}</section>`;
+    const a = c.auth || {}, p = c.profile || {}, r = c.reglages || {}, nom = p.pseudo || (a.meta || {}).pseudo || "(sans pseudo)", pre = v => `<pre style="white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;font-size:12px">${E(JSON.stringify(v, null, 1) || "")}</pre>`;
+    const ed = FI.edit ? `<section class="card"><h2>✏️ Modifier : ${E(FI.edit.label)}</h2><textarea id="evje" rows="10" style="font-family:monospace">${E(FI.edit.text)}</textarea><button class="btn main" data-x="fsave">💾 Enregistrer</button> <button class="btn" data-x="fcancel">Annuler</button><p class="hint">Les données JSON doivent rester valides.</p></section>` : "";
+    return back + ed + `<section class="card"><h1>👤 ${E(nom)}</h1>${FI.msg ? `<p>${E(FI.msg)}</p>` : ""}
+      <p>✉️ <b>${E(a.email || "—")}</b><br>🆔 <small>${E(a.id || uid)}</small><br>📅 Créé : ${E(dt(a.created_at))}<br>🕒 Dernière connexion : ${E(dt(a.last))}<br>${a.confirmed ? "✅ Compte activé" : "⏳ Compte non activé"}${a.banned_until ? "<br>🚫 Banni jusqu’au " + E(dt(a.banned_until)) : ""}</p>
+      <p><button class="btn" data-x="fname">✏️ Pseudo</button> <button class="btn" data-x="fmail">✉️ E-mail</button> <button class="btn main" data-x="fpw">🔑 Nouveau mot de passe</button></p>
+      <p class="hint">🔒 Le mot de passe actuel est chiffré : personne ne peut le lire, pas même toi ni Supabase. Tu peux en définir un nouveau et le communiquer à la personne.</p></section>
+      <section class="card"><h2>🧾 Profil</h2><p>Avatar : <b>${E(p.avatar || "—")}</b> <button class="btn" data-x="fedit" data-k="avatar">✏️</button></p><p>Statistiques <button class="btn" data-x="fedit" data-k="stats">✏️</button></p>${pre(p.stats)}</section>
+      <section class="card"><h2>⚙️ Réglages synchronisés</h2><button class="btn" data-x="fedit" data-k="entries">✏️ Modifier</button>${pre(r.entries)}</section>
+      <section class="card"><h2>🎲 Parties en ligne (${c.nb || 0})</h2>${(c.parties || []).map((q, i) => `<details class="evdet"><summary>${E((q.data || {}).jeu || "Partie")} · ${E(dt(q.updated_at))}</summary>${pre(q.data)}<button class="btn" data-x="fedit" data-k="partie" data-i="${i}">✏️ Modifier</button> <button class="btn danger" data-x="fdelp" data-i="${i}">🗑️ Supprimer</button></details>`).join("") || "<p>Aucune.</p>"}${(c.nb || 0) > 50 ? '<p class="hint">Les 50 plus récentes sont affichées.</p>' : ""}</section><section class="card">${instBox()}</section>`; };
+  document.addEventListener("input", ev => { if (ev.target.id !== "evfq") return; const q = Core.norm(ev.target.value); document.querySelectorAll(".evfrow").forEach(p => { p.style.display = !q || (p.dataset.q || "").includes(q) ? "" : "none"; }); });
+  document.addEventListener("click", async ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["fref", "fname", "fmail", "fpw", "fedit", "fsave", "fcancel", "fdelp", "copysqlf"].includes(b.dataset.x) || !admin()) return;
+    const x = b.dataset.x, uid = FI.uid, c = FI.card || {}, nom = ((c.profile || {}).pseudo) || "ce compte";
+    try {
+      if (x === "copysqlf") { await navigator.clipboard.writeText(SQLF); FI.msg = "✅ SQL copié. Colle-le dans Supabase › SQL Editor puis Run."; jrn("🔑 SQL des fiches copié"); redrawF(); return; }
+      if (x === "fref") { FI.list = null; FI.card = null; if (/#\/admin\/fiches/.test(location.hash)) loadList(); else loadCard(uid); return; }
+      if (!UUID.test(uid)) return;
+      if (x === "fcancel") { FI.edit = null; redrawF(); return; }
+      if (x === "fname") { const np = (prompt("Nouveau pseudo pour « " + nom + " » (2 à 20 caractères)", nom) || "").trim(); if (np.length < 2 || np.length > 20 || np === nom) return; await rpc("admin_rename_account", { p_uid: uid, p_pseudo: np, p_email: Cloud.email(np) }); jrn("✏️ Pseudo : " + nom + " → " + np); FI.msg = "✅ Pseudo modifié."; await loadCard(uid); return; }
+      if (x === "fmail") { const m = (prompt("Nouvel e-mail pour « " + nom + " »") || "").trim().toLowerCase(); if (!m || !Cloud.isMail(m)) { FI.msg = "E-mail invalide."; redrawF(); return; } if (!confirm("Changer l’e-mail de « " + nom + " » en " + m + " ?\nIl devra s’en servir pour se connecter.")) return; await rpc("admin_set_email", { p_uid: uid, p_email: m }); jrn("✉️ E-mail modifié : " + nom); FI.msg = "✅ E-mail modifié."; await loadCard(uid); return; }
+      if (x === "fpw") { const pw = prompt("Nouveau mot de passe pour « " + nom + " » (6 caractères minimum)") || ""; if (pw.length < 6) { if (pw) { FI.msg = "Mot de passe trop court."; redrawF(); } return; } if (!confirm("Définir ce mot de passe pour « " + nom + " » ?\nL’ancien ne fonctionnera plus.")) return; await rpc("admin_set_password", { p_uid: uid, p_pw: pw }); jrn("🔑 Mot de passe réinitialisé : " + nom); FI.msg = "✅ Mot de passe modifié. Communique-le à la personne."; redrawF(); return; }
+      if (x === "fedit") { const k = b.dataset.k, i = Number(b.dataset.i); let v, id = "", label = k;
+        if (k === "avatar") { v = (c.profile || {}).avatar || ""; label = "avatar"; } else if (k === "stats") { v = JSON.stringify((c.profile || {}).stats ?? {}, null, 1); label = "statistiques"; } else if (k === "entries") { v = JSON.stringify((c.reglages || {}).entries ?? {}, null, 1); label = "réglages"; } else if (k === "partie") { const q = (c.parties || [])[i]; if (!q) return; v = JSON.stringify(q.data, null, 1); id = String(q.id); label = "partie"; } else return;
+        FI.edit = { kind: k, id, label, text: v }; redrawF(); window.scrollTo && window.scrollTo(0, 0); return; }
+      if (x === "fsave" && FI.edit) { const t = (document.getElementById("evje") || {}).value || "", k = FI.edit.kind; let val; try { val = k === "avatar" ? t.trim().slice(0, 20) : JSON.parse(t); } catch (e) { FI.msg = "JSON invalide : " + e.message; redrawF(); return; }
+        if (!confirm("Enregistrer cette modification pour « " + nom + " » ?")) return; await rpc("admin_edit", { p_kind: k, p_uid: uid, p_id: FI.edit.id, p_val: val }); jrn("✏️ " + FI.edit.label + " modifié : " + nom); FI.edit = null; FI.msg = "✅ Enregistré."; await loadCard(uid); return; }
+      if (x === "fdelp") { const q = (c.parties || [])[Number(b.dataset.i)]; if (!q || !confirm("Supprimer cette partie de « " + nom + " » ? Impossible à annuler.")) return; await Cloud.rest("DELETE", "parties?owner=eq." + encodeURIComponent(uid) + "&id=eq." + encodeURIComponent(q.id)); jrn("🗑️ Partie supprimée : " + nom); FI.msg = "🗑️ Partie supprimée."; await loadCard(uid); }
+    } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); }
+  });
+  if (PAGES.admin) { const a4 = PAGES.admin; PAGES.admin = function () { const h = a4.apply(this, arguments);
+    if (!admin()) return h;
+    let m = location.hash.match(/^#\/admin\/fiche\/([^/?#]+)/); if (m) return fichePage(decodeURIComponent(m[1]));
+    if (/^#\/admin\/fiches/.test(location.hash)) return fichesPage();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/fiches"><i>👤</i><span>Fiches des comptes<small>Infos, mot de passe, profil, parties : tout voir et modifier</small></span><u>›</u></a>');
+    return h; }; }
 })();
