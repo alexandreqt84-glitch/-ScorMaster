@@ -100,9 +100,10 @@ const Cloud = {
   },
   async login(pseudo, pw) {
     pseudo = (pseudo || "").trim(); if (!pseudo || !pw) throw new Error("Pseudo (ou e-mail) et mot de passe requis.");
-    const mail = Cloud.isMail(pseudo);
-    let d; try { d = await Cloud._auth("token?grant_type=password", { email: mail ? pseudo.toLowerCase() : Cloud.email(pseudo), password: pw }); }
-    catch (e) { throw new Error(/not confirmed|email_not_confirmed/i.test(e.message) ? "Ton compte n’est pas encore activé sur le serveur. Prévient l’administrateur, puis réessaie." : /invalid|credentials/i.test(e.message) ? "Pseudo (ou e-mail) ou mot de passe incorrect. Si tu as ajouté un e-mail à ton compte, connecte-toi avec cet e-mail." : e.message); }
+    const mail = Cloud.isMail(pseudo), RL = (() => { try { return JSON.parse(localStorage.getItem("sm_rl_login")) || {}; } catch (e) { return {}; } })(), enCours = RL.n >= 5 && Date.now() - RL.t < 300000;
+    if (enCours) throw new Error("Trop de tentatives. Réessaie dans " + Math.max(1, Math.ceil((300000 - (Date.now() - RL.t)) / 60000)) + " min.");
+    let d; try { d = await Cloud._auth("token?grant_type=password", { email: mail ? pseudo.toLowerCase() : Cloud.email(pseudo), password: pw }); try { localStorage.removeItem("sm_rl_login"); } catch (e4) { } }
+    catch (e) { if (/invalid|credentials/i.test(e.message)) { try { localStorage.setItem("sm_rl_login", JSON.stringify({ n: (Date.now() - (RL.t || 0) < 300000 ? (RL.n || 0) : 0) + 1, t: Date.now() })); } catch (e5) { } } throw new Error(/not confirmed|email_not_confirmed/i.test(e.message) ? "Ton compte n’est pas encore activé sur le serveur. Prévient l’administrateur, puis réessaie." : /invalid|credentials/i.test(e.message) ? "Pseudo (ou e-mail) ou mot de passe incorrect. Si tu as ajouté un e-mail à ton compte, connecte-toi avec cet e-mail." : e.message); }
     return Cloud._after(d, null);
   },
   // ----- e-mail facultatif : mot de passe oublié, ajout d'un e-mail, nouveau mot de passe -----
