@@ -1007,10 +1007,10 @@
   const SORTS = [["last", "Dernière connexion"], ["created", "Création"], ["name", "Pseudo (A→Z)"], ["parties", "Nombre de parties"]];
   const fOk = u => { const q = Core.norm(FI.q || ""), now = Date.now(), last = u.last ? new Date(u.last).getTime() : 0, cr = new Date(u.created_at).getTime();
     if (q && !Core.norm((u.pseudo || "") + " " + (u.email || "") + " " + (u.id || "")).includes(q)) return false;
-    switch (FI.f) { case "new": return now - cr < 7 * 864e5; case "idle": return !last || now - last > 30 * 864e5; case "wait": return !u.confirmed; case "nop": return !(u.parties > 0); default: return true; } };
+    switch (FI.f) { case "new": return now - cr < 7 * 864e5; case "idle": return !last || now - last > 30 * 864e5; case "wait": return !u.confirmed; case "nop": return !(u.parties > 0); case "pin": return typeof pinsGet === "function" && pinsGet().has(u.id); default: return true; } };
   const fList = () => { const all = FI.list || [], T = x => (x ? new Date(x).getTime() : 0) || 0, l = all.filter(fOk);
     l.sort((x, y) => FI.s === "created" ? T(y.created_at) - T(x.created_at) : FI.s === "name" ? (!x.pseudo - !y.pseudo) || String(x.pseudo || "").localeCompare(String(y.pseudo || ""), "fr") : FI.s === "parties" ? (y.parties || 0) - (x.parties || 0) : T(y.last) - T(x.last));
-    return `<p class="hint">${l.length} compte(s) affiché(s) sur ${all.length}</p>` + (l.map(u => `<p class="evfrow"><input type="checkbox" data-sel="${E(u.id)}" ${FI.sel && FI.sel.has(u.id) ? "checked" : ""} style="width:auto;margin-right:8px" aria-label="Sélectionner"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a>${u.confirmed ? "" : " <small>⏳ non activé</small>"}${typeof banned === "function" && banned(u.id) ? " <small>🚫 banni</small>" : ""}<br><small>${E(u.email || "")}<br>🕒 ${E(ago(u.last))} · 🎲 ${u.parties || 0} partie(s) · 📅 créé le ${E(dt(u.created_at).split(" ")[0].replace(",", ""))}</small></p>`).join("") || "<p>Aucun compte ne correspond.</p>"); };
+    return `<p class="hint">${l.length} compte(s) affiché(s) sur ${all.length}</p>` + (l.map(u => `<p class="evfrow"><input type="checkbox" data-sel="${E(u.id)}" ${FI.sel && FI.sel.has(u.id) ? "checked" : ""} style="width:auto;margin-right:8px" aria-label="Sélectionner"><span data-x="fpin" data-id="${E(u.id)}" role="button" aria-label="Suivre" style="float:right;font-size:22px;cursor:pointer;padding:0 6px">${typeof pinsGet === "function" && pinsGet().has(u.id) ? "⭐" : "☆"}</span><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a>${u.confirmed ? "" : " <small>⏳ non activé</small>"}${typeof banned === "function" && banned(u.id) ? " <small>🚫 banni</small>" : ""}<br><small>${E(u.email || "")}<br>🕒 ${E(ago(u.last))} · 🎲 ${u.parties || 0} partie(s) · 📅 créé le ${E(dt(u.created_at).split(" ")[0].replace(",", ""))}</small></p>`).join("") || "<p>Aucun compte ne correspond.</p>"); };
   const fiBar = () => FILT.map(([k, t]) => `<button class="btn ${FI.f === k ? "main" : ""}" data-x="ffilt" data-v="${k}" style="display:inline-block;width:auto;padding:8px 13px;margin:4px 4px 0 0;font-size:13px">${t}</button>`).join("");
   const fichesPage = () => { if (!FI.list && !FI.busy) setTimeout(loadList);
     return `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>👤 Fiches des comptes</h1><p class="hint">Touche un compte pour voir toutes ses infos et les modifier.</p><input id="evfq" value="${E(FI.q || "")}" placeholder="🔍 Chercher un pseudo ou un e-mail" autocomplete="off">
@@ -1402,6 +1402,21 @@
   if (PAGES.admin) { const a10 = PAGES.admin; PAGES.admin = function () { let h = a10.apply(this, arguments);
     if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.list && !FI.vue) { const l = sortedShown(), i = l.findIndex(u => u.id === FI.uid);
       if (i >= 0 && l.length > 1) { const pv = l[(i - 1 + l.length) % l.length], nx = l[(i + 1) % l.length], nav = `<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 16px"><a href="#/admin/fiche/${E(pv.id)}">← ${E(pv.pseudo || "(sans pseudo)")}</a><small>${i + 1}/${l.length}</small><a href="#/admin/fiche/${E(nx.id)}">${E(nx.pseudo || "(sans pseudo)")} →</a></p>`; h = h.replace(/(<a class="back"[^>]*>[^<]*<\/a>)/, "$1" + nav); } }
+    return h; }; }
+  // ---------- v2.120.5 : comptes suivis (⭐), export du journal d'un compte ----------
+  const PINK = "sm_adm_pins";
+  const pinsGet = () => { try { const l = JSON.parse(localStorage.getItem(PINK)); return new Set(Array.isArray(l) ? l.filter(x => UUID.test(x)).slice(0, 200) : []); } catch (e) { return new Set(); } };
+  const pinsSet = s => { try { localStorage.setItem(PINK, JSON.stringify([...s].slice(0, 200))); } catch (e) { } };
+  if (!FILT.some(f => f[0] === "pin")) FILT.push(["pin", "⭐ Suivis"]);
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["fpin", "fauditcsv"].includes(b.dataset.x) || !admin()) return;
+    if (b.dataset.x === "fpin") { ev.preventDefault(); const id = b.dataset.id || FI.uid; if (!UUID.test(id)) return; const s = pinsGet(); if (s.has(id)) s.delete(id); else s.add(id); pinsSet(s); if (/#\/admin\/fiches/.test(location.hash)) fUp(); else redrawF(); return; }
+    const l = FI.audit || []; const csvc = v => '"' + String(v == null ? "" : v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+    const txt = "\ufeff" + [["Date", "Action", "Détail"].map(csvc).join(";")].concat(l.map(a => [a.at, a.action, a.detail || ""].map(csvc).join(";"))).join("\r\n");
+    const u = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })), a = document.createElement("a"); a.href = u; a.download = "journal-compte.csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); });
+  if (PAGES.admin) { const a11 = PAGES.admin; PAGES.admin = function () { let h = a11.apply(this, arguments);
+    if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.card && !FI.vue) { const p = pinsGet().has(FI.uid);
+      h = h.replace('<button class="btn" data-x="fname">', `<button class="btn" data-x="fpin" data-id="${E(FI.uid)}">${p ? "⭐ Compte suivi (retirer)" : "☆ Suivre ce compte"}</button><button class="btn" data-x="fname">`);
+      if ((FI.audit || []).length) h = h.replace(/(<h2>(?:<button[^>]*>[^<]*<\/button>)?🧾 Historique des actions admin<\/h2>)/, '$1<button class="btn" data-x="fauditcsv">📄 Exporter ce journal (CSV)</button>'); }
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
