@@ -1199,7 +1199,7 @@
     "revoke all on function public.admin_ban(uuid, integer, text), public.admin_unban(uuid), public.admin_banned(), public.admin_activate_users(uuid[]) from public, anon;",
     "grant execute on function public.admin_ban(uuid, integer, text), public.admin_unban(uuid), public.admin_banned(), public.admin_activate_users(uuid[]) to authenticated;"
   ].join("\n");
-  Object.assign(ACT, { ban: "🚫 Compte banni", unban: "✅ Bannissement levé", activate_users: "✅ Comptes activés", confirm_accounts: "✅ Tous les comptes activés", edit_pseudo: "✏️ Pseudo modifié" });
+  Object.assign(ACT, { ban: "🚫 Compte banni", unban: "✅ Bannissement levé", activate_users: "✅ Comptes activés", confirm_accounts: "✅ Tous les comptes activés", edit_pseudo: "✏️ Pseudo modifié", event_config: "🗓️ Réglages d’événements / annonce publiés", rename: "✏️ Pseudo modifié" });
   const BAN = { map: null, rep: null };
   const sqlBBox = () => `<details class="evdet"><summary>🛠️ SQL du bannissement et des actions groupées (à coller une fois)</summary><p class="hint">Fichier supabase-admin-securite.sql : Supabase › SQL Editor › colle › Run. Sans lui, le reste de la page fonctionne, seuls bannir et « Activer la sélection » seront indisponibles.</p><textarea class="admta" rows="6" readonly>${E(SQLB)}</textarea><button class="btn main" data-x="copysqlb">📋 Copier le SQL</button></details>`;
   const loadBan = async () => { try { const r = await rpc("admin_banned"); BAN.map = {}; (r || []).forEach(x => { BAN.map[x.id] = x.until; }); } catch (e) { BAN.map = {}; } };
