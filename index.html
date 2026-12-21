@@ -121,7 +121,7 @@
 window.PLAY = window.PLAY || {};
 (function () {
   var L = window.SMLazy = { ready: false, cbs: [], started: false, whenReady: function (f) { L.ready ? f() : L.cbs.push(f); } };
-  var FILES = ["play-solo.js","play-party.js","play-variantes.js","play-jeux4.js","play-nouveaux.js","quiz-data2.js","play-nouveaux2.js","play-nouveaux3.js","quiz-data3.js","play-nouveaux4.js"];
+  var FILES = ["play-solo.js","play-party.js","play-variantes.js","play-jeux4.js","play-nouveaux.js","quiz-data2.js","play-nouveaux2.js","play-nouveaux3.js","quiz-data3.js","play-nouveaux4.js","play-nouveaux5.js"];
   function chain(i) {
     if (i >= FILES.length) return done();
     var s = document.createElement("script"); s.src = FILES[i]; s.async = false; s.onload = s.onerror = function () { chain(i + 1); }; document.head.appendChild(s);

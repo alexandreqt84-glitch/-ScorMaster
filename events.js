@@ -282,10 +282,10 @@
   LOTS.push("🐢 Tortue", "🍩 Donut", "🪐 Planète", "🎈 Ballon", "🦖 Dino", "🍉 Pastèque", "🎩 Haut-de-forme", "🪄 Baguette magique", "🐝 Abeille", "⚓ Ancre", "🧩 Puzzle", "🏰 Château", "🦜 Perroquet", "🌵 Cactus", "🍀 Trèfle d’or");
   BETES.push([40, "🦅", "Phénix"], [60, "🐲", "Dragon ancestral"]);
   const TITRES = [["Débutant", 0], ["Joueur motivé", 3], ["Collectionneur", 10], ["As des fêtes", 20], ["Maître des saisons", 35], ["Légende vivante", 55]];
-  const titre = () => TITRES.find(t => t[0] === Core.get("event.titre") && badges().length >= t[1]);
+  const titre = () => TITRES.find(t => t[0] === Core.get("event.titre") && (badges().length >= t[1] || owned("t:" + t[0])));
   const ruban = () => { const t = titre(); chip.dataset.titre = t ? "🎖️ " + t[0] : ""; };
   const vest = PAGES.vestiaire;
-  PAGES.vestiaire = () => vest() + `<section class="card"><h2>🎖️ Titres</h2>${TITRES.map(t => `<p><button data-titre="${t[0]}" ${badges().length < t[1] ? "disabled" : ""}>${badges().length < t[1] ? "🔒 " : ""}${t[0]}</button> <small>${t[1]} récompenses</small></p>`).join("")}</section>
+  PAGES.vestiaire = () => vest() + `<section class="card"><h2>🎖️ Titres</h2>${TITRES.map(t => { const ok = badges().length >= t[1] || owned("t:" + t[0]); return `<p><button data-titre="${t[0]}" ${ok ? "" : "disabled"}>${ok ? "" : "🔒 "}${t[0]}</button> <small>${t[1] > 900 ? "boutique" : t[1] + " récompenses"}</small></p>`; }).join("")}</section>
     <section class="card"><h2>🔥 Série de visites</h2><p>${(Core.get("event.serie") || {}).n || 1} jour(s) d’affilée. Cadeaux à 3, 7, 14 et 30 jours.</p></section>`;
   onClick(ev => {
     const b = ev.target.closest("[data-titre]");
@@ -604,8 +604,8 @@
   JEUX.push(["Mille Bornes", 2, 6], ["Dobble", 2, 8], ["Scrabble", 2, 4], ["Bonne paye", 2, 6], ["Cartes à mémoriser", 2, 5], ["Poker", 2, 9], ["Mistigri", 3, 8], ["Mölkky", 2, 8]);
   // Ambiances
   const AMBS = [["auto", "🔄", "Selon la saison", 1], ["neige", "❄️", "Neige", 1], ["petales", "🌸", "Pétales", 1], ["lucioles", "✨", "Lucioles", 2], ["feuilles", "🍂", "Feuilles", 3], ["etoiles", "⭐", "Étoiles", 4], ["bulles", "🫧", "Bulles", 5], ["coeurs", "💖", "Cœurs", 6], ["fantomes", "👻", "Fantômes", 8], ["pluie", "💧", "Pluie", 10], ["confettis", "🎉", "Confettis", 12], ["flammes", "🔥", "Flammes", 15], ["licornes", "🦄", "Licornes", 20], ["galaxie", "🪐", "Galaxie", 25], ["dragons", "🐉", "Dragons", 30]];
-  window.evAmbEmoji = () => { const a = AMBS.find(x => x[0] === Core.get("event.ambid")); return a && a[0] !== "auto" && niveau() >= a[3] ? a[1] : SAISON()[0]; };
-  PAGES.ambiances = () => `<section class="card"><h2>🎨 Ambiances</h2><p>Niveau ${niveau()}. Choisis les particules qui flottent dans l’appli.</p><div class="evg" style="grid-template-columns:repeat(3,1fr)">${AMBS.map((a, i) => `<button data-x="amb2" data-i="${i}" ${niveau() < a[3] ? "disabled" : ""} class="${(Core.get("event.ambid") || "auto") === a[0] ? "done" : ""}" style="aspect-ratio:auto;padding:8px;font-size:15px">${a[1]}<br><small>${niveau() < a[3] ? "🔒 niv. " + a[3] : a[2]}</small></button>`).join("")}</div></section>`;
+  window.evAmbEmoji = () => { const a = AMBS.find(x => x[0] === Core.get("event.ambid")); return a && a[0] !== "auto" && (niveau() >= a[3] || owned("a:" + a[0])) ? a[1] : SAISON()[0]; };
+  PAGES.ambiances = () => `<section class="card"><h2>🎨 Ambiances</h2><p>Niveau ${niveau()}. Choisis les particules qui flottent dans l’appli.</p><div class="evg" style="grid-template-columns:repeat(3,1fr)">${AMBS.map((a, i) => `<button data-x="amb2" data-i="${i}" ${(niveau() < a[3] && !owned("a:" + a[0])) ? "disabled" : ""} class="${(Core.get("event.ambid") || "auto") === a[0] ? "done" : ""}" style="aspect-ratio:auto;padding:8px;font-size:15px">${a[1]}<br><small>${(niveau() < a[3] && !owned("a:" + a[0])) ? (a[3] > 90 ? "🔒 boutique" : "🔒 niv. " + a[3]) : a[2]}</small></button>`).join("")}</div></section>`;
   onClick(ev => { const b = ev.target.closest('[data-x="amb2"]'); if (!b) return; Core.set("event.ambid", AMBS[Number(b.dataset.i)][0]); ambiance(); show("ambiances"); });
   CLES.push("ambid", "mem", "carnet");
   GROUPES[1][1].push(["ambiances", "🎨", "Ambiances"]);
@@ -771,6 +771,8 @@
     if (k === "amb") return typeof v === "boolean" ? v : null;
     if (["cadre", "titre", "ambid", "pack", "weekend"].includes(k)) return typeof v === "string" ? v.slice(0, 60) : null;
     if (k === "coffres" || k === "recycle") return Number.isFinite(v) ? Math.max(0, Math.min(100000, Math.floor(v))) : null;
+    if (k === "depense" || k === "gain") return Number.isFinite(v) ? Math.max(0, Math.min(1000000, Math.floor(v))) : null;
+    if (k === "achats") return Array.isArray(v) ? v.filter(x => typeof x === "string").map(x => x.slice(0, 60)).slice(0, 200) : null;
     if (k === "carnet") return Array.isArray(v) ? v.slice(0, 30).map(c => ({ d: String((c || {}).d || "").slice(0, 60), t: String((c || {}).t || "").slice(0, 300) })) : null;
     if (k === "anniv") { const o = {}; Object.entries(v || {}).slice(0, 100).forEach(([n, d]) => { if (Number.isInteger(d) && d >= 101 && d <= 1231) o[String(n).slice(0, 30)] = d; }); return o; }
     const j = JSON.stringify(v); return j && j.length < 50000 ? JSON.parse(j) : null;
@@ -1129,4 +1131,64 @@
     if (/^#\/admin\/evconfig/.test(location.hash)) return ecPage();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + [["diagnostic", "🧪", "Diagnostic", "Auto-test et journal d’erreurs"], ["tableau", "📈", "Tableau de bord", "Comptes, activité, parties"], ["audit", "🛡️", "Journal d’audit", "Actions sensibles des admins"], ["evconfig", "🗓️", "Réglage des événements", "Dates, activation, événements perso"]].map(x => `<a href="#/admin/${x[0]}"><i>${x[1]}</i><span>${x[2]}<small>${x[3]}</small></span><u>›</u></a>`).join(""));
     return h; }; }
+  // ---------- Boutique de pièces + Mode soirée ----------
+  function owned(id) { return (Core.get("event.achats") || []).includes(id); }
+  const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
+  const gagner = n => Core.set("event.gain", (Core.get("event.gain") || 0) + n);
+  const enrobe = id => { const o = PAGES[id]; PAGES[id] = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return '<a class="evback" href="#/evenements">← Événement</a><p>Oups, réessaie dans un instant.</p>'; } }; };
+  const SHOP = [
+    ["c", "pieces", "🪙", "Cadre Pièces d’or", 60, "#fde047,#b45309,#fde047,#fef08a"], ["c", "velours", "🟥", "Cadre Velours", 90, "#7f1d1d,#f43f5e,#7f1d1d"], ["c", "cristal", "💠", "Cadre Cristal", 120, "#a5f3fc,#fff,#67e8f9,#a5f3fc"],
+    ["c", "cyber", "🤖", "Cadre Cyber", 150, "#22d3ee,#a855f7,#22d3ee,#4ade80"], ["c", "forteresse", "🏰", "Cadre Forteresse", 200, "#475569,#cbd5e1,#475569"], ["c", "etoile", "🌟", "Cadre Étoilé", 250, "#1e1b4b,#fde047,#1e1b4b,#fde047"],
+    ["a", "or", "🪙", "Ambiance Pluie d’or", 80], ["a", "diamants", "💎", "Ambiance Diamants", 120], ["a", "etincelles", "🎇", "Ambiance Étincelles", 100], ["a", "lanternes", "🏮", "Ambiance Lanternes", 150], ["a", "trefles", "🍀", "Ambiance Trèfles", 70],
+    ["t", "Chasseur de pièces", "🪙", "Titre Chasseur de pièces", 50], ["t", "Collectionneur fou", "🤪", "Titre Collectionneur fou", 100], ["t", "Seigneur de la soirée", "🌙", "Titre Seigneur de la soirée", 150], ["t", "Millionnaire", "💰", "Titre Millionnaire", 300],
+    ["b", "booster", "🎴", "Booster en plus (aujourd’hui)", 25], ["b", "coffre", "🧰", "Coffre surprise en plus", 40], ["b", "defi", "⭐", "Défi du jour de rechange", 15], ["b", "roue", "🎡", "Tour de roue en plus", 20]
+  ];
+  SHOP.filter(x => x[0] === "c").forEach(x => CADRES.push([x[1], x[2] + " " + x[3].replace("Cadre ", ""), "boutique", () => owned("c:" + x[1]), x[5]]));
+  SHOP.filter(x => x[0] === "a").forEach(x => AMBS.push([x[1], x[2], x[3].replace("Ambiance ", ""), 999]));
+  SHOP.filter(x => x[0] === "t").forEach(x => TITRES.push([x[1], 999]));
+  TITRES.sort((a, b) => a[1] - b[1]);
+  const offre = () => Math.floor(NOWMS() / 864e5) % SHOP.length;
+  const prix = (x, i) => i === offre() ? Math.round(x[4] * 0.7) : x[4];
+  const aDeja = x => x[0] !== "b" && owned(x[0] + ":" + x[1]);
+  PAGES.boutique = () => `<section class="card"><h2>🪙 Boutique</h2><p style="font-size:22px;text-align:center"><b>${pieces()}</b> pièces</p><p class="hint" style="text-align:center">Tu gagnes 5 pièces par récompense, et des bonus en finissant une soirée.</p></section>
+    <section class="card"><h2>⭐ Offre du jour −30 %</h2><p>${SHOP[offre()][2]} <b>${E(SHOP[offre()][3])}</b> : ${prix(SHOP[offre()], offre())} pièces</p></section>
+    ${[["c", "🖼️ Bordures exclusives"], ["a", "🎨 Ambiances exclusives"], ["t", "🎖️ Titres exclusifs"], ["b", "🎁 Bonus du jour"]].map(([k, t]) => `<section class="card"><h2>${t}</h2>${SHOP.map((x, i) => [x, i]).filter(([x]) => x[0] === k).map(([x, i]) => `<p style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${x[2]} ${E(x[3])}</span>${aDeja(x) ? "<b>✅ Acheté</b>" : `<button data-x="buy" data-i="${i}" ${pieces() < prix(x, i) ? "disabled" : ""}>🪙 ${prix(x, i)}</button>`}</p>`).join("")}</section>`).join("")}`;
+  onClick(ev => {
+    const b = ev.target.closest('[data-x="buy"]'); if (!b) return;
+    const i = Number(b.dataset.i), x = SHOP[i]; if (!x || aDeja(x)) return; const p = prix(x, i); if (pieces() < p) return;
+    Core.set("event.depense", (Core.get("event.depense") || 0) + p);
+    if (x[0] === "b") { if (x[1] === "booster") Core.set("event.pack", null); else if (x[1] === "coffre") Core.set("event.coffres", (Core.get("event.coffres") || 0) - 1); else if (x[1] === "defi") { const d = Core.get("event.defi") || {}; Core.set("event.defi", { ...d, day: null }); } else if (x[1] === "roue") { const r = Core.get("event.roue") || {}; Core.set("event.roue", { ...r, day: null }); } }
+    else Core.set("event.achats", [...(Core.get("event.achats") || []), x[0] + ":" + x[1]]);
+    confetti(); show("boutique"); });
+  // ---- Mode soirée ----
+  const SO = () => Core.get("event.soiree");
+  const PTS = [3, 2, 1];
+  const score = s => { const t = {}; s.players.forEach(p => { t[p] = 0; }); s.jeux.forEach(j => j.r.forEach((p, k) => { if (p in t) t[p] += PTS[k] || 0; })); return Object.entries(t).sort((a, b) => b[1] - a[1]); };
+  PAGES.soiree = () => { const s = SO(), old = Core.get("event.soirees") || [];
+    if (!s) return `<section class="card"><h2>🌙 Mode soirée</h2><p>Enchaîne plusieurs jeux : chaque jeu rapporte des points au podium (3-2-1), et le total désigne le roi de la soirée.</p><textarea id="evso" rows="5" placeholder="Un prénom par ligne (2 à 8 joueurs)"></textarea><button class="btn main" data-x="so_start">🌙 Commencer la soirée</button></section>${old.length ? `<section class="card"><h2>📜 Dernières soirées</h2>${old.map(o => `<p><small>${E(o.d)}</small><br>${E(o.t)}</p>`).join("")}</section>` : ""}`;
+    const sc = score(s), opts = (n) => `<select id="evso${n}"><option value="">${n === 0 ? "1er…" : n === 1 ? "2e…" : "3e…"}</option>${s.players.map(p => `<option>${E(p)}</option>`).join("")}</select>`;
+    return `<section class="card"><h2>🌙 Soirée en cours (${s.jeux.length} jeu${s.jeux.length > 1 ? "x" : ""})</h2>${sc.map(([p, n], i) => `<p>${["🥇", "🥈", "🥉"][i] || "▫️"} <b>${E(p)}</b> · ${n} pts</p>`).join("")}</section>
+      <section class="card"><h2>➕ Jeu terminé</h2><input id="evsoj" list="evsol" placeholder="Quel jeu ? (ex : Belote)"><datalist id="evsol">${JEUX.map(j => `<option>${E(j[0])}</option>`).join("")}</datalist>${opts(0)} ${opts(1)} ${opts(2)}<button class="btn main" data-x="so_add">Enregistrer le résultat</button><p id="evsm" class="hint"></p></section>
+      ${s.jeux.length ? `<section class="card"><h2>Historique</h2>${s.jeux.map(j => `<p>🎲 <b>${E(j.n)}</b> : ${j.r.map((p, k) => ["🥇", "🥈", "🥉"][k] + " " + E(p)).join(" · ")}</p>`).join("")}</section>` : ""}
+      <section class="card"><button class="btn main" data-x="so_end">🏁 Terminer la soirée</button> <button class="btn danger" data-x="so_cancel">Annuler</button></section>`; };
+  onClick(ev => {
+    const b = ev.target.closest("[data-x]"); if (!b || !/^so_/.test(b.dataset.x)) return;
+    const x = b.dataset.x, v = id => { const o = document.getElementById(id); return o ? String(o.value || "").trim() : ""; }, s = SO();
+    if (x === "so_start") { const p = [...new Set(v("evso").split("\n").map(n => n.trim().slice(0, 20)).filter(Boolean))].slice(0, 8); if (p.length < 2) return; Core.set("event.soiree", { players: p, jeux: [], d: NOW().toLocaleDateString("fr-FR") }); show("soiree"); return; }
+    if (!s) return;
+    if (x === "so_add") { const r = [v("evso0"), v("evso1"), v("evso2")].filter(Boolean), nom = v("evsoj").slice(0, 40), m = document.getElementById("evsm");
+      if (!nom || r.length < 1 || new Set(r).size !== r.length || r.some(p => !s.players.includes(p))) { if (m) m.textContent = "Indique le jeu et au moins le 1er, sans doublon."; return; }
+      s.jeux.push({ n: nom, r }); Core.set("event.soiree", s); show("soiree"); return; }
+    if (x === "so_cancel") { if (confirm("Annuler cette soirée ? Les résultats seront perdus.")) { Core.set("event.soiree", null); show("soiree"); } return; }
+    if (x === "so_end") { if (!s.jeux.length) { const m = document.getElementById("evsm"); if (m) m.textContent = "Enregistre au moins un jeu."; return; }
+      const sc = score(s), top = sc[0], texte = "🌙 " + sc.map(([p, n], i) => (["🥇", "🥈", "🥉"][i] || "▫️") + " " + p + " " + n).join(" · ") + " (" + s.jeux.length + " jeux)";
+      const old = [{ d: s.d, t: texte }, ...(Core.get("event.soirees") || [])].slice(0, 10); Core.set("event.soirees", old); Core.set("event.soiree", null); gagner(20);
+      win("🌙 Soirée du " + s.d); const moi = Core.norm((Core.me() || {}).nom || ""); if (moi && Core.norm(top[0]) === moi && sc.length > 1 && sc[1][1] < top[1]) win("👑 Roi de la soirée " + s.d);
+      show("soiree"); document.getElementById("root").insertAdjacentHTML("afterbegin", `<section class="card"><h2>🏆 Soirée terminée !</h2><p style="font-size:18px">${E(texte)}</p><p>+20 🪙</p><button class="btn main" data-x="so_share">📤 Partager</button></section>`); Core.set("event.dernier", texte); return; }
+    if (x === "so_share") { const t = Core.get("event.dernier") || ""; try { navigator.share ? navigator.share({ text: t + " — ScoreMaster" }) : navigator.clipboard.writeText(t); } catch (e) { } }
+  });
+  CLES.push("achats", "depense", "gain", "soiree", "soirees", "dernier");
+  ["boutique", "soiree"].forEach(enrobe);
+  GROUPES[1][1].push(["boutique", "🪙", "Boutique"]); GROUPES[2][1].push(["soiree", "🌙", "Mode soirée"]);
+  if (["#/boutique", "#/soiree"].includes(location.hash)) show(location.hash.slice(2));
 })();
