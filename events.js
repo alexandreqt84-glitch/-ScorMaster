@@ -966,7 +966,7 @@
   });
   // ---------- Admin : fiches des comptes (infos, profil, parties, modification) ----------
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const FI = { list: null, card: null, uid: "", msg: "", edit: null, busy: false };
+  const FI = { list: null, card: null, uid: "", msg: "", edit: null, busy: false, q: "", f: "all", s: "last" };
   const G = "language plpgsql security definer set search_path = public, auth, extensions as $$";
   const PROT = "  if p_uid = auth.uid() or exists (select 1 from public.admins where user_id = p_uid) then raise exception 'Compte protégé.' using errcode = '42501'; end if;";
   const CHK = "  if not public.is_admin() then raise exception 'Réservé à l''administrateur.' using errcode = '42501'; end if;";
@@ -1001,10 +1001,22 @@
   async function loadList() { FI.busy = true; FI.msg = ""; try { FI.list = await rpc("admin_users"); } catch (e) { FI.list = []; FI.msg = errF(e); } FI.busy = false; redrawF(); }
   async function loadCard(uid) { FI.busy = true; FI.msg = ""; try { FI.card = await rpc("admin_user_card", { p_uid: uid }); FI.uid = uid; } catch (e) { FI.card = null; FI.msg = errF(e); } FI.busy = false; redrawF(); }
   const instBox = () => `<details class="evdet"><summary>🛠️ SQL des fiches (à installer une seule fois)</summary><p class="hint">Si cette page affiche bien des comptes, le SQL est déjà installé : tu n’as rien à faire. Sinon : copie, puis Supabase › SQL Editor › colle › Run.</p><textarea class="admta" rows="8" readonly>${E(SQLF)}</textarea><button class="btn main" data-x="copysqlf">📋 Copier le SQL</button><p class="hint">Supabase › SQL Editor › colle › Run. Réservé aux administrateurs.</p></details>`;
+  // ----- v2.119.2 : liste des comptes avec recherche conservée, filtres, tri et dates relatives -----
+  const ago = d => { const t = d ? new Date(d).getTime() : NaN; if (isNaN(t)) return "jamais"; const j = (Date.now() - t) / 864e5; return j < 1 / 24 ? "à l’instant" : j < 1 ? "il y a " + Math.floor(j * 24) + " h" : j < 60 ? "il y a " + Math.floor(j) + " j" : "il y a " + Math.floor(j / 30) + " mois"; };
+  const FILT = [["all", "Tous"], ["new", "Récents (7 j)"], ["idle", "Inactifs (+30 j)"], ["wait", "Non activés"], ["nop", "Sans partie"]];
+  const SORTS = [["last", "Dernière connexion"], ["created", "Création"], ["name", "Pseudo (A→Z)"], ["parties", "Nombre de parties"]];
+  const fOk = u => { const q = Core.norm(FI.q || ""), now = Date.now(), last = u.last ? new Date(u.last).getTime() : 0, cr = new Date(u.created_at).getTime();
+    if (q && !Core.norm((u.pseudo || "") + " " + (u.email || "")).includes(q)) return false;
+    switch (FI.f) { case "new": return now - cr < 7 * 864e5; case "idle": return !last || now - last > 30 * 864e5; case "wait": return !u.confirmed; case "nop": return !(u.parties > 0); default: return true; } };
+  const fList = () => { const all = FI.list || [], T = x => (x ? new Date(x).getTime() : 0) || 0, l = all.filter(fOk);
+    l.sort((x, y) => FI.s === "created" ? T(y.created_at) - T(x.created_at) : FI.s === "name" ? (!x.pseudo - !y.pseudo) || String(x.pseudo || "").localeCompare(String(y.pseudo || ""), "fr") : FI.s === "parties" ? (y.parties || 0) - (x.parties || 0) : T(y.last) - T(x.last));
+    return `<p class="hint">${l.length} compte(s) affiché(s) sur ${all.length}</p>` + (l.map(u => `<p class="evfrow"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a>${u.confirmed ? "" : " <small>⏳ non activé</small>"}<br><small>${E(u.email || "")}<br>🕒 ${E(ago(u.last))} · 🎲 ${u.parties || 0} partie(s) · 📅 créé le ${E(dt(u.created_at).split(" ")[0].replace(",", ""))}</small></p>`).join("") || "<p>Aucun compte ne correspond.</p>"); };
+  const fiBar = () => FILT.map(([k, t]) => `<button class="btn ${FI.f === k ? "main" : ""}" data-x="ffilt" data-v="${k}" style="display:inline-block;width:auto;padding:8px 13px;margin:4px 4px 0 0;font-size:13px">${t}</button>`).join("");
   const fichesPage = () => { if (!FI.list && !FI.busy) setTimeout(loadList);
-    return `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>👤 Fiches des comptes</h1><p class="hint">Toutes les infos d’un compte, et la possibilité de les modifier.</p><input id="evfq" placeholder="🔍 Chercher un pseudo ou un e-mail" autocomplete="off">
+    return `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>👤 Fiches des comptes</h1><p class="hint">Touche un compte pour voir toutes ses infos et les modifier.</p><input id="evfq" value="${E(FI.q || "")}" placeholder="🔍 Chercher un pseudo ou un e-mail" autocomplete="off">
+      <div id="evfbar">${fiBar()}</div><p style="margin-top:12px"><label>Trier par <select id="evfs">${SORTS.map(([k, t]) => `<option value="${k}" ${FI.s === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></p>
       ${FI.msg ? `<p>⚠️ ${E(FI.msg)}</p>` : ""}${FI.busy && !FI.list ? "<p>⏳ Chargement…</p>" : ""}
-      ${(FI.list || []).map(u => `<p class="evfrow" data-q="${E(Core.norm((u.pseudo || "") + " " + (u.email || "")))}"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a><br><small>${E(u.email || "")} · créé le ${E(dt(u.created_at))} · ${u.parties || 0} partie(s)${u.confirmed ? "" : " · ⏳ non activé"}</small></p>`).join("")}
+      <div id="evflist">${fList()}</div>
       <button class="btn" data-x="fref">🔄 Recharger</button></section><section class="card">${instBox()}</section>`; };
   // ----- v2.119.1 : fiche lisible (résumés, vignette de la photo, boutons étiquetés, JSON replié, jamais d'image en base64 à l'écran) -----
   const KB = x => Math.max(1, Math.round(String(x).length / 1024)) + " Ko";
@@ -1035,7 +1047,7 @@
     const rows = Object.keys(en).sort().map(k => { const e = en[k] || {}, v = e.v, im = k === "me" && isImg(v && v.photo);
       return `<details class="evdet"><summary><b>${E(lib(k))}</b> <small>— ${E(resume(v))}</small></summary><p class="hint">Modifié le ${E(dt(e.t))} · clé technique : <code>${E(k)}</code></p>${im ? `<p><img src="${E(v.photo)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover"></p>` : ""}${det("Voir le contenu", v)}<button class="btn" data-x="fkey" data-k="${E(k)}">✏️ Modifier ce réglage</button></details>`; }).join("");
     return back + ed + `<section class="card"><h1>👤 ${E(nom)}</h1>${FI.msg ? `<p>${E(FI.msg)}</p>` : ""}
-      <p>✉️ <b>${E(a.email || "—")}</b><br>🆔 <small>${E(a.id || uid)}</small><br>📅 Créé : ${E(dt(a.created_at))}<br>🕒 Dernière connexion : ${E(dt(a.last))}<br>${a.confirmed ? "✅ Compte activé" : "⏳ Compte non activé"}${a.banned_until ? "<br>🚫 Banni jusqu’au " + E(dt(a.banned_until)) : ""}</p>
+      <p>✉️ <b>${E(a.email || "—")}</b><br>🆔 <small>${E(a.id || uid)}</small><br>📅 Créé : ${E(dt(a.created_at))}<br>🕒 Dernière connexion : ${E(dt(a.last))} <small>(${E(ago(a.last))})</small><br>${a.confirmed ? "✅ Compte activé" : "⏳ Compte non activé"}${a.banned_until ? "<br>🚫 Banni jusqu’au " + E(dt(a.banned_until)) : ""}</p>
       <button class="btn" data-x="fname">✏️ Changer le pseudo</button><button class="btn" data-x="fmail">✉️ Changer l’e-mail</button><button class="btn main" data-x="fpw">🔑 Nouveau mot de passe</button>
       <p class="hint">🔒 Le mot de passe actuel est chiffré : personne ne peut le lire, pas même toi ni Supabase. Tu peux en définir un nouveau et le communiquer à la personne.</p></section>
       <section class="card"><h2>🧾 Profil public</h2><div style="display:flex;gap:14px;align-items:center">${photo ? `<img src="${E(photo)}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover">` : `<span style="font-size:46px;line-height:1">${E(emo)}</span>`}<div><b>${E(st.nom || nom)}</b><br><small>${st.lvl != null ? "Niveau d’aventure " + E(String(st.lvl)) : "Niveau inconnu"}</small></div></div>
@@ -1045,12 +1057,15 @@
         <p class="hint">Les statistiques sont recalculées par l’appli de la personne : une modification ici peut être remplacée à sa prochaine connexion. Pour un changement durable, utilise plutôt « Réglages synchronisés ».</p></section>
       <section class="card"><h2>⚙️ Réglages synchronisés (${Object.keys(en).length})</h2><p class="hint">Ce que la personne a enregistré dans son compte (profil, options, boutique…). Un changement fait ici est repris sur son appareil à sa prochaine ouverture de l’appli.</p>${rows || "<p>Aucun réglage enregistré.</p>"}</section>
       <section class="card"><h2>🎲 Parties en ligne (${c.nb || 0})</h2>${(c.parties || []).map((q, i) => `<details class="evdet"><summary><b>${E((q.data || {}).jeu || "Partie")}</b> <small>— ${E(dt(q.updated_at))}</small></summary>${pdesc(q.data)}${det("Voir le détail", q.data)}<button class="btn" data-x="fedit" data-k="partie" data-i="${i}">✏️ Modifier cette partie</button><button class="btn danger" data-x="fdelp" data-i="${i}">🗑️ Supprimer cette partie</button></details>`).join("") || "<p>Aucune.</p>"}${(c.nb || 0) > 50 ? '<p class="hint">Les 50 plus récentes sont affichées.</p>' : ""}</section><section class="card">${instBox()}</section>`; };
-  document.addEventListener("input", ev => { if (ev.target.id !== "evfq") return; const q = Core.norm(ev.target.value); document.querySelectorAll(".evfrow").forEach(p => { p.style.display = !q || (p.dataset.q || "").includes(q) ? "" : "none"; }); });
+  const fUp = () => { const l = document.getElementById("evflist"), bar = document.getElementById("evfbar"); if (l) l.innerHTML = fList(); if (bar) bar.innerHTML = fiBar(); };
+  document.addEventListener("input", ev => { if (ev.target.id === "evfq") { FI.q = ev.target.value; fUp(); } });
+  document.addEventListener("change", ev => { if (ev.target.id === "evfs") { FI.s = ev.target.value; fUp(); } });
   onClick(async ev => {
     const b = ev.target.closest("[data-x]");
-    if (!b || !["fref", "fname", "fmail", "fpw", "fedit", "fkey", "favatar", "fphoto", "fsave", "fcancel", "fdelp", "copysqlf"].includes(b.dataset.x) || !admin()) return;
+    if (!b || !["ffilt", "fref", "fname", "fmail", "fpw", "fedit", "fkey", "favatar", "fphoto", "fsave", "fcancel", "fdelp", "copysqlf"].includes(b.dataset.x) || !admin()) return;
     const x = b.dataset.x, uid = FI.uid, c = FI.card || {}, nom = ((c.profile || {}).pseudo) || "ce compte";
     try {
+      if (x === "ffilt") { FI.f = b.dataset.v; fUp(); return; }
       if (x === "copysqlf") { await navigator.clipboard.writeText(SQLF); FI.msg = "✅ SQL copié. Colle-le dans Supabase › SQL Editor puis Run."; jrn("🔑 SQL des fiches copié"); redrawF(); return; }
       if (x === "fref") { FI.list = null; FI.card = null; if (/#\/admin\/fiches/.test(location.hash)) loadList(); else loadCard(uid); return; }
       if (!UUID.test(uid)) return;
