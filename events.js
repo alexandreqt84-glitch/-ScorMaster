@@ -1010,13 +1010,13 @@
     switch (FI.f) { case "new": return now - cr < 7 * 864e5; case "idle": return !last || now - last > 30 * 864e5; case "wait": return !u.confirmed; case "nop": return !(u.parties > 0); default: return true; } };
   const fList = () => { const all = FI.list || [], T = x => (x ? new Date(x).getTime() : 0) || 0, l = all.filter(fOk);
     l.sort((x, y) => FI.s === "created" ? T(y.created_at) - T(x.created_at) : FI.s === "name" ? (!x.pseudo - !y.pseudo) || String(x.pseudo || "").localeCompare(String(y.pseudo || ""), "fr") : FI.s === "parties" ? (y.parties || 0) - (x.parties || 0) : T(y.last) - T(x.last));
-    return `<p class="hint">${l.length} compte(s) affiché(s) sur ${all.length}</p>` + (l.map(u => `<p class="evfrow"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a>${u.confirmed ? "" : " <small>⏳ non activé</small>"}<br><small>${E(u.email || "")}<br>🕒 ${E(ago(u.last))} · 🎲 ${u.parties || 0} partie(s) · 📅 créé le ${E(dt(u.created_at).split(" ")[0].replace(",", ""))}</small></p>`).join("") || "<p>Aucun compte ne correspond.</p>"); };
+    return `<p class="hint">${l.length} compte(s) affiché(s) sur ${all.length}</p>` + (l.map(u => `<p class="evfrow"><input type="checkbox" data-sel="${E(u.id)}" ${FI.sel && FI.sel.has(u.id) ? "checked" : ""} style="width:auto;margin-right:8px" aria-label="Sélectionner"><a href="#/admin/fiche/${E(u.id)}"><b>${E(u.pseudo || "(sans pseudo)")}</b></a>${u.confirmed ? "" : " <small>⏳ non activé</small>"}${typeof banned === "function" && banned(u.id) ? " <small>🚫 banni</small>" : ""}<br><small>${E(u.email || "")}<br>🕒 ${E(ago(u.last))} · 🎲 ${u.parties || 0} partie(s) · 📅 créé le ${E(dt(u.created_at).split(" ")[0].replace(",", ""))}</small></p>`).join("") || "<p>Aucun compte ne correspond.</p>"); };
   const fiBar = () => FILT.map(([k, t]) => `<button class="btn ${FI.f === k ? "main" : ""}" data-x="ffilt" data-v="${k}" style="display:inline-block;width:auto;padding:8px 13px;margin:4px 4px 0 0;font-size:13px">${t}</button>`).join("");
   const fichesPage = () => { if (!FI.list && !FI.busy) setTimeout(loadList);
     return `<a class="back" href="#/admin">← Mode admin</a><section class="card"><h1>👤 Fiches des comptes</h1><p class="hint">Touche un compte pour voir toutes ses infos et les modifier.</p><input id="evfq" value="${E(FI.q || "")}" placeholder="🔍 Chercher un pseudo ou un e-mail" autocomplete="off">
       <div id="evfbar">${fiBar()}</div><p style="margin-top:12px"><label>Trier par <select id="evfs">${SORTS.map(([k, t]) => `<option value="${k}" ${FI.s === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></p>
       ${FI.msg ? `<p>⚠️ ${E(FI.msg)}</p>` : ""}${FI.busy && !FI.list ? "<p>⏳ Chargement…</p>" : ""}
-      <div id="evflist">${fList()}</div>
+      <div id="evbulk">${typeof bulkBar === "function" ? bulkBar() : ""}</div><div id="evflist">${fList()}</div>
       <button class="btn" data-x="fref">🔄 Recharger</button></section><section class="card">${instBox()}</section>`; };
   // ----- v2.119.1 : fiche lisible (résumés, vignette de la photo, boutons étiquetés, JSON replié, jamais d'image en base64 à l'écran) -----
   const KB = x => Math.max(1, Math.round(String(x).length / 1024)) + " Ko";
@@ -1044,7 +1044,7 @@
     const a = c.auth || {}, p = c.profile || {}, st = p.stats || {}, en = entriesOf(c), me = (en.me || {}).v || {}, nom = p.pseudo || (a.meta || {}).pseudo || "(sans pseudo)", vit = st.vit || {};
     const photo = isImg(st.photo) ? st.photo : isImg(me.photo) ? me.photo : "", emo = me.emoji || p.avatar || "🎲";
     const ed = FI.edit ? `<section class="card"><h2>✏️ Modifier : ${E(FI.edit.label)}</h2><textarea id="evje" rows="12" style="font-family:monospace;font-size:13px">${E(FI.edit.text)}</textarea>${(FI.edit.imgs || []).length ? `<p class="hint">🖼️ Les images sont remplacées par @@IMG1@@, @@IMG2@@… : ne les efface pas, elles seront remises telles quelles à l’enregistrement.</p>` : ""}<button class="btn main" data-x="fsave">💾 Enregistrer</button><button class="btn" data-x="fcancel">Annuler</button><p class="hint">Le texte doit rester du JSON valide (guillemets doubles, virgules).</p></section>` : "";
-    const jeux = ["cartes", "autres"].filter(m => st[m]).map(m => `<li>${m === "cartes" ? "🃏 Cartes" : "🎲 Autres jeux"} : ${st[m].jouees || 0} partie(s) · ${st[m].victoires || 0} victoire(s) · ${st[m].taux || 0} % · niveau ${E(String(st[m].niveau == null ? "—" : st[m].niveau))}</li>`).join("");
+    const jeux = ["cartes", "autres"].filter(m => st[m]).map(m => `<li>${m === "cartes" ? "🃏 Cartes" : "🎲 Autres jeux"} : ${st[m].jouees || 0} partie(s) · ${st[m].victoires || 0} victoire(s) · ${st[m].taux || 0} % · niveau ${E(String(st[m].niveau == null ? "—" : typeof st[m].niveau === "object" ? (st[m].niveau.nom || st[m].niveau.base || "—") : st[m].niveau))}</li>`).join("");
     const pins = Array.isArray(vit.pins) ? vit.pins.map(x => E((x && x.e) || "") + " " + E((x && x.n) || "")).join(" · ") : "";
     const rows = Object.keys(en).sort().map(k => { const e = en[k] || {}, v = e.v, im = k === "me" && isImg(v && v.photo);
       return `<details class="evdet"><summary><b>${E(lib(k))}</b> <small>— ${E(resume(v))}</small></summary><p class="hint">Modifié le ${E(dt(e.t))} · clé technique : <code>${E(k)}</code></p>${im ? `<p><img src="${E(v.photo)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover"></p>` : ""}${det("Voir le contenu", v)}<button class="btn" data-x="fkey" data-k="${E(k)}">✏️ Modifier ce réglage</button></details>`; }).join("");
@@ -1059,7 +1059,7 @@
         <p class="hint">Les statistiques sont recalculées par l’appli de la personne : une modification ici peut être remplacée à sa prochaine connexion. Pour un changement durable, utilise plutôt « Réglages synchronisés ».</p></section>
       <section class="card"><h2>⚙️ Réglages synchronisés (${Object.keys(en).length})</h2><p class="hint">Ce que la personne a enregistré dans son compte (profil, options, boutique…). Un changement fait ici est repris sur son appareil à sa prochaine ouverture de l’appli.</p>${rows || "<p>Aucun réglage enregistré.</p>"}</section>
       <section class="card"><h2>🎲 Parties en ligne (${c.nb || 0})</h2>${(c.parties || []).map((q, i) => `<details class="evdet"><summary><b>${E((q.data || {}).jeu || "Partie")}</b> <small>— ${E(dt(q.updated_at))}</small></summary>${pdesc(q.data)}${det("Voir le détail", q.data)}<button class="btn" data-x="fedit" data-k="partie" data-i="${i}">✏️ Modifier cette partie</button><button class="btn danger" data-x="fdelp" data-i="${i}">🗑️ Supprimer cette partie</button></details>`).join("") || "<p>Aucune.</p>"}${(c.nb || 0) > 50 ? '<p class="hint">Les 50 plus récentes sont affichées.</p>' : ""}</section><section class="card"><h2>🧾 Historique des actions admin</h2>${histo()}</section><section class="card">${instBox()}</section>`; };
-  const fUp = () => { const l = document.getElementById("evflist"), bar = document.getElementById("evfbar"); if (l) l.innerHTML = fList(); if (bar) bar.innerHTML = fiBar(); };
+  const fUp = () => { const l = document.getElementById("evflist"), bar = document.getElementById("evfbar"); if (l) l.innerHTML = fList(); if (bar) bar.innerHTML = fiBar(); const bk = document.getElementById("evbulk"); if (bk && typeof bulkBar === "function") bk.innerHTML = bulkBar(); };
   document.addEventListener("input", ev => { if (ev.target.id === "evfq") { FI.q = ev.target.value; fUp(); } });
   document.addEventListener("change", ev => { if (ev.target.id === "evfs") { FI.s = ev.target.value; fUp(); } });
   onClick(async ev => {
@@ -1182,6 +1182,151 @@
     if (/^#\/admin\/audit/.test(location.hash)) return auPage();
     if (/^#\/admin\/evconfig/.test(location.hash)) return ecPage();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + [["diagnostic", "🧪", "Diagnostic", "Auto-test et journal d’erreurs"], ["tableau", "📈", "Tableau de bord", "Comptes, activité, parties"], ["audit", "🛡️", "Journal d’audit", "Actions sensibles des admins"], ["evconfig", "🗓️", "Réglage des événements", "Dates, activation, événements perso"]].map(x => `<a href="#/admin/${x[0]}"><i>${x[1]}</i><span>${x[2]}<small>${x[3]}</small></span><u>›</u></a>`).join(""));
+    return h; }; }
+  // ---------- v2.120.0 : bannissement, actions groupées, tableau de bord, signalements, sécurité, confort ----------
+  const SQLB = [
+    "create or replace function public.admin_ban(p_uid uuid, p_hours integer, p_reason text) returns boolean " + G, "begin", CHK, PROT,
+    "  update auth.users set banned_until = now() + (case when coalesce(p_hours, 0) <= 0 then 876000 else least(p_hours, 876000) end) * interval '1 hour' where id = p_uid;",
+    "  perform public.sm_audit('ban', p_uid, left(coalesce(p_reason, '') || ' (' || coalesce(p_hours, 0) || ' h)', 140));", "  return true;", "end $$;",
+    "create or replace function public.admin_unban(p_uid uuid) returns boolean " + G, "begin", CHK,
+    "  update auth.users set banned_until = null where id = p_uid;", "  perform public.sm_audit('unban', p_uid, '');", "  return true;", "end $$;",
+    "create or replace function public.admin_banned() returns jsonb " + G, "begin", CHK,
+    "  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'until', banned_until)) from auth.users where banned_until is not null and banned_until > now()), '[]'::jsonb);", "end $$;",
+    "create or replace function public.admin_activate_users(p_uids uuid[]) returns integer " + G, "declare n integer;", "begin", CHK,
+    "  update auth.users set email_confirmed_at = now() where id = any(p_uids) and email_confirmed_at is null;", "  get diagnostics n = row_count;",
+    "  perform public.sm_audit('activate_users', null, n::text || ' compte(s)');", "  return n;", "end $$;",
+    "revoke all on function public.admin_ban(uuid, integer, text), public.admin_unban(uuid), public.admin_banned(), public.admin_activate_users(uuid[]) from public, anon;",
+    "grant execute on function public.admin_ban(uuid, integer, text), public.admin_unban(uuid), public.admin_banned(), public.admin_activate_users(uuid[]) to authenticated;"
+  ].join("\n");
+  Object.assign(ACT, { ban: "🚫 Compte banni", unban: "✅ Bannissement levé", activate_users: "✅ Comptes activés", confirm_accounts: "✅ Tous les comptes activés", edit_pseudo: "✏️ Pseudo modifié" });
+  const BAN = { map: null, rep: null };
+  const sqlBBox = () => `<details class="evdet"><summary>🛠️ SQL du bannissement et des actions groupées (à coller une fois)</summary><p class="hint">Fichier supabase-admin-securite.sql : Supabase › SQL Editor › colle › Run. Sans lui, le reste de la page fonctionne, seuls bannir et « Activer la sélection » seront indisponibles.</p><textarea class="admta" rows="6" readonly>${E(SQLB)}</textarea><button class="btn main" data-x="copysqlb">📋 Copier le SQL</button></details>`;
+  const loadBan = async () => { try { const r = await rpc("admin_banned"); BAN.map = {}; (r || []).forEach(x => { BAN.map[x.id] = x.until; }); } catch (e) { BAN.map = {}; } };
+  const loadRep = async () => { try { const r = await Cloud.rest("GET", "signalements?select=id&traite=eq.false&limit=200"); BAN.rep = Array.isArray(r) ? r.length : 0; } catch (e) { BAN.rep = 0; } redrawAdm(); };
+  const banned = id => BAN.map && BAN.map[id] && new Date(BAN.map[id]).getTime() > Date.now();
+  // --- sélection groupée sur la liste ---
+  FI.sel = new Set();
+  const shown = () => (FI.list || []).filter(fOk);
+  const bulkBar = () => { const n = FI.sel.size; return `<p style="margin:10px 0 0"><button class="btn" data-x="ball" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">☑️ Tout sélectionner (${shown().length})</button> ${n ? `<button class="btn" data-x="bclr" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✖️ Aucun</button> <button class="btn main" data-x="bact" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✅ Activer la sélection (${n})</button>` : ""} <button class="btn" data-x="bcsv" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">📄 Exporter en CSV (${n || shown().length})</button></p>`; };
+  const csvCell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const csv = () => { const l = FI.sel.size ? (FI.list || []).filter(u => FI.sel.has(u.id)) : shown(); return "\ufeff" + [["Pseudo", "E-mail", "Dernière connexion", "Parties", "Créé le", "Activé", "Banni"].map(csvCell).join(";")].concat(l.map(u => [u.pseudo || "", u.email || "", u.last || "", u.parties || 0, u.created_at || "", u.confirmed ? "oui" : "non", banned(u.id) ? "oui" : "non"].map(csvCell).join(";"))).join("\r\n"); };
+  // --- confirmation forte : il faut taper un mot ---
+  const sure = (txt, mot) => (prompt(txt + "\n\nPour confirmer, tape : " + mot) || "").trim().toUpperCase() === mot;
+  // --- page signalements / accueil / fiche : retouches de l'affichage ---
+  const SECN = ["compte", "profil", "reglages", "parties", "histo"];
+  const secOrder = () => { try { const o = JSON.parse(localStorage.getItem("sm_fiche_order")); if (Array.isArray(o) && o.length === 4 && [1, 2, 3, 4].every(k => o.includes(k))) return o; } catch (e) { } return [1, 2, 3, 4]; };
+  const fiche2 = h => {
+    const c = FI.card; if (!c) return h; const a = c.auth || {}, uid = FI.uid;
+    h = h.replace('<button class="btn" data-x="fname">', `<button class="btn" data-x="fcopy" data-v="${E(a.email || "")}">📋 Copier l’e-mail</button><button class="btn" data-x="fcopy" data-v="${E(a.id || uid)}">📋 Copier l’identifiant</button><button class="btn" data-x="fname">`);
+    const bn = banned(uid) || (a.banned_until && new Date(a.banned_until).getTime() > Date.now());
+    const san = `<section class="card"><h2>🚫 Sanction</h2>${bn ? `<p>🚫 Banni jusqu’au <b>${E(dt(a.banned_until || BAN.map[uid]))}</b>. La personne ne peut plus se connecter.</p><button class="btn main" data-x="funban">✅ Lever le bannissement</button>` : `<p>Empêche la personne de se connecter pour une durée choisie. Les comptes administrateurs sont protégés.</p><button class="btn danger" data-x="fban">🚫 Bannir ce compte…</button>`}<button class="btn" data-x="fvue">${FI.vue ? "↩️ Quitter la vue joueur" : "👁️ Voir comme le joueur (lecture seule)"}</button></section>`;
+    const parts = h.split('<section class="card">'), ci = parts.findIndex(p => p.startsWith("<h1>"));
+    if (ci < 0 || parts.length < ci + 5) return h.replace('<section class="card"><h2>🧾 Profil public</h2>', san + '<section class="card"><h2>🧾 Profil public</h2>');
+    const pre = parts.slice(0, ci).join('<section class="card">'), sec = i => '<section class="card">' + parts[ci + i];
+    if (FI.vue) { const pr = sec(1).replace(/<button[\s\S]*?<\/button>/g, "").replace(/<details[\s\S]*?<\/details>/g, "").replace(/<p class="hint">[\s\S]*?<\/p>/g, ""); return pre + `<section class="card"><h1>👁️ Vue joueur : ${E(((c.profile || {}).pseudo) || "(sans pseudo)")}</h1></section>` + san + `<p class="hint" style="margin:10px 16px">👁️ Voici ce que voient les autres joueurs (profil public).</p>` + pr; }
+    const ord = secOrder(), mv = (i, k) => sec(i).replace(/<h2>/, `<h2><button class="btn" data-x="fup" data-i="${k}" style="float:right;width:auto;padding:2px 10px;font-size:13px" title="Monter">⬆️</button>`);
+    return pre + sec(0) + san + ord.map(i => mv(i, i)).join("") + (parts[ci + 5] ? sec(5).replace("</section>", sqlBBox() + "</section>") : "");
+  };
+  // --- tableau de bord lisible ---
+  const dash2 = () => { if (!ST.db && !ST.busy) setTimeout(() => charger("db", "admin_dashboard")); if (BAN.rep == null) { BAN.rep = 0; setTimeout(loadRep); } const d = ST.db;
+    const card = (e, v, t, href) => `<${href ? `a href="${href}"` : "div"} style="flex:1 1 44%;padding:12px;border-radius:14px;background:#4f46e522;text-align:center;text-decoration:none;color:inherit;display:block"><div style="font-size:24px">${e}</div><b style="font-size:24px">${E(v)}</b><br><small>${t}</small></${href ? "a" : "div"}>`;
+    let h = backA + `<section class="card"><h1>📈 Tableau de bord</h1>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}${!d ? "<p>⏳ Chargement…</p>" : ""}`;
+    if (d) { const ins = d.inscriptions || [], mx = Math.max(1, ...ins.map(y => y.n)), jx = d.jeux || [];
+      const alertes = [(d.attente > 0 ? `⏳ ${d.attente} compte(s) non activé(s) → <a href="#/admin/fiches" data-x="gowait">voir</a>` : ""), (BAN.rep > 0 ? `🚩 ${BAN.rep} signalement(s) à traiter → <a href="#/admin/signalements">ouvrir</a>` : "")].filter(Boolean);
+      h += (alertes.length ? `<p style="padding:10px;border-radius:12px;background:#f59e0b22">${alertes.join("<br>")}</p>` : `<p class="hint">✅ Rien à traiter.</p>`) +
+        `<div style="display:flex;flex-wrap:wrap;gap:8px">${card("👥", d.comptes, "comptes", "#/admin/fiches")}${card("🆕", d.nouveaux7, "nouveaux (7 j)")}${card("🟢", d.actifs24, "actifs (24 h)")}${card("📅", d.actifs7, "actifs (7 j)")}${card("⏳", d.attente, "non activés")}${card("🎲", d.parties, "parties en ligne")}</div>
+        <h2>Inscriptions (14 jours)</h2><div style="display:flex;align-items:flex-end;gap:3px;height:110px">${ins.map(y => `<div title="${E(String(y.d))} : ${y.n}" style="flex:1;text-align:center"><small>${y.n || ""}</small><div style="background:#4f46e5;border-radius:4px 4px 0 0;height:${Math.round(80 * y.n / mx) + 2}px"></div></div>`).join("")}</div><p class="hint" style="display:flex;justify-content:space-between;margin:2px 0"><span>${ins.length ? E(String(ins[0].d).slice(5)) : ""}</span><span>${ins.length ? E(String(ins[ins.length - 1].d).slice(5)) : ""}</span></p>
+        <h2>🏆 Jeux les plus joués</h2>${jx.slice(0, 5).map((x, i) => `<p style="margin:5px 0"><b>${i + 1}.</b> ${E(x.jeu)} <small>· ${x.n} partie(s)</small>${bar2(x.n, jx[0].n)}</p>`).join("") || "<p>—</p>"}`; }
+    return h + `<button class="btn" data-x="dbref">🔄 Actualiser</button></section><section class="card">${sqlBox()}</section>`; };
+  // --- journal complet avec filtres ---
+  const AU = { act: "", q: "" };
+  const au2 = () => { if (!ST.au && !ST.busy) setTimeout(() => charger("au", "admin_audit_list", { p_limit: 300 })); const l = ST.au || [], acts = [...new Set(l.map(x => x.action))].sort(), q = Core.norm(AU.q);
+    const f = l.filter(x => (!AU.act || x.action === AU.act) && (!q || Core.norm((x.detail || "") + " " + (x.target || "") + " " + (x.admin || "")).includes(q)));
+    return backA + `<section class="card"><h1>🛡️ Journal d’audit</h1><p class="hint">Chaque action sensible faite par un administrateur est enregistrée côté serveur. ${l.length} entrée(s).</p>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}
+      <p><select id="evau">${'<option value="">Toutes les actions</option>' + acts.map(a => `<option value="${E(a)}" ${AU.act === a ? "selected" : ""}>${E(ACT[a] || a)}</option>`).join("")}</select></p><input id="evauq" value="${E(AU.q)}" placeholder="🔍 Identifiant de compte ou texte" autocomplete="off">
+      <div id="evaul">${auRows(f)}</div><button class="btn" data-x="auref">🔄 Actualiser</button><button class="btn" data-x="aucsv">📄 Exporter en CSV</button></section><section class="card">${sqlBox()}</section>`; };
+  const auFilt = () => { const l = ST.au || [], q = Core.norm(AU.q); return l.filter(x => (!AU.act || x.action === AU.act) && (!q || Core.norm((x.detail || "") + " " + (x.target || "") + " " + (x.admin || "")).includes(q))); };
+  const auRows = f => !ST.au ? "<p>⏳ Chargement…</p>" : f.map(a => `<p style="margin:6px 0"><b>${E(ACT[a.action] || a.action)}</b> ${E(a.detail || "")}<br><small>${E(dt(a.at))} · admin ${E(String(a.admin || "").slice(0, 8))}${a.target ? ` · cible <a href="#/admin/fiche/${E(a.target)}">${E(String(a.target).slice(0, 8))}</a>` : ""}</small></p>`).join("") || "<p>Aucune action ne correspond.</p>";
+  document.addEventListener("input", ev => { if (ev.target.id === "evauq") { AU.q = ev.target.value; const o = document.getElementById("evaul"); if (o) o.innerHTML = auRows(auFilt()); } });
+  document.addEventListener("change", ev => { if (ev.target.id === "evau") { AU.act = ev.target.value; const o = document.getElementById("evaul"); if (o) o.innerHTML = auRows(auFilt()); } });
+  document.addEventListener("change", ev => { const t = ev.target; if (t && t.dataset && t.dataset.sel) { if (t.checked) FI.sel.add(t.dataset.sel); else FI.sel.delete(t.dataset.sel); const b = document.getElementById("evbulk"); if (b) b.innerHTML = bulkBar(); } });
+  onClick(async ev => {
+    const b = ev.target.closest("[data-x]");
+    if (!b || !["ball", "bclr", "bact", "bcsv", "fban", "funban", "fvue", "fup", "fcopy", "copysqlb", "aucsv"].includes(b.dataset.x) || !admin()) return;
+    const x = b.dataset.x, uid = FI.uid, nom = (((FI.card || {}).profile) || {}).pseudo || "ce compte";
+    const tel = (txt, name) => { const u = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+    try {
+      if (x === "copysqlb") { await navigator.clipboard.writeText(SQLB); b.textContent = "✅ Copié"; return; }
+      if (x === "fcopy") { await navigator.clipboard.writeText(b.dataset.v || ""); b.textContent = "✅ Copié"; return; }
+      if (x === "ball") { shown().forEach(u => FI.sel.add(u.id)); fUp(); document.querySelectorAll("[data-sel]").forEach(i => { i.checked = FI.sel.has(i.dataset.sel); }); return; }
+      if (x === "bclr") { FI.sel.clear(); fUp(); return; }
+      if (x === "bcsv") { tel(csv(), "comptes-scoremaster.csv"); jrn("📄 Export CSV des comptes"); return; }
+      if (x === "aucsv") { const l = auFilt(); tel("\ufeff" + [["Date", "Action", "Détail", "Admin", "Cible"].map(csvCell).join(";")].concat(l.map(a => [a.at, a.action, a.detail || "", a.admin || "", a.target || ""].map(csvCell).join(";"))).join("\r\n"), "journal-audit.csv"); return; }
+      if (x === "bact") { const ids = [...FI.sel].filter(i => UUID.test(i)); if (!ids.length) return; if (!sure("Activer " + ids.length + " compte(s) sans attendre leur e-mail de confirmation ?", "ACTIVER")) return; const n = await rpc("admin_activate_users", { p_uids: ids }); FI.msg = "✅ " + n + " compte(s) activé(s)."; jrn("✅ Activation groupée : " + n); FI.sel.clear(); FI.list = null; loadList(); return; }
+      if (x === "fvue") { FI.vue = !FI.vue; redrawF(); return; }
+      if (x === "fup") { const k = Number(b.dataset.i), o = secOrder(), p = o.indexOf(k); if (p > 0) { o.splice(p, 1); o.splice(p - 1, 0, k); try { localStorage.setItem("sm_fiche_order", JSON.stringify(o)); } catch (e) { } redrawF(); } return; }
+      if (!UUID.test(uid)) return;
+      if (x === "funban") { if (!confirm("Lever le bannissement de « " + nom + " » ?")) return; await rpc("admin_unban", { p_uid: uid }); jrn("✅ Bannissement levé : " + nom); await loadBan(); await loadCard(uid); return; }
+      if (x === "fban") { const d = (prompt("Bannir « " + nom + " » pour combien de temps ?\n1 = 24 heures\n2 = 7 jours\n3 = 30 jours\n4 = définitivement") || "").trim(), h = { 1: 24, 2: 168, 3: 720, 4: 0 }[d]; if (h === undefined) return;
+        const why = (prompt("Motif (visible dans le journal d’audit) :") || "").trim().slice(0, 100); if (!sure("Bannir « " + nom + " » " + (h ? "pour " + h / 24 + " jour(s)" : "définitivement") + (why ? " (" + why + ")" : "") + " ?", "BANNIR")) return;
+        await rpc("admin_ban", { p_uid: uid, p_hours: h, p_reason: why }); jrn("🚫 Bannissement : " + nom); await loadBan(); await loadCard(uid); FI.msg = "🚫 Compte banni."; redrawF(); return; }
+    } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); }
+  });
+  // --- déconnexion automatique du mode admin après 30 min d'inactivité ---
+  { let last = Date.now(); ["click", "keydown", "touchstart", "scroll"].forEach(e => document.addEventListener(e, () => { last = Date.now(); }, { passive: true }));
+    setInterval(() => { if (!admin() || Date.now() - last < 30 * 60 * 1000) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } if (/^#\/admin/.test(location.hash)) location.hash = "#/admin"; last = Date.now(); jrn("⏱️ Mode admin verrouillé (inactivité)"); redrawAdm(); }, 30000); }
+  if (PAGES.admin) { const a6 = PAGES.admin; PAGES.admin = function () { let h = a6.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/tableau/.test(location.hash)) return dash2();
+    if (/^#\/admin\/audit/.test(location.hash)) return au2();
+    if (/^#\/admin\/fiche\//.test(location.hash)) { if (BAN.map == null) { BAN.map = {}; setTimeout(loadBan); } return fiche2(h); }
+    if (/^#\/admin\/fiches/.test(location.hash)) { if (BAN.map == null) { BAN.map = {}; setTimeout(async () => { await loadBan(); fUp(); }); } return h; }
+    if (/^#\/admin\/signalements/.test(location.hash)) return h.replace(/(<a[^>]*href="#\/joueur\/u:([0-9a-f-]{36})"[^>]*>[^<]*<\/a>)/gi, '$1 <a class="btn" href="#/admin/fiche/$2" style="display:inline-block;width:auto;padding:6px 12px;font-size:13px">🛡️ Fiche admin · sanction</a>');
+    if (/^#\/admin\/?$/.test(location.hash)) { if (BAN.rep == null) { BAN.rep = 0; setTimeout(loadRep); } return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + (BAN.rep > 0 ? `<a href="#/admin/signalements"><i>🚩</i><span>${BAN.rep} signalement(s) à traiter<small>Ouvre, puis « Fiche admin · sanction »</small></span><u>›</u></a>` : "")); }
+    return h; }; }
+  // ---------- v2.120.1 : réparation de l'affichage des variantes, gloire modifiable, mode test sur mon propre compte ----------
+  try { const st = document.createElement("style"); st.textContent = ".vck{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:flex-start!important;gap:10px!important}.vck input{width:22px!important;height:22px!important;min-width:22px!important;padding:0!important;margin:2px 0 0!important;flex:0 0 22px!important;box-sizing:border-box!important}.vck span{flex:1 1 auto!important;min-width:0!important;display:grid!important;writing-mode:horizontal-tb!important;text-align:left!important;word-break:normal!important}.vck b,.vck small{writing-mode:horizontal-tb!important}"; document.head.appendChild(st); } catch (e) { }
+  const LV = () => (typeof Core !== "undefined" && Core.LEVELS) || [];
+  const OVK = ["pg", "jouees", "victoires"];
+  const getOv = () => { try { const o = Core.get("adm.ov"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  // affichage local (écrans de stats et classement) quand le mode admin est actif ; le profil public n'est touché que si « pub » est coché
+  if (typeof Core !== "undefined" && Core.stats) { const s0 = Core.stats; Core.stats = function () { const out = s0.apply(this, arguments);
+    try { const ov = getOv(), m = arguments[1]; if (!admin() || Core.__nostat || !ov[m] || !Array.isArray(out)) return out; const me = Core.norm((Core.me() || {}).nom || "");
+      return out.map(r => { if (Core.norm(r.nom) !== me) return r; const o = ov[m], x = { ...r }; OVK.forEach(k => { if (Number.isFinite(o[k])) x[k] = o[k]; }); if (Number.isFinite(o.pg)) x.niveau = Core.level(o.pg); return x; }); } catch (e) { return out; } }; }
+  const rangOpt = sel => '<option value="">Auto (réel)</option>' + LV().map((l, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${E(l[2] + " " + l[1] + " · " + l[0] + " pts")}</option>`).join("");
+  const ptsToIdx = p => { let i = -1; LV().forEach((l, k) => { if (p === l[0]) i = k; }); return i; };
+  const TS = { msg: "" };
+  const moiPage = () => { const ov = getOv(), row = (m, t) => { const o = ov[m] || {}; return `<h2>${t}</h2><label class="admlab">⭐ Rang de gloire <select id="tm_${m}_r">${rangOpt(ptsToIdx(o.pg))}</select></label><label class="admlab">🎲 Parties jouées <input type="number" id="tm_${m}_j" min="0" max="99999" value="${Number.isFinite(o.jouees) ? o.jouees : ""}" placeholder="Auto"></label><label class="admlab">🏆 Victoires <input type="number" id="tm_${m}_v" min="0" max="99999" value="${Number.isFinite(o.victoires) ? o.victoires : ""}" placeholder="Auto"></label>`; };
+    return backA + `<section class="card"><h1>🧪 Mon compte — mode test</h1><p class="hint">Change ici l’affichage de TES statistiques pour tester l’appli. Rien n’est effacé : tes vraies parties restent intactes, et « Tout remettre à zéro » rétablit tout. Réservé au mode admin.</p>${TS.msg ? `<p>${E(TS.msg)}</p>` : ""}
+      ${row("cartes", "🃏 Cartes")}${row("autres", "🎲 Autres jeux")}<h2>🧬 Niveau d’aventure</h2><label class="admlab"><input type="number" id="tm_lvl" min="0" max="999" value="${Number.isFinite(ov.lvl) ? ov.lvl : ""}" placeholder="Auto"></label>
+      <p><label><input type="checkbox" id="tm_pub" ${ov.pub ? "checked" : ""} style="width:auto"> Publier aussi sur mon profil public (visible par les autres joueurs)</label></p>
+      <button class="btn main" data-x="tsave">💾 Enregistrer</button><button class="btn danger" data-x="treset">↩️ Tout remettre à zéro</button><p class="hint">Sécurité : il faut être en mode admin pour voir cette page, et taper TEST pour valider. Les statistiques d’un compte sont calculées sur l’appareil : c’est la même protection que le reste du mode admin.</p></section>`; };
+  onClick(async ev => {
+    const b = ev.target.closest("[data-x]"); if (!b || !["tsave", "treset", "fglo"].includes(b.dataset.x) || !admin()) return;
+    const x = b.dataset.x, v = id => { const o = document.getElementById(id); return o ? o.value : ""; };
+    try {
+      if (x === "treset") { if (!sure("Remettre tes statistiques réelles ?", "TEST")) return; Core.set("adm.ov", {}); try { Cloud.pushProfile(true); } catch (e) { } TS.msg = "✅ Remis à zéro."; jrn("🧪 Mode test : remis à zéro"); redrawAdm(); return; }
+      if (x === "tsave") { const ov = { pub: !!(document.getElementById("tm_pub") || {}).checked }, num = s => { s = String(s).trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n >= 0 && n <= 99999 ? Math.floor(n) : undefined; };
+        ["cartes", "autres"].forEach(m => { const r = v("tm_" + m + "_r"), o = {}; if (r !== "" && LV()[Number(r)]) o.pg = LV()[Number(r)][0]; const j = num(v("tm_" + m + "_j")), w = num(v("tm_" + m + "_v")); if (j !== undefined) o.jouees = j; if (w !== undefined) o.victoires = w; if (Object.keys(o).length) ov[m] = o; });
+        const l = num(v("tm_lvl")); if (l !== undefined) ov.lvl = l;
+        if (!sure("Appliquer ces statistiques de test" + (ov.pub ? " ET les publier sur ton profil public" : "") + " ?", "TEST")) return;
+        Core.set("adm.ov", ov); try { Cloud.pushProfile(true); } catch (e) { } TS.msg = "✅ Enregistré" + (ov.pub ? " (profil public mis à jour dans quelques secondes)." : " (affichage local seulement)."); jrn("🧪 Mode test appliqué"); redrawAdm(); return; }
+      if (x === "fglo") { const uid = FI.uid, c = FI.card || {}, nom = ((c.profile || {}).pseudo) || "ce compte"; if (!UUID.test(uid)) return;
+        if (!c.reglages) { FI.msg = "Cette personne n’a encore aucun réglage synchronisé : impossible de rendre le changement durable."; redrawF(); return; }
+        const L = LV(); if (!L.length) { FI.msg = "Rangs indisponibles."; redrawF(); return; }
+        const mo = (prompt("Modifier la gloire de « " + nom + " »\n1 = Cartes\n2 = Autres jeux") || "").trim(), m = { 1: "cartes", 2: "autres" }[mo]; if (!m) return;
+        const ch = (prompt("Rang pour " + (m === "cartes" ? "les Cartes" : "les Autres jeux") + " (numéro) :\n" + L.map((l, i) => i + " = " + l[2] + " " + l[1] + " (" + l[0] + " pts)").join("\n") + "\n\nÉcris « auto » pour revenir au rang réel.") || "").trim().toLowerCase();
+        const ov = { ...((entriesOf(c)["adm.ov"] || {}).v || {}), pub: true }, p = c.profile || {}, st = JSON.parse(JSON.stringify(p.stats || {}));
+        if (ch === "auto") { delete ov[m]; } else { const i = Number(ch); if (!Number.isInteger(i) || !L[i]) { FI.msg = "Numéro de rang invalide."; redrawF(); return; } if (!sure("Mettre « " + nom + " » au rang " + L[i][1] + " (" + (m === "cartes" ? "Cartes" : "Autres jeux") + ") ?", "GLOIRE")) return; ov[m] = { ...(ov[m] || {}), pg: L[i][0] }; st[m] = { ...(st[m] || {}), pg: L[i][0], niveau: Core.level(L[i][0]) }; }
+        await putEntry(uid, c, "adm.ov", ov); if (ch !== "auto") await rpc("admin_edit", { p_kind: "stats", p_uid: uid, p_id: "", p_val: st });
+        jrn("⭐ Gloire modifiée : " + nom); await loadCard(uid); FI.msg = ch === "auto" ? "✅ Retour au rang réel (pris en compte à sa prochaine ouverture de l’appli)." : "✅ Gloire modifiée. Elle est enregistrée dans son compte : son appareil la garde à chaque mise à jour."; redrawF(); return; }
+    } catch (e) { FI.msg = "❌ " + errF(e); TS.msg = "❌ " + errF(e); redrawF(); redrawAdm(); }
+  });
+  if (PAGES.admin) { const a7 = PAGES.admin; PAGES.admin = function () { let h = a7.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/moi/.test(location.hash)) return moiPage();
+    if (/^#\/admin\/fiche\//.test(location.hash)) return h.replace('<button class="btn" data-x="favatar">', '<button class="btn" data-x="fglo">⭐ Modifier la gloire (rang)</button><button class="btn" data-x="favatar">');
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/moi"><i>🧪</i><span>Mon compte — mode test<small>Changer mes propres stats, gloire, niveau</small></span><u>›</u></a>');
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }

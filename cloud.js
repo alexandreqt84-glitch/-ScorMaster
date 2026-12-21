@@ -161,6 +161,9 @@ const Cloud = {
     try { const v = window.Vitrine && Vitrine.pub(); if (v) out.vit = v; } catch (e) { }   // vitrine : succès épinglés VRAIMENT débloqués + jeu favori
     try { const t = window.Titres && Titres.pub(); if (t) out.titre = t; } catch (e) { }
     try { const cd = window.Cadres && Cadres.pub(); if (cd) out.cadre = cd; } catch (e) { }   // cadre équipé, seulement s'il est vraiment gagné   // titre équipé, seulement s'il est vraiment gagné
+    try { const ov = Core.get("adm.ov"); if (ov && typeof ov === "object" && ov.pub) {   // réglage posé par un administrateur (ou mode test publié)
+      ["cartes", "autres"].forEach(m => { const o = ov[m]; if (!o || typeof o !== "object") return; const r = out[m] || (out[m] = { pg: 0, jouees: 0, victoires: 0, defaites: 0, egalites: 0, taux: 0, serie: 0 }); ["pg", "jouees", "victoires"].forEach(k => { if (Number.isFinite(o[k])) r[k] = Math.max(0, Math.min(99999, o[k])); }); if (Number.isFinite(o.pg)) r.niveau = Core.level(o.pg); if (r.jouees > 0 && Number.isFinite(o.victoires)) r.taux = Math.round(100 * r.victoires / r.jouees); });
+      if (Number.isFinite(ov.lvl)) out.lvl = Math.max(0, Math.min(999, ov.lvl)); } } catch (e) { }
     return out;
   },
   // vignette 72x72 de la photo de profil (quelques Ko) publiée avec le profil pour que tout le monde la voie
