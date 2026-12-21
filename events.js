@@ -1475,6 +1475,24 @@
     if (/^#\/admin\/annonce/.test(location.hash)) return annPage();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/annonce"><i>📢</i><span>Annonce pour tous<small>Un bandeau visible par tous les joueurs</small></span><u>›</u></a>');
     return h; }; }
+  // ---------- v2.120.10 : menu admin rangé par thèmes, recherche, récents, verrouillage immédiat ----------
+  const RCK = "sm_adm_recent";
+  const rcGet = () => { try { const l = JSON.parse(localStorage.getItem(RCK)); return Array.isArray(l) ? l.filter(x => /^[a-z0-9]{2,20}$/i.test(x)).slice(0, 4) : []; } catch (e) { return []; } };
+  window.addEventListener("hashchange", () => { try { const m = location.hash.match(/^#\/admin\/([a-z0-9]{2,20})/i); if (m && admin()) { const l = [m[1]].concat(rcGet().filter(x => x !== m[1])).slice(0, 4); localStorage.setItem(RCK, JSON.stringify(l)); } } catch (e) { } });
+  const MENUG = [["👥 Comptes", ["fiches", "comptes", "depannage", "signalements", "moi"]], ["📊 Suivi et sécurité", ["tableau", "stats", "audit", "suspects", "sante"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🧰 Outils", ["diagnostic", "sauve"]], ["⚠️ Zone sensible", ["danger"]]];
+  onClick(ev => { const b = ev.target.closest('[data-x="alock"]'); if (!b || !admin()) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } jrn("🔒 Mode admin verrouillé"); location.hash = "#/admin"; redrawAdm(); });
+  document.addEventListener("input", ev => { if (ev.target.id !== "evadq") return; const q = Core.norm(ev.target.value || ""); document.querySelectorAll("#evadmenu .evmg").forEach(g => { let n = 0; g.querySelectorAll("a").forEach(a => { const ok = !q || Core.norm(a.textContent).includes(q); a.style.display = ok ? "" : "none"; if (ok) n++; }); g.style.display = n ? "" : "none"; }); });
+  if (PAGES.admin) { const a15 = PAGES.admin; PAGES.admin = function () { const h = a15.apply(this, arguments);
+    if (!admin() || !/^#\/admin\/?$/.test(location.hash)) return h;
+    try { const m = h.match(/<section class="card nav">([\s\S]*?)<\/section>/); if (!m) return h;
+      const items = [], rest = m[1].replace(/<a [^>]*href="#\/admin\/([^"/?#]*)[^"]*"[\s\S]*?<\/a>/g, (all, k) => { items.push([k, all]); return ""; }).replace(/<h2>[\s\S]*?<\/h2>/, "");
+      if (items.length < 4) return h;
+      const used = new Set(), by = k => items.filter(x => x[0] === k).map(x => (used.add(x[1]), x[1])), seen = new Set();
+      const grp = MENUG.map(([t, ks]) => { const a = ks.flatMap(by); return a.length ? `<section class="card nav evmg"><h2>${t}</h2>${a.join("")}</section>` : ""; }).join("");
+      const other = items.filter(x => !used.has(x[1])).map(x => x[1]).join("");
+      const rec = rcGet().map(k => { const f = items.find(x => x[0] === k && !seen.has(k)); seen.add(k); return f ? f[1] : ""; }).join("");
+      const nav = `<div id="evadmenu"><section class="card"><input id="evadq" placeholder="🔍 Chercher dans le menu admin" autocomplete="off"></section>${rec ? `<section class="card nav evmg"><h2>🕘 Récents</h2>${rec}</section>` : ""}${grp}${other ? `<section class="card nav evmg"><h2>Autres</h2>${other}</section>` : ""}${rest.trim() ? `<section class="card nav">${rest}</section>` : ""}<section class="card"><button class="btn" data-x="alock">🔒 Verrouiller le mode admin maintenant</button></section></div>`;
+      return h.replace(m[0], nav); } catch (e) { return h; } }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
