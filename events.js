@@ -1006,7 +1006,7 @@
   const FILT = [["all", "Tous"], ["new", "Récents (7 j)"], ["idle", "Inactifs (+30 j)"], ["wait", "Non activés"], ["nop", "Sans partie"]];
   const SORTS = [["last", "Dernière connexion"], ["created", "Création"], ["name", "Pseudo (A→Z)"], ["parties", "Nombre de parties"]];
   const fOk = u => { const q = Core.norm(FI.q || ""), now = Date.now(), last = u.last ? new Date(u.last).getTime() : 0, cr = new Date(u.created_at).getTime();
-    if (q && !Core.norm((u.pseudo || "") + " " + (u.email || "")).includes(q)) return false;
+    if (q && !Core.norm((u.pseudo || "") + " " + (u.email || "") + " " + (u.id || "")).includes(q)) return false;
     switch (FI.f) { case "new": return now - cr < 7 * 864e5; case "idle": return !last || now - last > 30 * 864e5; case "wait": return !u.confirmed; case "nop": return !(u.parties > 0); default: return true; } };
   const fList = () => { const all = FI.list || [], T = x => (x ? new Date(x).getTime() : 0) || 0, l = all.filter(fOk);
     l.sort((x, y) => FI.s === "created" ? T(y.created_at) - T(x.created_at) : FI.s === "name" ? (!x.pseudo - !y.pseudo) || String(x.pseudo || "").localeCompare(String(y.pseudo || ""), "fr") : FI.s === "parties" ? (y.parties || 0) - (x.parties || 0) : T(y.last) - T(x.last));
@@ -1327,6 +1327,31 @@
     if (/^#\/admin\/moi/.test(location.hash)) return moiPage();
     if (/^#\/admin\/fiche\//.test(location.hash)) return h.replace('<button class="btn" data-x="favatar">', '<button class="btn" data-x="fglo">⭐ Modifier la gloire (rang)</button><button class="btn" data-x="favatar">');
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/moi"><i>🧪</i><span>Mon compte — mode test<small>Changer mes propres stats, gloire, niveau</small></span><u>›</u></a>');
+    return h; }; }
+  // ---------- v2.120.2 : annuler une modification admin (réglages, statistiques, avatar), recherche par identifiant ----------
+  const UNK = "sm_adm_undo";
+  const unRd = () => { try { const l = JSON.parse(localStorage.getItem(UNK)); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  const unWr = l => { try { while (l.length > 30) l.shift(); localStorage.setItem(UNK, JSON.stringify(l)); } catch (e) { try { localStorage.setItem(UNK, JSON.stringify(l.slice(-5))); } catch (e2) { } } };
+  if (typeof Cloud !== "undefined" && Cloud.rest && !Cloud.__undoWrap) { Cloud.__undoWrap = 1; const r0 = Cloud.rest;
+    Cloud.rest = function (m, p, body) {
+      try { if (p === "rpc/admin_edit" && body && UUID.test(body.p_uid || "") && FI.card && FI.uid === body.p_uid && !body.__undo) { const c = FI.card, e = { t: Date.now(), uid: body.p_uid, nom: ((c.profile || {}).pseudo) || "compte", kind: body.p_kind };
+          if (body.p_kind === "entries") { const old = entriesOf(c), nw = body.p_val || {}, ch = {}; Object.keys({ ...old, ...nw }).forEach(k => { if (JSON.stringify((old[k] || {}).v) !== JSON.stringify((nw[k] || {}).v)) ch[k] = old[k] ? { v: old[k].v } : null; }); if (Object.keys(ch).length) { e.old = ch; unWr(unRd().concat([e])); } }
+          else if (body.p_kind === "stats") { e.old = (c.profile || {}).stats || {}; unWr(unRd().concat([e])); }
+          else if (body.p_kind === "avatar") { e.old = (c.profile || {}).avatar || "🎲"; unWr(unRd().concat([e])); } } } catch (er) { }
+      return r0.apply(this, arguments); }; }
+  const unSec = () => { const l = unRd().filter(x => x.uid === FI.uid).slice(-8).reverse(); if (!l.length) return "";
+    const lab = { entries: "Réglages", stats: "Statistiques", avatar: "Avatar" };
+    return `<section class="card"><h2>↩️ Annuler une modification</h2><p class="hint">Garde les anciennes valeurs de ce compte sur cet appareil (8 dernières).</p>${l.map(x => `<p>${lab[x.kind] || x.kind}${x.kind === "entries" ? " <small>(" + E(Object.keys(x.old).map(lib).join(", ").slice(0, 80)) + ")</small>" : ""} <small>· ${E(ago(new Date(x.t)))}</small><br><button class="btn" data-x="fundo" data-t="${x.t}">↩️ Remettre l’ancienne valeur</button></p>`).join("")}</section>`; };
+  onClick(async ev => {
+    const b = ev.target.closest('[data-x="fundo"]'); if (!b || !admin()) return;
+    const uid = FI.uid, c = FI.card || {}, e = unRd().find(x => String(x.t) === b.dataset.t && x.uid === uid); if (!e || !UUID.test(uid)) return;
+    try { if (!confirm("Remettre l’ancienne valeur (" + e.kind + ") pour « " + e.nom + " » ?")) return;
+      if (e.kind === "entries") { if (!c.reglages) { FI.msg = "Aucun réglage synchronisé."; redrawF(); return; } const en = { ...entriesOf(c) }; Object.keys(e.old).forEach(k => { if (e.old[k]) en[k] = { v: e.old[k].v, t: Date.now() }; else delete en[k]; }); await rpc("admin_edit", { p_kind: "entries", p_uid: uid, p_id: "", p_val: en, __undo: 1 }); }
+      else await rpc("admin_edit", { p_kind: e.kind, p_uid: uid, p_id: "", p_val: e.old, __undo: 1 });
+      unWr(unRd().filter(x => x !== e && String(x.t) !== b.dataset.t)); jrn("↩️ Modification annulée : " + e.nom); await loadCard(uid); FI.msg = "✅ Ancienne valeur rétablie."; redrawF();
+    } catch (er) { FI.msg = "❌ " + errF(er); redrawF(); } });
+  if (PAGES.admin) { const a8 = PAGES.admin; PAGES.admin = function () { let h = a8.apply(this, arguments);
+    if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.card && !FI.vue) { const u = unSec(); if (u) { const i = h.lastIndexOf('<section class="card">'); h = i < 0 ? h + u : h.slice(0, i) + u + h.slice(i); } }
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
