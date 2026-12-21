@@ -1207,7 +1207,7 @@
   // --- sélection groupée sur la liste ---
   FI.sel = new Set();
   const shown = () => (FI.list || []).filter(fOk);
-  const bulkBar = () => { const n = FI.sel.size; return `<p style="margin:10px 0 0"><button class="btn" data-x="ball" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">☑️ Tout sélectionner (${shown().length})</button> ${n ? `<button class="btn" data-x="bclr" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✖️ Aucun</button> <button class="btn main" data-x="bact" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✅ Activer la sélection (${n})</button>` : ""} <button class="btn" data-x="bcsv" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">📄 Exporter en CSV (${n || shown().length})</button></p>`; };
+  const bulkBar = () => { const n = FI.sel.size; return `<p style="margin:10px 0 0"><button class="btn" data-x="ball" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">☑️ Tout sélectionner (${shown().length})</button> ${n ? `<button class="btn" data-x="bclr" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✖️ Aucun</button> <button class="btn main" data-x="bact" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">✅ Activer la sélection (${n})</button> <button class="btn" data-x="bmail" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">📋 Copier les e-mails</button> <button class="btn danger" data-x="bban" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">🚫 Bannir la sélection</button>` : ""} <button class="btn" data-x="bcsv" style="display:inline-block;width:auto;padding:8px 13px;font-size:13px">📄 Exporter en CSV (${n || shown().length})</button></p>`; };
   const csvCell = v => { let s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const csv = () => { const l = FI.sel.size ? (FI.list || []).filter(u => FI.sel.has(u.id)) : shown(); return "\ufeff" + [["Pseudo", "E-mail", "Dernière connexion", "Parties", "Créé le", "Activé", "Banni"].map(csvCell).join(";")].concat(l.map(u => [u.pseudo || "", u.email || "", u.last || "", u.parties || 0, u.created_at || "", u.confirmed ? "oui" : "non", banned(u.id) ? "oui" : "non"].map(csvCell).join(";"))).join("\r\n"); };
   // --- confirmation forte : il faut taper un mot ---
@@ -1385,6 +1385,23 @@
     if (!admin()) return h;
     if (/^#\/admin\/sante/.test(location.hash)) return sante();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/sante"><i>🩺</i><span>Vérifier l’installation<small>Une fonction ne marche pas ? Vois ce qui manque</small></span><u>›</u></a>');
+    return h; }; }
+  // ---------- v2.120.4 : bannir / copier les e-mails de la sélection, fiche précédente / suivante ----------
+  const sortedShown = () => { const T = x => (x ? new Date(x).getTime() : 0) || 0, l = shown();
+    l.sort((x, y) => FI.s === "created" ? T(y.created_at) - T(x.created_at) : FI.s === "name" ? (!x.pseudo - !y.pseudo) || String(x.pseudo || "").localeCompare(String(y.pseudo || ""), "fr") : FI.s === "parties" ? (y.parties || 0) - (x.parties || 0) : T(y.last) - T(x.last)); return l; };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["bban", "bmail"].includes(b.dataset.x) || !admin()) return;
+    const ids = [...FI.sel].filter(i => UUID.test(i)); if (!ids.length) return;
+    try {
+      if (b.dataset.x === "bmail") { const m = (FI.list || []).filter(u => FI.sel.has(u.id) && u.email).map(u => u.email).join("; "); await navigator.clipboard.writeText(m); b.textContent = "✅ Copié"; return; }
+      const d = (prompt("Bannir " + ids.length + " compte(s) pour combien de temps ?\n1 = 24 heures\n2 = 7 jours\n3 = 30 jours\n4 = définitivement") || "").trim(), h = { 1: 24, 2: 168, 3: 720, 4: 0 }[d]; if (h === undefined) return;
+      const why = (prompt("Motif (visible dans le journal d’audit) :") || "").trim().slice(0, 100);
+      if (!sure("Bannir " + ids.length + " compte(s) " + (h ? "pour " + h / 24 + " jour(s)" : "définitivement") + " ?", "BANNIR")) return;
+      let ok = 0, ko = 0; for (const id of ids) { try { await rpc("admin_ban", { p_uid: id, p_hours: h, p_reason: why }); ok++; } catch (e) { ko++; } }
+      jrn("🚫 Bannissement groupé : " + ok); FI.sel.clear(); await loadBan(); FI.msg = "🚫 " + ok + " compte(s) banni(s)" + (ko ? " · " + ko + " refusé(s) (comptes administrateurs protégés ou erreur)" : "") + "."; FI.list = null; loadList();
+    } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); } });
+  if (PAGES.admin) { const a10 = PAGES.admin; PAGES.admin = function () { let h = a10.apply(this, arguments);
+    if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.list && !FI.vue) { const l = sortedShown(), i = l.findIndex(u => u.id === FI.uid);
+      if (i >= 0 && l.length > 1) { const pv = l[(i - 1 + l.length) % l.length], nx = l[(i + 1) % l.length], nav = `<p style="display:flex;justify-content:space-between;gap:8px;margin:6px 16px"><a href="#/admin/fiche/${E(pv.id)}">← ${E(pv.pseudo || "(sans pseudo)")}</a><small>${i + 1}/${l.length}</small><a href="#/admin/fiche/${E(nx.id)}">${E(nx.pseudo || "(sans pseudo)")} →</a></p>`; h = h.replace(/(<a class="back"[^>]*>[^<]*<\/a>)/, "$1" + nav); } }
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
