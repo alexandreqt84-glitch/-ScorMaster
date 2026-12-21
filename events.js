@@ -1111,6 +1111,7 @@
   const cfgClean = c => { const o = { over: {}, custom: [] }; c = c || {};
     Object.entries(c.over || {}).slice(0, 40).forEach(([id, v]) => { if (!/^\w{1,20}$/.test(id) || !v) return; const x = { off: !!v.off }; if (okMD(v.start) && okMD(v.end) && v.start <= v.end) { x.start = v.start; x.end = v.end; } o.over[id] = x; });
     (c.custom || []).slice(0, 10).forEach(v => { if (!v || !okMD(v.start) || !okMD(v.end) || v.start > v.end) return; const nom = String(v.nom || "").trim().slice(0, 40); if (!nom) return; o.custom.push({ nom, emoji: String(v.emoji || "🎉").slice(0, 8), start: v.start, end: v.end, desc: String(v.desc || "").slice(0, 200), reward: String(v.reward || nom).slice(0, 60) }); });
+    if (c.annonce && typeof c.annonce.txt === "string" && c.annonce.txt.trim()) { const u = Number(c.annonce.until); o.annonce = { txt: c.annonce.txt.trim().replace(/[<>]/g, "").slice(0, 200), until: Number.isFinite(u) && u > 0 ? Math.floor(u) : 0 }; }
     return o; };
   let CF = (() => { try { return cfgClean(JSON.parse(localStorage.getItem(CFGK))); } catch (e) { return cfgClean({}); } })();
   const appliquerCfg = () => {
@@ -1120,7 +1121,7 @@
   };
   appliquerCfg(); { const c = EV.find(e => md(NOW()) >= e[3] && md(NOW()) <= e[4]); if (!c) chip.textContent = "🏆 Événement"; }
   onClick(ev => { const b = ev.target.closest('[data-x="cclaim"]'); if (!b) return; const c = CF.custom[Number(b.dataset.i)]; if (!c || !(md(NOW()) >= c.start && md(NOW()) <= c.end)) return; win(c.reward + " " + NOW().getFullYear()); show("bonus"); });
-  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); } } catch (e) { } }
+  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); showAnn(); } } catch (e) { } }
   setTimeout(chargerCfg, 800);
   // --- état des pages admin ---
   const ST = { dg: null, au: null, db: null, ec: null, msg: "", busy: false };
@@ -1170,7 +1171,7 @@
         const lire = () => { c.over = {}; [...EV, ...BONUS.slice(0, NB0)].forEach(e => { const on = document.getElementById("ec_" + e[0] + "_on"); if (!on) return; const s = mmdd(v("ec_" + e[0] + "_s")), f = mmdd(v("ec_" + e[0] + "_e")); const o = { off: !on.checked }; if (s && f && s <= f) { o.start = s; o.end = f; } if (o.off || o.start) c.over[e[0]] = o; }); };
         if (x === "ecadd") { lire(); const s = mmdd(v("ecs")), f = mmdd(v("ecf")), nom = v("ecn"); if (!nom || !s || !f || s > f) { ST.msg = "⚠️ Nom, début et fin requis (début avant fin, dans la même année)."; redrawAdm(); return; } if (c.custom.length >= 10) return; c.custom.push({ nom, emoji: v("ece") || "🎉", start: s, end: f, desc: v("ecd"), reward: v("ecr") || nom }); ST.msg = ""; redrawAdm(); }
         if (x === "ecdel") { lire(); c.custom.splice(Number(b.dataset.i), 1); redrawAdm(); }
-        if (x === "ecraz") { if (!confirm("Revenir aux dates d’origine et supprimer les événements personnalisés (après publication) ?")) return; ST.ec = { over: {}, custom: [] }; redrawAdm(); }
+        if (x === "ecraz") { if (!confirm("Revenir aux dates d’origine et supprimer les événements personnalisés (après publication) ?")) return; ST.ec = { over: {}, custom: [], annonce: CF.annonce }; redrawAdm(); }
         if (x === "ecpub") { lire(); const clean = cfgClean(c); if (!confirm("Publier ces réglages pour tous les joueurs ?")) return; await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); ST.ec = JSON.parse(JSON.stringify(CF)); ST.msg = "✅ Publié. Les joueurs le verront à leur prochaine ouverture."; jrn("🗓️ Réglages d’événements publiés"); redrawAdm(); }
       }
     } catch (e) { ST.busy = false; ST.msg = "❌ " + errA(e); redrawAdm(); }
@@ -1447,6 +1448,32 @@
     if (!admin()) return h;
     if (/^#\/admin\/sauve/.test(location.hash)) return svPage();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/sauve"><i>💾</i><span>Sauvegarde admin<small>Suivis et notes : copier / restaurer</small></span><u>›</u></a>');
+    return h; }; }
+  // ---------- v2.120.8 : annonce pour tous les joueurs (bandeau publié depuis le mode admin, sans SQL supplémentaire) ----------
+  function annId(a) { let h = 0; const s = String(a.txt) + "|" + String(a.until || 0); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return "a" + h.toString(36); }
+  function showAnn() { try { const old = document.getElementById("evann"); if (old) old.remove(); const a = CF && CF.annonce; if (!a || !a.txt || (a.until && a.until < Date.now())) return;
+      let seen = ""; try { seen = localStorage.getItem("sm_ann_seen") || ""; } catch (e) { } if (seen === annId(a)) return;
+      const d = document.createElement("div"); d.id = "evann"; d.setAttribute("role", "status"); d.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;padding:12px 44px 12px 14px;border-radius:14px;background:#4f46e5;color:#fff;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+      d.textContent = "📢 " + a.txt; const x = document.createElement("button"); x.textContent = "✕"; x.setAttribute("aria-label", "Fermer"); x.style.cssText = "position:absolute;right:6px;top:6px;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:16px";
+      x.onclick = () => { try { localStorage.setItem("sm_ann_seen", annId(a)); } catch (e) { } d.remove(); }; d.appendChild(x); document.body.appendChild(d); } catch (e) { } }
+  setTimeout(showAnn, 300);
+  const AN = { msg: "" };
+  const annPage = () => { const a = CF.annonce;
+    return backA + `<section class="card"><h1>📢 Annonce pour tous</h1><p class="hint">Un bandeau s’affiche en haut de l’appli chez tous les joueurs, à leur prochaine ouverture. Chacun peut le fermer. Pas de SQL en plus : tout passe par les réglages d’événements.</p>${AN.msg ? `<p>${E(AN.msg)}</p>` : ""}
+      ${a && a.txt ? `<p>En ligne : <b>${E(a.txt)}</b><br><small>${a.until ? "jusqu’au " + E(dt(a.until)) : "sans date de fin"}</small></p><button class="btn danger" data-x="anoff">🗑️ Retirer l’annonce</button>` : '<p class="hint">Aucune annonce en ligne.</p>'}
+      <h2>Nouvelle annonce</h2><textarea id="evant" rows="3" maxlength="200" placeholder="Ex : Maintenance ce soir à 22 h, sauvegardez vos parties."></textarea>
+      <label class="admlab">Durée <select id="evand"><option value="1">1 jour</option><option value="7" selected>7 jours</option><option value="30">30 jours</option><option value="0">Jusqu’à ce que je la retire</option></select></label><button class="btn main" data-x="anon">📢 Publier</button></section>`; };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["anon", "anoff"].includes(b.dataset.x) || !admin()) return;
+    try { let next; if (b.dataset.x === "anoff") { if (!confirm("Retirer l’annonce pour tous les joueurs ?")) return; next = { ...CF }; delete next.annonce; }
+      else { const t = ((document.getElementById("evant") || {}).value || "").trim().replace(/\s+/g, " ").slice(0, 200), j = Number((document.getElementById("evand") || {}).value);
+        if (!t) { AN.msg = "⚠️ Écris le texte de l’annonce."; redrawAdm(); return; } if (!sure("Publier cette annonce à TOUS les joueurs ?\n« " + t + " »", "ANNONCE")) return; next = { ...CF, annonce: { txt: t, until: j > 0 ? Date.now() + j * 864e5 : 0 } }; }
+      const clean = cfgClean(next); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { } ST.ec = null;
+      AN.msg = b.dataset.x === "anoff" ? "✅ Annonce retirée." : "✅ Annonce publiée."; jrn("📢 " + AN.msg.slice(2)); showAnn(); redrawAdm();
+    } catch (e) { AN.msg = "❌ " + errA(e); redrawAdm(); } });
+  if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/annonce/.test(location.hash)) return annPage();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/annonce"><i>📢</i><span>Annonce pour tous<small>Un bandeau visible par tous les joueurs</small></span><u>›</u></a>');
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
