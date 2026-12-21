@@ -1429,6 +1429,25 @@
     if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.card && !FI.vue) { const sec = `<section class="card"><h2>📝 Note privée</h2><textarea id="evnote" rows="3" maxlength="1000" placeholder="Ex : prévenu le 12/12, doublon de tel compte…">${E(noteOf(FI.uid))}</textarea><button class="btn" data-x="fnote">💾 Enregistrer la note</button><p class="hint">Visible seulement sur cet appareil, jamais envoyée à la personne ni au serveur.</p></section>`;
       const i = h.indexOf('<section class="card"><h2>🧾 Profil public</h2>') >= 0 ? h.indexOf('<section class="card"><h2>🧾 Profil public</h2>') : h.indexOf('<section class="card"><h2>🚫 Sanction</h2>'); h = i < 0 ? h : h.slice(0, i) + sec + h.slice(i); }
     return h; }; }
+  // ---------- v2.120.7 : sauvegarde / transfert des données admin locales (suivis, notes) ----------
+  const SV = { msg: "" };
+  const svData = () => ({ v: 1, pins: [...pinsGet()], notes: notesGet() });
+  const svPage = () => backA + `<section class="card"><h1>💾 Sauvegarde admin</h1><p class="hint">Tes comptes suivis ⭐ et tes notes 📝 sont gardés sur cet appareil. Copie-les ici pour les mettre sur un autre appareil ou les garder en sécurité.</p>${SV.msg ? `<p>${E(SV.msg)}</p>` : ""}
+    <p>${pinsGet().size} compte(s) suivi(s) · ${Object.keys(notesGet()).length} note(s)</p><button class="btn main" data-x="svcopy">📋 Copier ma sauvegarde</button>
+    <h2>Restaurer</h2><textarea id="evsv" rows="5" placeholder="Colle ici une sauvegarde copiée plus tôt"></textarea><button class="btn" data-x="svload">⬇️ Fusionner avec cet appareil</button><p class="hint">La fusion ajoute les suivis et les notes manquants ; en cas de note sur le même compte, celle collée remplace l’actuelle.</p></section>`;
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["svcopy", "svload"].includes(b.dataset.x) || !admin()) return;
+    try { if (b.dataset.x === "svcopy") { await navigator.clipboard.writeText(JSON.stringify(svData())); b.textContent = "✅ Copié"; return; }
+      let d; try { d = JSON.parse((document.getElementById("evsv") || {}).value || ""); } catch (e) { SV.msg = "❌ Ce texte n’est pas une sauvegarde valide."; redrawAdm(); return; }
+      if (!d || d.v !== 1) { SV.msg = "❌ Sauvegarde non reconnue."; redrawAdm(); return; }
+      const s = pinsGet(); (Array.isArray(d.pins) ? d.pins : []).forEach(x => { if (UUID.test(x)) s.add(x); }); pinsSet(s);
+      let n = 0; Object.entries(d.notes && typeof d.notes === "object" ? d.notes : {}).forEach(([k, t]) => { if (UUID.test(k) && typeof t === "string") { noteSave(k, t); n++; } });
+      jrn("💾 Sauvegarde admin fusionnée"); SV.msg = "✅ Fusionné : " + s.size + " suivi(s), " + n + " note(s) reçue(s)."; redrawAdm();
+    } catch (e) { SV.msg = "❌ " + String((e && e.message) || e).slice(0, 100); redrawAdm(); } });
+  if (PAGES.admin) { const a13 = PAGES.admin; PAGES.admin = function () { let h = a13.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/sauve/.test(location.hash)) return svPage();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/sauve"><i>💾</i><span>Sauvegarde admin<small>Suivis et notes : copier / restaurer</small></span><u>›</u></a>');
+    return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
