@@ -966,7 +966,7 @@
   });
   // ---------- Admin : fiches des comptes (infos, profil, parties, modification) ----------
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const FI = { list: null, card: null, uid: "", msg: "", edit: null, busy: false, q: "", f: "all", s: "last" };
+  const FI = { audit: [], list: null, card: null, uid: "", msg: "", edit: null, busy: false, q: "", f: "all", s: "last" };
   const G = "language plpgsql security definer set search_path = public, auth, extensions as $$";
   const PROT = "  if p_uid = auth.uid() or exists (select 1 from public.admins where user_id = p_uid) then raise exception 'Compte protégé.' using errcode = '42501'; end if;";
   const CHK = "  if not public.is_admin() then raise exception 'Réservé à l''administrateur.' using errcode = '42501'; end if;";
@@ -999,7 +999,7 @@
   const dt = s => { try { return s ? new Date(s).toLocaleString("fr-FR") : "—"; } catch (e) { return "—"; } };
   const redrawF = () => { if (/^#\/admin\/fiche/.test(location.hash)) document.getElementById("root").innerHTML = PAGES.admin(); };
   async function loadList() { FI.busy = true; FI.msg = ""; try { FI.list = await rpc("admin_users"); } catch (e) { FI.list = []; FI.msg = errF(e); } FI.busy = false; redrawF(); }
-  async function loadCard(uid) { FI.busy = true; FI.msg = ""; try { FI.card = await rpc("admin_user_card", { p_uid: uid }); FI.uid = uid; } catch (e) { FI.card = null; FI.msg = errF(e); } FI.busy = false; redrawF(); }
+  async function loadCard(uid) { FI.busy = true; FI.msg = ""; try { FI.card = await rpc("admin_user_card", { p_uid: uid }); FI.uid = uid; try { FI.audit = ((await rpc("admin_audit_list", { p_limit: 200 })) || []).filter(x => x.target === uid); } catch (e2) { FI.audit = []; } } catch (e) { FI.card = null; FI.msg = errF(e); } FI.busy = false; redrawF(); }
   const instBox = () => `<details class="evdet"><summary>🛠️ SQL des fiches (à installer une seule fois)</summary><p class="hint">Si cette page affiche bien des comptes, le SQL est déjà installé : tu n’as rien à faire. Sinon : copie, puis Supabase › SQL Editor › colle › Run.</p><textarea class="admta" rows="8" readonly>${E(SQLF)}</textarea><button class="btn main" data-x="copysqlf">📋 Copier le SQL</button><p class="hint">Supabase › SQL Editor › colle › Run. Réservé aux administrateurs.</p></details>`;
   // ----- v2.119.2 : liste des comptes avec recherche conservée, filtres, tri et dates relatives -----
   const ago = d => { const t = d ? new Date(d).getTime() : NaN; if (isNaN(t)) return "jamais"; const j = (Date.now() - t) / 864e5; return j < 1 / 24 ? "à l’instant" : j < 1 ? "il y a " + Math.floor(j * 24) + " h" : j < 60 ? "il y a " + Math.floor(j) + " j" : "il y a " + Math.floor(j / 30) + " mois"; };
@@ -1035,6 +1035,8 @@
   const putEntry = (uid, c, key, v) => { const en = { ...entriesOf(c) }; en[key] = { v, t: Date.now() }; return rpc("admin_edit", { p_kind: "entries", p_uid: uid, p_id: "", p_val: en }); };
   const pdesc = d => { d = d || {}; let sc = ""; try { const t = Core.totals(d); sc = (d.joueurs || []).map((n, i) => E(n) + " : " + t[i]).join(" · "); } catch (e) { sc = (d.joueurs || []).map(E).join(", "); }
     return `<p>${d.fini ? "✅ Terminée" : "⏳ En cours"} · ${(d.manches || []).length} manche(s)${d.date ? " · " + E(dt(d.date)) : ""}</p><p>${sc || "Aucun joueur"}</p>`; };
+  const ACT = { set_password: "🔑 Mot de passe réinitialisé", set_email: "✉️ E-mail modifié", edit_avatar: "😀 Avatar modifié", edit_stats: "📊 Statistiques modifiées", edit_entries: "⚙️ Réglages modifiés", edit_partie: "🎲 Partie modifiée" };
+  const histo = () => (FI.audit || []).length ? (FI.audit || []).slice(0, 15).map(x => `<p>${E(ACT[x.action] || x.action)}${x.detail ? " <small>(" + E(x.detail) + ")</small>" : ""}<br><small>${E(dt(x.at))} · ${E(ago(x.at))}</small></p>`).join("") : "<p class='hint'>Aucune action d’administrateur enregistrée sur ce compte.</p>";
   const fichePage = uid => { if (!UUID.test(uid)) return fichesPage(); const c = FI.card;
     if ((!c || FI.uid !== uid) && !FI.busy) { FI.card = null; setTimeout(() => loadCard(uid)); }
     const back = '<a class="back" href="#/admin/fiches">← Fiches des comptes</a>';
@@ -1056,7 +1058,7 @@
         ${det("Voir les statistiques brutes", st)}<button class="btn" data-x="fedit" data-k="stats">🛠️ Modifier les statistiques (avancé)</button>
         <p class="hint">Les statistiques sont recalculées par l’appli de la personne : une modification ici peut être remplacée à sa prochaine connexion. Pour un changement durable, utilise plutôt « Réglages synchronisés ».</p></section>
       <section class="card"><h2>⚙️ Réglages synchronisés (${Object.keys(en).length})</h2><p class="hint">Ce que la personne a enregistré dans son compte (profil, options, boutique…). Un changement fait ici est repris sur son appareil à sa prochaine ouverture de l’appli.</p>${rows || "<p>Aucun réglage enregistré.</p>"}</section>
-      <section class="card"><h2>🎲 Parties en ligne (${c.nb || 0})</h2>${(c.parties || []).map((q, i) => `<details class="evdet"><summary><b>${E((q.data || {}).jeu || "Partie")}</b> <small>— ${E(dt(q.updated_at))}</small></summary>${pdesc(q.data)}${det("Voir le détail", q.data)}<button class="btn" data-x="fedit" data-k="partie" data-i="${i}">✏️ Modifier cette partie</button><button class="btn danger" data-x="fdelp" data-i="${i}">🗑️ Supprimer cette partie</button></details>`).join("") || "<p>Aucune.</p>"}${(c.nb || 0) > 50 ? '<p class="hint">Les 50 plus récentes sont affichées.</p>' : ""}</section><section class="card">${instBox()}</section>`; };
+      <section class="card"><h2>🎲 Parties en ligne (${c.nb || 0})</h2>${(c.parties || []).map((q, i) => `<details class="evdet"><summary><b>${E((q.data || {}).jeu || "Partie")}</b> <small>— ${E(dt(q.updated_at))}</small></summary>${pdesc(q.data)}${det("Voir le détail", q.data)}<button class="btn" data-x="fedit" data-k="partie" data-i="${i}">✏️ Modifier cette partie</button><button class="btn danger" data-x="fdelp" data-i="${i}">🗑️ Supprimer cette partie</button></details>`).join("") || "<p>Aucune.</p>"}${(c.nb || 0) > 50 ? '<p class="hint">Les 50 plus récentes sont affichées.</p>' : ""}</section><section class="card"><h2>🧾 Historique des actions admin</h2>${histo()}</section><section class="card">${instBox()}</section>`; };
   const fUp = () => { const l = document.getElementById("evflist"), bar = document.getElementById("evfbar"); if (l) l.innerHTML = fList(); if (bar) bar.innerHTML = fiBar(); };
   document.addEventListener("input", ev => { if (ev.target.id === "evfq") { FI.q = ev.target.value; fUp(); } });
   document.addEventListener("change", ev => { if (ev.target.id === "evfs") { FI.s = ev.target.value; fUp(); } });
