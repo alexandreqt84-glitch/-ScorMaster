@@ -1334,24 +1334,57 @@
   const unWr = l => { try { while (l.length > 30) l.shift(); localStorage.setItem(UNK, JSON.stringify(l)); } catch (e) { try { localStorage.setItem(UNK, JSON.stringify(l.slice(-5))); } catch (e2) { } } };
   if (typeof Cloud !== "undefined" && Cloud.rest && !Cloud.__undoWrap) { Cloud.__undoWrap = 1; const r0 = Cloud.rest;
     Cloud.rest = function (m, p, body) {
-      try { if (p === "rpc/admin_edit" && body && UUID.test(body.p_uid || "") && FI.card && FI.uid === body.p_uid && !body.__undo) { const c = FI.card, e = { t: Date.now(), uid: body.p_uid, nom: ((c.profile || {}).pseudo) || "compte", kind: body.p_kind };
+      try { if (p === "rpc/admin_edit" && body && UUID.test(body.p_uid || "") && FI.card && FI.uid === body.p_uid && !body.__undo) { const c = FI.card, e = { t: Date.now(), id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), uid: body.p_uid, nom: ((c.profile || {}).pseudo) || "compte", kind: body.p_kind };
           if (body.p_kind === "entries") { const old = entriesOf(c), nw = body.p_val || {}, ch = {}; Object.keys({ ...old, ...nw }).forEach(k => { if (JSON.stringify((old[k] || {}).v) !== JSON.stringify((nw[k] || {}).v)) ch[k] = old[k] ? { v: old[k].v } : null; }); if (Object.keys(ch).length) { e.old = ch; unWr(unRd().concat([e])); } }
           else if (body.p_kind === "stats") { e.old = (c.profile || {}).stats || {}; unWr(unRd().concat([e])); }
           else if (body.p_kind === "avatar") { e.old = (c.profile || {}).avatar || "🎲"; unWr(unRd().concat([e])); } } } catch (er) { }
       return r0.apply(this, arguments); }; }
   const unSec = () => { const l = unRd().filter(x => x.uid === FI.uid).slice(-8).reverse(); if (!l.length) return "";
     const lab = { entries: "Réglages", stats: "Statistiques", avatar: "Avatar" };
-    return `<section class="card"><h2>↩️ Annuler une modification</h2><p class="hint">Garde les anciennes valeurs de ce compte sur cet appareil (8 dernières).</p>${l.map(x => `<p>${lab[x.kind] || x.kind}${x.kind === "entries" ? " <small>(" + E(Object.keys(x.old).map(lib).join(", ").slice(0, 80)) + ")</small>" : ""} <small>· ${E(ago(new Date(x.t)))}</small><br><button class="btn" data-x="fundo" data-t="${x.t}">↩️ Remettre l’ancienne valeur</button></p>`).join("")}</section>`; };
+    return `<section class="card"><h2>↩️ Annuler une modification</h2><p class="hint">Garde les anciennes valeurs de ce compte sur cet appareil (8 dernières).</p>${l.map(x => `<p>${lab[x.kind] || x.kind}${x.kind === "entries" ? " <small>(" + E(Object.keys(x.old).map(lib).join(", ").slice(0, 80)) + ")</small>" : ""} <small>· ${E(ago(new Date(x.t)))}</small><br><button class="btn" data-x="fundo" data-t="${E(String(x.id || x.t))}">↩️ Remettre l’ancienne valeur</button></p>`).join("")}</section>`; };
   onClick(async ev => {
     const b = ev.target.closest('[data-x="fundo"]'); if (!b || !admin()) return;
-    const uid = FI.uid, c = FI.card || {}, e = unRd().find(x => String(x.t) === b.dataset.t && x.uid === uid); if (!e || !UUID.test(uid)) return;
+    const uid = FI.uid, c = FI.card || {}, e = unRd().find(x => String(x.id || x.t) === b.dataset.t && x.uid === uid); if (!e || !UUID.test(uid)) return;
     try { if (!confirm("Remettre l’ancienne valeur (" + e.kind + ") pour « " + e.nom + " » ?")) return;
       if (e.kind === "entries") { if (!c.reglages) { FI.msg = "Aucun réglage synchronisé."; redrawF(); return; } const en = { ...entriesOf(c) }; Object.keys(e.old).forEach(k => { if (e.old[k]) en[k] = { v: e.old[k].v, t: Date.now() }; else delete en[k]; }); await rpc("admin_edit", { p_kind: "entries", p_uid: uid, p_id: "", p_val: en, __undo: 1 }); }
       else await rpc("admin_edit", { p_kind: e.kind, p_uid: uid, p_id: "", p_val: e.old, __undo: 1 });
-      unWr(unRd().filter(x => x !== e && String(x.t) !== b.dataset.t)); jrn("↩️ Modification annulée : " + e.nom); await loadCard(uid); FI.msg = "✅ Ancienne valeur rétablie."; redrawF();
+      unWr(unRd().filter(x => String(x.id || x.t) !== b.dataset.t)); jrn("↩️ Modification annulée : " + e.nom); await loadCard(uid); FI.msg = "✅ Ancienne valeur rétablie."; redrawF();
     } catch (er) { FI.msg = "❌ " + errF(er); redrawF(); } });
   if (PAGES.admin) { const a8 = PAGES.admin; PAGES.admin = function () { let h = a8.apply(this, arguments);
     if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.card && !FI.vue) { const u = unSec(); if (u) { const i = h.lastIndexOf('<section class="card">'); h = i < 0 ? h + u : h.slice(0, i) + u + h.slice(i); } }
+    return h; }; }
+  // ---------- v2.120.3 : vérification de l'installation (quelles fonctions Supabase manquent) ----------
+  const SANTE = { res: null, busy: false };
+  const PROBES = [
+    ["admin_users", {}, "Liste des comptes", "F"], ["admin_user_card", { p_uid: "x" }, "Fiche d’un compte", "F"], ["admin_set_password", { p_uid: "x", p_pw: "x" }, "Nouveau mot de passe", "F"], ["admin_set_email", { p_uid: "x", p_email: "x" }, "Changer l’e-mail", "F"], ["admin_edit", { p_kind: "x", p_uid: "x", p_id: "", p_val: {} }, "Modifier profil, réglages, parties", "F"],
+    ["admin_dashboard", {}, "Tableau de bord", "V"], ["admin_audit_list", { p_limit: 1 }, "Journal d’audit", "V"], ["admin_set_event_config", { p_data: null }, "Réglage des événements", "V"],
+    ["admin_pending_accounts", {}, "Comptes non activés", "A"], ["admin_confirm_accounts_x", null, "", ""],
+    ["admin_banned", {}, "Liste des bannis", "B"], ["admin_ban", { p_uid: "x", p_hours: 1, p_reason: "" }, "Bannir un compte", "B"], ["admin_unban", { p_uid: "x" }, "Lever un bannissement", "B"], ["admin_activate_users", { p_uids: ["x"] }, "Activer la sélection", "B"]
+  ].filter(p => p[1] !== null);
+  const GRP = { F: ["supabase-admin-distance.sql (fiches)", () => SQLF], V: ["supabase-admin-distance.sql (tableau de bord, audit)", () => SQLV2], A: ["supabase-admin-distance.sql (comptes)", () => SQLAUTO], B: ["supabase-admin-securite.sql", () => SQLB] };
+  async function santeRun() { SANTE.busy = true; SANTE.res = null; redrawAdm(); const res = [];
+    for (const [fn, args, nom, g] of PROBES) { let st = "ok", d = "";
+      try { await Cloud.rest("POST", "rpc/" + fn, args); } catch (e) { const m = String((e && e.message) || e);
+        if (/PGRST202|42883|Could not find|404/i.test(m)) { st = "ko"; d = "absente : à installer"; }
+        else if (/42501|403|Réservé|not admin/i.test(m)) { st = "adm"; d = "ton compte n’est pas reconnu comme administrateur"; }
+        else st = "ok"; } // toute autre erreur (argument volontairement invalide) prouve que la fonction existe
+      res.push({ fn, nom, g, st, d }); }
+    let sr = "ok"; try { await Cloud.rest("GET", "signalements?select=id&limit=1"); } catch (e) { sr = /42P01|does not exist/i.test(String(e.message)) ? "ko" : "adm"; }
+    res.push({ fn: "signalements", nom: "Table des signalements", g: "", st: sr, d: sr === "ko" ? "absente (voir supabase.sql)" : sr === "adm" ? "accès refusé" : "" });
+    SANTE.res = res; SANTE.busy = false; redrawAdm(); }
+  const sante = () => { const r = SANTE.res, groups = r ? [...new Set(r.filter(x => x.st === "ko" && x.g).map(x => x.g))] : [];
+    const connecte = (() => { try { return Cloud.active && Cloud.active(); } catch (e) { return false; } })();
+    return backA + `<section class="card"><h1>🩺 Vérifier l’installation</h1><p class="hint">Teste, sans rien modifier, que chaque fonction du mode admin est bien installée dans Supabase et que ton compte est administrateur.</p>${connecte === false ? "<p>⚠️ Tu n’es pas connecté à ton compte en ligne : connecte-toi d’abord (Profil).</p>" : ""}
+      <button class="btn main" data-x="srun">${SANTE.busy ? "⏳ Test en cours…" : "▶ Lancer la vérification"}</button>
+      ${r ? `<p><b>${r.filter(x => x.st === "ok").length}/${r.length} fonctions prêtes</b></p>${r.map(x => `<p style="margin:5px 0">${x.st === "ok" ? "✅" : x.st === "ko" ? "❌" : "⚠️"} ${E(x.nom)}${x.d ? `<br><small>${E(x.d)}</small>` : ""}</p>`).join("")}
+      ${r.some(x => x.st === "adm") ? `<p>⚠️ Ton compte n’est pas administrateur côté serveur : dans Supabase › SQL Editor, ajoute ton identifiant dans la table <code>admins</code>.</p>` : ""}
+      ${groups.length ? `<h2>À installer</h2>${groups.map(g => `<p>${E(GRP[g][0])}<br><button class="btn" data-x="scopy" data-g="${g}">📋 Copier ce SQL</button></p>`).join("")}<p class="hint">Colle chaque bloc dans Supabase › SQL Editor › Run, puis relance la vérification.</p>` : (r.every(x => x.st === "ok") ? "<p>🎉 Tout est installé.</p>" : "")}` : ""}</section>`; };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["srun", "scopy"].includes(b.dataset.x) || !admin()) return;
+    try { if (b.dataset.x === "srun") { if (!SANTE.busy) await santeRun(); } else { const g = GRP[b.dataset.g]; if (g) { await navigator.clipboard.writeText(g[1]()); b.textContent = "✅ Copié"; } } } catch (e) { SANTE.busy = false; SANTE.res = null; redrawAdm(); } });
+  if (PAGES.admin) { const a9 = PAGES.admin; PAGES.admin = function () { let h = a9.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/sante/.test(location.hash)) return sante();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/sante"><i>🩺</i><span>Vérifier l’installation<small>Une fonction ne marche pas ? Vois ce qui manque</small></span><u>›</u></a>');
     return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
