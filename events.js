@@ -1184,6 +1184,52 @@
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + [["diagnostic", "🧪", "Diagnostic", "Auto-test et journal d’erreurs"], ["tbcomptes", "📈", "Comptes et activité", "Inscriptions, actifs, parties, jeux les plus joués"], ["audit", "🛡️", "Journal d’audit", "Actions sensibles des admins"], ["evconfig", "🗓️", "Réglage des événements", "Dates, activation, événements perso"]].map(x => `<a href="#/admin/${x[0]}"><i>${x[1]}</i><span>${x[2]}<small>${x[3]}</small></span><u>›</u></a>`).join(""));
     return h; }; }
   // ---------- v2.120.0 : bannissement, actions groupées, tableau de bord, signalements, sécurité, confort ----------
+  const SQLR = String.raw`-- ScoreMaster v2.122.0 : règles de sécurité Supabase (à coller UNE fois : SQL Editor > Run). Relançable sans risque.
+-- 1) Transfert de parties : une partie « récupérée » doit contenir TON pseudo (ou un surnom libre), jamais le pseudo d'un autre compte ; 60 par jour maximum.
+create or replace function public.sm_norm(t text) returns text language sql immutable as $$ select lower(regexp_replace(coalesce(t, ''), '[^A-Za-z0-9]', '', 'g')) $$;
+create or replace function public.parties_garde() returns trigger language plpgsql security definer set search_path = public as $$
+declare me text; rec text; nm text; ok boolean := false; n integer;
+begin
+  if coalesce(new.data->>'recupere', '') <> 'true' then return new; end if;
+  if tg_op = 'UPDATE' and coalesce(old.data->>'recupere', '') = 'true' then return new; end if;
+  if coalesce(public.is_admin(), false) then return new; end if;
+  select count(*) into n from public.parties where owner = new.owner and coalesce(data->>'recupere', '') = 'true' and updated_at > now() - interval '1 day';
+  if n >= 60 then raise exception 'Limite de 60 parties récupérées par jour atteinte.' using errcode = 'P0001'; end if;
+  select public.sm_norm(pseudo) into me from public.profiles where user_id = new.owner;
+  rec := public.sm_norm(new.data->>'reclame');
+  for nm in select public.sm_norm(x) from jsonb_array_elements_text(case when jsonb_typeof(new.data->'joueurs') = 'array' then new.data->'joueurs' else '[]'::jsonb end) x loop
+    if nm <> '' and (nm = me or (nm = rec and not exists (select 1 from public.profiles p where p.user_id <> new.owner and public.sm_norm(p.pseudo) = nm))) then ok := true; end if;
+  end loop;
+  if not ok then raise exception 'Récupération refusée : cette partie ne contient pas ton pseudo (ou un surnom libre).' using errcode = '42501'; end if;
+  return new;
+end $$;
+drop trigger if exists parties_garde on public.parties;
+create trigger parties_garde before insert or update on public.parties for each row execute function public.parties_garde();
+-- 2) Historique des changements de pseudo (lisible par l'admin seulement)
+create table if not exists public.pseudo_hist (id bigserial primary key, user_id uuid, ancien text, nouveau text, at timestamptz not null default now());
+alter table public.pseudo_hist enable row level security;
+revoke all on table public.pseudo_hist from anon, authenticated;
+grant select on table public.pseudo_hist to authenticated;
+drop policy if exists pseudo_hist_admin on public.pseudo_hist;
+create policy pseudo_hist_admin on public.pseudo_hist for select to authenticated using (public.is_admin());
+create or replace function public.pseudo_log() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.pseudo is distinct from new.pseudo then insert into public.pseudo_hist(user_id, ancien, nouveau) values (new.user_id, old.pseudo, new.pseudo); end if;
+  return new;
+end $$;
+drop trigger if exists pseudo_log on public.profiles;
+create trigger pseudo_log after update of pseudo on public.profiles for each row execute function public.pseudo_log();
+-- 3) Journal d'audit en lecture seule : personne ne peut le modifier ni l'effacer (pour purger : supprimer ce déclencheur d'abord)
+create or replace function public.audit_immuable() returns trigger language plpgsql as $$ begin raise exception 'Le journal d''audit est en lecture seule.'; end $$;
+do $$ begin
+  if to_regclass('public.admin_audit') is not null then
+    execute 'drop trigger if exists audit_immuable on public.admin_audit';
+    execute 'create trigger audit_immuable before update or delete on public.admin_audit for each row execute function public.audit_immuable()';
+  end if;
+end $$;
+revoke all on function public.sm_norm(text) from public;
+grant execute on function public.sm_norm(text) to authenticated;
+`;
   const SQLB = [
     "create or replace function public.admin_ban(p_uid uuid, p_hours integer, p_reason text) returns boolean " + G, "begin", CHK, PROT,
     "  update auth.users set banned_until = now() + (case when coalesce(p_hours, 0) <= 0 then 876000 else least(p_hours, 876000) end) * interval '1 hour' where id = p_uid;",
@@ -1369,9 +1415,10 @@
     ["admin_users", {}, "Liste des comptes", "F"], ["admin_user_card", { p_uid: "x" }, "Fiche d’un compte", "F"], ["admin_set_password", { p_uid: "x", p_pw: "x" }, "Nouveau mot de passe", "F"], ["admin_set_email", { p_uid: "x", p_email: "x" }, "Changer l’e-mail", "F"], ["admin_edit", { p_kind: "x", p_uid: "x", p_id: "", p_val: {} }, "Modifier profil, réglages, parties", "F"],
     ["admin_dashboard", {}, "Tableau de bord", "V"], ["admin_audit_list", { p_limit: 1 }, "Journal d’audit", "V"], ["admin_set_event_config", { p_data: null }, "Réglage des événements", "V"],
     ["admin_pending_accounts", {}, "Comptes non activés", "A"], ["admin_confirm_accounts_x", null, "", ""],
-    ["admin_banned", {}, "Liste des bannis", "B"], ["admin_ban", { p_uid: "x", p_hours: 1, p_reason: "" }, "Bannir un compte", "B"], ["admin_unban", { p_uid: "x" }, "Lever un bannissement", "B"], ["admin_activate_users", { p_uids: ["x"] }, "Activer la sélection", "B"]
+    ["admin_banned", {}, "Liste des bannis", "B"], ["admin_ban", { p_uid: "x", p_hours: 1, p_reason: "" }, "Bannir un compte", "B"], ["admin_unban", { p_uid: "x" }, "Lever un bannissement", "B"], ["admin_activate_users", { p_uids: ["x"] }, "Activer la sélection", "B"],
+    ["sm_norm", { t: "x" }, "Verrou du transfert de parties", "C"]
   ].filter(p => p[1] !== null);
-  const GRP = { F: ["supabase-admin-distance.sql (fiches)", () => SQLF], V: ["supabase-admin-distance.sql (tableau de bord, audit)", () => SQLV2], A: ["supabase-admin-distance.sql (comptes)", () => SQLAUTO], B: ["supabase-admin-securite.sql", () => SQLB] };
+  const GRP = { F: ["supabase-admin-distance.sql (fiches)", () => SQLF], V: ["supabase-admin-distance.sql (tableau de bord, audit)", () => SQLV2], A: ["supabase-admin-distance.sql (comptes)", () => SQLAUTO], B: ["supabase-admin-securite.sql", () => SQLB], C: ["supabase-admin-securite2.sql (verrou du transfert de parties)", () => SQLR] };
   async function santeRun() { SANTE.busy = true; SANTE.res = null; redrawAdm(); const res = [];
     for (const [fn, args, nom, g] of PROBES) { let st = "ok", d = "";
       try { await Cloud.rest("POST", "rpc/" + fn, args); } catch (e) { const m = String((e && e.message) || e);
@@ -1565,23 +1612,30 @@
       const n = C && C.sel ? C.sel.size : 0; if (n > 30) return toastF("🔒 Maximum 30 parties à la fois : décoche celles qui ne sont pas à toi.");
       if (claimsDuJour() + n > 60) return toastF("🔒 Limite de 60 parties récupérées par jour atteinte : reviens demain.");
       if (!confirm("Récupérer " + n + " partie(s) notées par d’autres comptes ?\nElles seront ajoutées à ton historique et à tes statistiques. Ne coche que les parties où tu as vraiment joué.")) return;
-      claimsAjoute(n); return ct.apply(this, arguments); };
+      claimsAjoute(n);
+      const sv0 = Core.save, nom = String((C && C.name) || Cloud.pseudo() || "").slice(0, 30); let refus = 0;
+      Core.save = async function (p) { if (p && p.recupere && !p.reclame) p = { ...p, reclame: nom }; return sv0.call(this, p); };
+      try { return await ct.apply(this, arguments); } finally { Core.save = sv0; } };
   };
   poserGardes(); setTimeout(poserGardes, 0); setTimeout(poserGardes, 1500); addEventListener("hashchange", poserGardes);
   // ---------- v2.121.2 : simulateur de parties (mode admin, parties marquées « simulées ») ----------
-  const SIM = { run: false, stop: false, done: 0, total: 0, msg: "" };
-  const simJeux = () => [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])].filter(g => g && g.name);
+  const SIM = { wins: 0, run: false, stop: false, done: 0, total: 0, msg: "" };
+  const simJeux = () => [...(window.CAT_CARTES || []).map(g => ({ ...g, mode: "cartes" })), ...(window.CAT_AUTRES || []).map(g => ({ ...g, mode: "autres" }))].filter(g => g && g.name);
   const simPage = () => { const js = simJeux(), me = (Core.me() || {}).nom || "";
     const nSim = (Core.hist || []).filter(p => p.sim).length;
-    return backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
+    return simFill(backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
     <label>Jeu <select id="simj"><option value="">🎲 Au hasard</option><option value="all">🔁 Tous les jeux à tour de rôle</option>${js.map((g, i) => `<option value="${i}">${E((g.emoji || "") + " " + g.name)}</option>`).join("")}</select></label>
-    <label>Nombre de parties <input id="simn" type="number" min="1" max="200" value="10"></label>
+    <label>Nombre de parties <input id="simn" type="number" min="1" max="500" value="10"></label>
     <label>Adversaires (séparés par des virgules) <input id="simo" value="Bot A, Bot B"></label>
     <label>Étaler les dates <select id="simd"><option value="0">Maintenant</option><option value="7">Sur 7 jours</option><option value="30">Sur 30 jours</option></select></label>
     <label>Vitesse <select id="simv"><option value="400">Normale</option><option value="100">Rapide</option><option value="1200">Lente</option></select></label>
     <label>Je gagne environ <input id="simw" type="number" min="0" max="100" value="50"> % des parties</label>
     <p>${SIM.run ? `⏳ ${SIM.done} / ${SIM.total}…<br><progress max="${SIM.total}" value="${SIM.done}" style="width:100%"></progress><br><button class="btn danger" data-x="simstop">⏹️ Arrêter</button>` : `<button class="btn main" data-x="simgo">▶️ Lancer la boucle</button>`}</p>
-    <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p></section>`; };
+    <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p></section>`); };
+  const simPg = () => { try { const k = Core.norm((Core.me() || {}).nom || ""); return ["cartes", "autres"].reduce((t, m) => t + ((Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k) || {}).pg || 0), 0); } catch (e) { return 0; } };
+  const SIMK = "sm_sim_cfg", simCfg = () => { try { const c = JSON.parse(localStorage.getItem(SIMK)); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } };
+  const simFill = h => { const c = simCfg(); Object.entries(c).forEach(([id, val]) => { if (!/^sim[a-z]$/.test(id)) return; const q = String(val).replace(/[^\wÀ-ÿ ,.\-]/g, "");
+    h = h.replace(new RegExp('(id="' + id + '"[^>]*?)value="[^"]*"'), (m0, a) => /<select/.test(m0) ? m0 : a + 'value="' + E(q) + '"'); h = h.replace(new RegExp('(id="' + id + '"[^>]*>(?:(?!</select>)[\\s\\S])*?)<option value="' + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"'), '$1<option selected value="' + q + '"'); }); return h; };
   const simDelay = ms => new Promise(r => setTimeout(r, ms));
   onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["simgo", "simstop", "simdel"].includes(b.dataset.x) || !admin()) return;
     if (b.dataset.x === "simstop") { SIM.stop = true; return; }
@@ -1591,19 +1645,22 @@
     const me = ((Core.me() || {}).nom || "").trim(); if (!me) { SIM.msg = "❌ Définis d’abord ton pseudo."; redrawAdm(); return; }
     const js = simJeux(); if (!js.length) { SIM.msg = "❌ Catalogue de jeux introuvable."; redrawAdm(); return; }
     const v = id => (document.getElementById(id) || {}).value || "";
-    const SPR = [0, 7, 30].includes(+v("simd")) ? +v("simd") : 0, DLY = Math.max(50, Math.min(3000, +v("simv") || 400)), n = Math.max(1, Math.min(200, parseInt(v("simn"), 10) || 1)), win = Math.max(0, Math.min(100, parseInt(v("simw"), 10) || 0)) / 100;
+    const SPR = [0, 7, 30].includes(+v("simd")) ? +v("simd") : 0, DLY = Math.max(50, Math.min(3000, +v("simv") || 400)), n = Math.max(1, Math.min(500, parseInt(v("simn"), 10) || 1)), win = Math.max(0, Math.min(100, parseInt(v("simw"), 10) || 0)) / 100;
     const opp = [...new Set(v("simo").split(",").map(x => x.trim().slice(0, 20)).filter(x => x && Core.norm(x) !== Core.norm(me)))].slice(0, 5); if (!opp.length) opp.push("Bot A");
     if (n > 20 && !confirm(n + " parties vont s’ajouter à ton compte et au classement. Continuer ?")) return;
-    SIM.run = true; SIM.stop = false; SIM.done = 0; SIM.total = n; SIM.msg = ""; redrawAdm();
+    try { const c = {}; ["simj", "simn", "simo", "simd", "simv", "simw"].forEach(id => c[id] = v(id)); localStorage.setItem(SIMK, JSON.stringify(c)); } catch (e) { }
+    try { await Core.list(); } catch (e) { }
+    SIM.run = true; SIM.stop = false; SIM.done = 0; SIM.wins = 0; SIM.total = n; const pg0 = simPg(); SIM.msg = ""; redrawAdm();
     try { for (let k = 0; k < n && !SIM.stop; k++) {
       const g = v("simj") === "all" ? js[k % js.length] : v("simj") !== "" ? js[+v("simj")] : js[Math.floor(Math.random() * js.length)], names = [me, ...opp].sort(() => Math.random() - .5);
-      const p = Core.create(g, names, g.target || 0, 0, 0), rounds = 3 + Math.floor(Math.random() * 5), iw = names.indexOf(me), meWins = Math.random() < win;
-      for (let r = 0; r < rounds; r++) p.manches.push(names.map((_, i) => { const base = Math.floor(Math.random() * 20); return i !== iw ? base : (meWins !== !!g.low) ? base + 8 : Math.max(0, base - 8); }));
+      const p = Core.create(g, names, g.target || 0, 0, 0), rounds = 3 + Math.floor(Math.random() * 5), iw = names.indexOf(me), meWins = Math.random() < win, others = names.map((_, i) => i).filter(i => i !== iw), iv = meWins ? iw : others[Math.floor(Math.random() * others.length)];
+      for (let r = 0; r < rounds; r++) p.manches.push(names.map((_, i) => { const r0 = Math.floor(Math.random() * 15); return i === iv ? (g.low ? Math.floor(Math.random() * 4) : 20 + r0) : (g.low ? 8 + r0 : r0 + 2); }));
       p.fini = true; p.sim = true; p.date = new Date(Date.now() - Math.floor(Math.random() * (SPR ? SPR * 864e5 : 3e5))).toISOString();
       if (!(await Core.save(p))) { SIM.msg = "❌ Stockage plein, boucle arrêtée."; break; }
-      SIM.done++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
+      SIM.done++; if (meWins) SIM.wins++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
     } catch (e) { SIM.msg = "❌ " + String((e && e.message) || e).slice(0, 100); }
-    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s)" + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
+    try { if (typeof Cloud !== "undefined") Cloud.pushProfile(); } catch (e) { }
+    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s) : " + SIM.wins + " victoire(s), " + (SIM.done - SIM.wins) + " défaite(s). Gloire : " + pg0 + " → " + simPg() + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
   if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
     if (!admin()) return h;
     if (/^#\/admin\/simu/.test(location.hash)) return simPage();
