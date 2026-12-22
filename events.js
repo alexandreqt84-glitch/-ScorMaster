@@ -1623,7 +1623,7 @@ grant execute on function public.sm_norm(text) to authenticated;
   const simJeux = () => [...(window.CAT_CARTES || []).map(g => ({ ...g, mode: "cartes" })), ...(window.CAT_AUTRES || []).map(g => ({ ...g, mode: "autres" }))].filter(g => g && g.name);
   const simPage = () => { const js = simJeux(), me = (Core.me() || {}).nom || "";
     const nSim = (Core.hist || []).filter(p => p.sim).length;
-    return simFill(backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
+    return simFill(backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${simOv() ? `<p style="color:#d9534f"><b>⚠️ Statistiques forcées (mode test) actives</b> : elles bloquent le comptage réel. Elles seront désactivées au lancement (ou va dans « Mon compte — mode test » → Remettre à zéro).</p>` : ""}${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
     <label>Jeu <select id="simj"><option value="">🎲 Au hasard</option><option value="all">🔁 Tous les jeux à tour de rôle</option>${js.map((g, i) => `<option value="${i}">${E((g.emoji || "") + " " + g.name)}</option>`).join("")}</select></label>
     <label>Nombre de parties <input id="simn" type="number" min="1" max="500" value="10"></label>
     <label>Adversaires (séparés par des virgules) <input id="simo" value="Bot A, Bot B"></label>
@@ -1632,7 +1632,8 @@ grant execute on function public.sm_norm(text) to authenticated;
     <label>Je gagne environ <input id="simw" type="number" min="0" max="100" value="50"> % des parties</label>
     <p>${SIM.run ? `⏳ ${SIM.done} / ${SIM.total}…<br><progress max="${SIM.total}" value="${SIM.done}" style="width:100%"></progress><br><button class="btn danger" data-x="simstop">⏹️ Arrêter</button>` : `<button class="btn main" data-x="simgo">▶️ Lancer la boucle</button>`}</p>
     <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p></section>`); };
-  const simPg = () => { try { const k = Core.norm((Core.me() || {}).nom || ""); return ["cartes", "autres"].reduce((t, m) => t + ((Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k) || {}).pg || 0), 0); } catch (e) { return 0; } };
+  const simOv = () => { const o = getOv(); return !!(o.cartes || o.autres || Number.isFinite(o.lvl)); };
+  const simPg = () => { Core.__nostat = true; try { const k = Core.norm((Core.me() || {}).nom || ""); return ["cartes", "autres"].reduce((t, m) => t + ((Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k) || {}).pg || 0), 0); } catch (e) { return 0; } finally { Core.__nostat = false; } };
   const SIMK = "sm_sim_cfg", simCfg = () => { try { const c = JSON.parse(localStorage.getItem(SIMK)); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } };
   const simFill = h => { const c = simCfg(); Object.entries(c).forEach(([id, val]) => { if (!/^sim[a-z]$/.test(id)) return; const q = String(val).replace(/[^\wÀ-ÿ ,.\-]/g, "");
     h = h.replace(new RegExp('(id="' + id + '"[^>]*?)value="[^"]*"'), (m0, a) => /<select/.test(m0) ? m0 : a + 'value="' + E(q) + '"'); h = h.replace(new RegExp('(id="' + id + '"[^>]*>(?:(?!</select>)[\\s\\S])*?)<option value="' + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"'), '$1<option selected value="' + q + '"'); }); return h; };
@@ -1649,6 +1650,7 @@ grant execute on function public.sm_norm(text) to authenticated;
     const opp = [...new Set(v("simo").split(",").map(x => x.trim().slice(0, 20)).filter(x => x && Core.norm(x) !== Core.norm(me)))].slice(0, 5); if (!opp.length) opp.push("Bot A");
     if (n > 20 && !confirm(n + " parties vont s’ajouter à ton compte et au classement. Continuer ?")) return;
     try { const c = {}; ["simj", "simn", "simo", "simd", "simv", "simw"].forEach(id => c[id] = v(id)); localStorage.setItem(SIMK, JSON.stringify(c)); } catch (e) { }
+    if (simOv()) { if (!confirm("Des statistiques forcées (mode test) bloquent le comptage réel de tes parties.\n\nLes désactiver pour que les parties simulées comptent ?")) return; Core.set("adm.ov", {}); jrn("🤖 Simulateur : statistiques forcées désactivées"); }
     try { await Core.list(); } catch (e) { }
     SIM.run = true; SIM.stop = false; SIM.done = 0; SIM.wins = 0; SIM.total = n; const pg0 = simPg(); SIM.msg = ""; redrawAdm();
     try { for (let k = 0; k < n && !SIM.stop; k++) {
@@ -1659,8 +1661,8 @@ grant execute on function public.sm_norm(text) to authenticated;
       if (!(await Core.save(p))) { SIM.msg = "❌ Stockage plein, boucle arrêtée."; break; }
       SIM.done++; if (meWins) SIM.wins++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
     } catch (e) { SIM.msg = "❌ " + String((e && e.message) || e).slice(0, 100); }
-    try { if (typeof Cloud !== "undefined") Cloud.pushProfile(); } catch (e) { }
-    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s) : " + SIM.wins + " victoire(s), " + (SIM.done - SIM.wins) + " défaite(s). Gloire : " + pg0 + " → " + simPg() + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
+    try { if (typeof Cloud !== "undefined") await Cloud.pushProfile(true); } catch (e) { }
+    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s) : " + SIM.wins + " victoire(s), " + (SIM.done - SIM.wins) + " défaite(s). Gloire réelle : " + pg0 + " → " + simPg() + " · " + ((Core.hist || []).filter(p => p.sim && p.fini).length) + " partie(s) simulée(s) comptées" + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
   if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
     if (!admin()) return h;
     if (/^#\/admin\/simu/.test(location.hash)) return simPage();
