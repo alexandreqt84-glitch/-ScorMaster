@@ -1462,11 +1462,12 @@
   const RCK = "sm_adm_recent";
   const rcGet = () => { try { const l = JSON.parse(localStorage.getItem(RCK)); return Array.isArray(l) ? l.filter(x => /^[a-z0-9]{2,20}$/i.test(x)).slice(0, 4) : []; } catch (e) { return []; } };
   window.addEventListener("hashchange", () => { try { const m = location.hash.match(/^#\/admin\/([a-z0-9]{2,20})/i); if (m && admin()) { const l = [m[1]].concat(rcGet().filter(x => x !== m[1])).slice(0, 4); localStorage.setItem(RCK, JSON.stringify(l)); } } catch (e) { } });
-  const MENUG = [["👥 Comptes et joueurs", ["fiches", "comptes", "visiteurs", "bans", "noirs", "signalements", "retours", "depannage", "joueurs", "moi"]], ["📊 Suivi et sécurité", ["tableau", "tbcomptes", "stats", "suspects", "audit", "securite", "connexion", "sante"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🎲 Mes données", ["parties", "donnees", "cadres", "titres", "export"]], ["🧰 Outils", ["diagnostic", "sauve"]], ["⚠️ Zone sensible", ["danger"]]];
+  const MENUG = [["👥 Comptes et joueurs", ["fiches", "comptes", "visiteurs", "bans", "noirs", "signalements", "retours", "depannage", "joueurs", "moi"]], ["📊 Suivi et sécurité", ["tableau", "tbcomptes", "stats", "suspects", "audit", "securite", "connexion", "sante", "retention"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🎲 Mes données", ["parties", "donnees", "cadres", "titres", "export"]], ["🧰 Outils", ["diagnostic", "sauve", "simu"]], ["⚠️ Zone sensible", ["danger"]]];
   onClick(ev => { const b = ev.target.closest('[data-x="alock"]'); if (!b || !admin()) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } jrn("🔒 Mode admin verrouillé"); location.hash = "#/admin"; redrawAdm(); });
   document.addEventListener("input", ev => { if (ev.target.id !== "evadq") return; const q = Core.norm(ev.target.value || ""); document.querySelectorAll("#evadmenu .evmg").forEach(g => { let n = 0; g.querySelectorAll("a").forEach(a => { const ok = !q || Core.norm(a.textContent).includes(q); a.style.display = ok ? "" : "none"; if (ok) n++; }); g.style.display = n ? "" : "none"; }); });
-  if (PAGES.admin) { const a15 = PAGES.admin; PAGES.admin = function () { const h = a15.apply(this, arguments);
+  if (PAGES.admin) { const a15 = PAGES.admin; PAGES.admin = function () { let h = a15.apply(this, arguments);
     if (!admin() || !/^#\/admin\/?$/.test(location.hash)) return h;
+    [["simu", "🤖", "Simulateur de parties", "Parties en boucle sur mon compte"], ["retention", "📈", "Rétention", "Visiteurs qui reviennent, nouveaux par semaine"]].forEach(([k, i, t, d]) => { if (!h.includes('href="#/admin/' + k + '"')) h = h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/' + k + '"><i>' + i + '</i><span>' + t + '<small>' + d + '</small></span><u>›</u></a>'); });
     try { const m = h.match(/<section class="card nav">([\s\S]*?)<\/section>/); if (!m) return h;
       const items = [], rest = m[1].replace(/<a [^>]*href="#\/(?:admin\/)?([^"/?#]*)[^"]*"[\s\S]*?<\/a>/g, (all, k) => { items.push([k, all]); return ""; }).replace(/<h2>[\s\S]*?<\/h2>/, "");
       if (items.length < 4) return h;
@@ -1495,7 +1496,7 @@
     return h; }; }
   // ---------- v2.121.0 : page Visiteurs améliorée (nouveau / déjà venu / IP partagée / appareils), lecture de la table « visiteurs » ----------
   const VSX = { list: null, busy: false, err: "", f: "all", q: "", ip: "" };
-  const VSF = [["all", "Tous"], ["new", "🆕 Nouveaux (24 h)"], ["back", "🔁 Déjà venus"], ["ip", "⚠️ IP partagée"], ["acc", "👤 Avec compte"], ["anon", "👻 Sans compte"], ["ban", "🚫 Bannis"]];
+  const VSF = [["all", "Tous"], ["new", "🆕 Nouveaux (24 h)"], ["back", "🔁 Déjà venus"], ["ip", "⚠️ IP partagée"], ["mc", "👥 Plusieurs comptes (même IP)"], ["acc", "👤 Avec compte"], ["anon", "👻 Sans compte"], ["ban", "🚫 Bannis"]];
   const TT = x => { const n = new Date(x).getTime(); return Number.isFinite(n) ? n : 0; };
   const vsLoad = async () => { if (VSX.busy) return; VSX.busy = true; VSX.err = "";
     try { VSX.list = (await Cloud.rest("GET", "visiteurs?select=vid,user_id,pseudo,dev,ua,ip,first,last,n,banned,reason&order=last.desc&limit=1000")) || []; await loadBan(); }
@@ -1505,10 +1506,10 @@
     L.forEach(v => { if (v.ip) (byIp[v.ip] = byIp[v.ip] || []).push(v); if (v.user_id) (byUid[v.user_id] = byUid[v.user_id] || []).push(v); });
     const now = Date.now(), nom = v => v.pseudo || ("visiteur sans compte" + (v.dev ? " (" + v.dev + ")" : ""));
     return L.map(v => { const same = (byIp[v.ip] || []).filter(o => o.vid !== v.vid && !(v.user_id && o.user_id === v.user_id)), dev = v.user_id ? (byUid[v.user_id] || []).length : 0;
-      return { v, nouveau: now - TT(v.first) < 864e5, revenant: (v.n || 1) > 1, same, multi: dev > 1 ? dev : 0, ban: !!v.banned || !!(v.user_id && banned(v.user_id)), nom: nom(v), sameNames: [...new Set(same.map(nom))].slice(0, 4) }; }); };
+      return { v, mc: !!v.user_id && same.some(o => o.user_id && o.user_id !== v.user_id), nouveau: now - TT(v.first) < 864e5, revenant: (v.n || 1) > 1, same, multi: dev > 1 ? dev : 0, ban: !!v.banned || !!(v.user_id && banned(v.user_id)), nom: nom(v), sameNames: [...new Set(same.map(nom))].slice(0, 4) }; }); };
   const vsOk = x => { const q = Core.norm(VSX.q || ""); if (VSX.ip && x.v.ip !== VSX.ip) return false;
     if (q && !Core.norm(x.nom + " " + (x.v.ip || "") + " " + (x.v.dev || "")).includes(q)) return false;
-    return { all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban }[VSX.f] !== false; };
+    return { all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, mc: x.mc, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban }[VSX.f] !== false; };
   const vsRow = x => { const v = x.v, b = [];
     b.push(x.nouveau ? `🆕 <b>Nouveau</b> : 1ʳᵉ visite ${E(ago(new Date(v.first)))}` : x.revenant ? `🔁 <b>Déjà venu</b> : ${v.n} visites, la 1ʳᵉ le ${E(dt(v.first))}` : `👁️ Déjà vu une fois (${E(dt(v.first))})`);
     if (x.same.length) b.push(`⚠️ <b>Même IP</b> que ${x.same.length} autre(s) : ${E(x.sameNames.join(", "))}`);
@@ -1518,11 +1519,11 @@
     return `<div class="evvrow" style="padding:10px 0;border-bottom:1px solid rgba(136,136,136,.25)"><b>${E(x.nom)}</b>${v.pseudo && v.dev ? ` <small>${E(v.dev)}</small>` : ""}<br><small>${b.join("<br>")}</small><br><small>Dernière visite ${E(ago(new Date(v.last)))}${v.ip ? " · IP " + E(v.ip) : ""}</small><br>
       ${UUID.test(v.user_id || "") ? `<a class="btn" style="${bt}" href="#/admin/fiche/${E(v.user_id)}">🛡️ Fiche du compte</a>` : ""}${x.same.length && v.ip ? `<button class="btn" style="${bt}" data-x="vsip" data-ip="${E(v.ip)}">🌐 Voir cette IP</button>` : ""}${x.ban ? `<button class="btn" style="${bt}" data-x="vsunban" data-vid="${E(v.vid)}">✅ Débannir</button>` : `<button class="btn danger" style="${bt}" data-x="vsban" data-vid="${E(v.vid)}">🚫 Bannir</button>`}</div>`; };
   const vsList = () => { const d = vsData().filter(vsOk); return d.length ? d.slice(0, 150).map(vsRow).join("") + (d.length > 150 ? `<p class="hint">${d.length - 150} autre(s) : précise la recherche.</p>` : "") : "<p>Aucun visiteur ne correspond.</p>"; };
-  const vsBar = () => { const all = vsData(); return `<p style="display:flex;flex-wrap:wrap;gap:6px">${VSF.map(([k, t]) => `<button class="btn ${VSX.f === k ? "main" : ""}" data-x="vsf" data-v="${k}" style="display:inline-block;width:auto;padding:7px 12px;font-size:13px">${t} (${all.filter(x => ({ all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban })[k]).length})</button>`).join("")}</p>${VSX.ip ? `<p>Filtré sur l’IP <b>${E(VSX.ip)}</b> <button class="btn" data-x="vsip" data-ip="" style="display:inline-block;width:auto;padding:4px 10px;font-size:13px">✖️ Enlever</button></p>` : ""}`; };
+  const vsBar = () => { const all = vsData(); return `<p style="display:flex;flex-wrap:wrap;gap:6px">${VSF.map(([k, t]) => `<button class="btn ${VSX.f === k ? "main" : ""}" data-x="vsf" data-v="${k}" style="display:inline-block;width:auto;padding:7px 12px;font-size:13px">${t} (${all.filter(x => ({ all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, mc: x.mc, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban })[k]).length})</button>`).join("")}</p>${VSX.ip ? `<p>Filtré sur l’IP <b>${E(VSX.ip)}</b> <button class="btn" data-x="vsip" data-ip="" style="display:inline-block;width:auto;padding:4px 10px;font-size:13px">✖️ Enlever</button></p>` : ""}`; };
   const vsPage = () => { if (VSX.list === null && !VSX.busy && !VSX.err) setTimeout(vsLoad);
     const all = VSX.list ? vsData() : [], conn = (() => { try { return Cloud.active && Cloud.active(); } catch (e) { return true; } })();
     return backA + `<section class="card"><h1>🌐 Visiteurs</h1><p class="hint">Chaque appareil qui ouvre l’appli est compté une fois. « Nouveau » = première visite il y a moins de 24 h ; « Déjà venu » = plusieurs visites. Une IP partagée peut être une famille ou un même réseau, ou une personne avec plusieurs comptes : à toi de juger.</p>${conn === false ? "<p>⚠️ Connecte-toi à ton compte administrateur (Plus › Mon compte).</p>" : ""}${VSX.err ? `<p>⚠️ ${E(VSX.err)}</p>` : ""}${VSX.busy && !VSX.list ? "<p>⏳ Chargement…</p>" : ""}
-      ${VSX.list ? `<p><b>${all.length}</b> appareil(s) · <b>${all.filter(x => x.nouveau).length}</b> nouveau(x) · <b>${all.filter(x => TT(x.v.last) > Date.now() - 864e5).length}</b> vu(s) aujourd’hui · <b>${new Set(all.filter(x => x.same.length).map(x => x.v.ip)).size}</b> IP partagée(s)</p>
+      ${VSX.list ? `<p><b>${all.length}</b> appareil(s) · <b>${all.filter(x => x.nouveau).length}</b> nouveau(x) · <b>${all.filter(x => TT(x.v.last) > Date.now() - 864e5).length}</b> vu(s) aujourd’hui · <b>${new Set(all.filter(x => x.same.length).map(x => x.v.ip)).size}</b> IP partagée(s)</p>${(() => { const n = new Set(all.filter(x => x.mc).map(x => x.v.ip)).size; return n ? `<p style="color:#d9534f"><b>⚠️ ${n} IP avec plusieurs comptes</b> (${all.filter(x => x.mc).length} appareils) : possible multi-compte. <button class="btn" style="display:inline-block;width:auto;padding:6px 10px" data-x="vsf" data-v="mc">Voir</button></p>` : ""; })()}
       <div id="evvbar">${vsBar()}</div><input id="evvq" value="${E(VSX.q)}" placeholder="🔍 Pseudo, appareil ou IP" autocomplete="off"><div id="evvl">${vsList()}</div>` : ""}
       <button class="btn" data-x="vsref">🔄 Actualiser</button>${VSX.list ? `<button class="btn" data-x="vscsv">📄 Exporter en CSV</button>` : ""}<p class="hint"><a href="#/admin/visiteurs/ancien">Ancienne vue des visiteurs</a></p></section>`; };
   document.addEventListener("input", ev => { if (ev.target.id !== "evvq") return; VSX.q = ev.target.value; const l = document.getElementById("evvl"); if (l) l.innerHTML = vsList(); });
@@ -1567,6 +1568,56 @@
       claimsAjoute(n); return ct.apply(this, arguments); };
   };
   poserGardes(); setTimeout(poserGardes, 0); setTimeout(poserGardes, 1500); addEventListener("hashchange", poserGardes);
+  // ---------- v2.121.2 : simulateur de parties (mode admin, parties marquées « simulées ») ----------
+  const SIM = { run: false, stop: false, done: 0, total: 0, msg: "" };
+  const simJeux = () => [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])].filter(g => g && g.name);
+  const simPage = () => { const js = simJeux(), me = (Core.me() || {}).nom || "";
+    const nSim = (Core.hist || []).filter(p => p.sim).length;
+    return backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
+    <label>Jeu <select id="simj"><option value="">🎲 Au hasard</option><option value="all">🔁 Tous les jeux à tour de rôle</option>${js.map((g, i) => `<option value="${i}">${E((g.emoji || "") + " " + g.name)}</option>`).join("")}</select></label>
+    <label>Nombre de parties <input id="simn" type="number" min="1" max="200" value="10"></label>
+    <label>Adversaires (séparés par des virgules) <input id="simo" value="Bot A, Bot B"></label>
+    <label>Étaler les dates <select id="simd"><option value="0">Maintenant</option><option value="7">Sur 7 jours</option><option value="30">Sur 30 jours</option></select></label>
+    <label>Vitesse <select id="simv"><option value="400">Normale</option><option value="100">Rapide</option><option value="1200">Lente</option></select></label>
+    <label>Je gagne environ <input id="simw" type="number" min="0" max="100" value="50"> % des parties</label>
+    <p>${SIM.run ? `⏳ ${SIM.done} / ${SIM.total}…<br><progress max="${SIM.total}" value="${SIM.done}" style="width:100%"></progress><br><button class="btn danger" data-x="simstop">⏹️ Arrêter</button>` : `<button class="btn main" data-x="simgo">▶️ Lancer la boucle</button>`}</p>
+    <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p></section>`; };
+  const simDelay = ms => new Promise(r => setTimeout(r, ms));
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["simgo", "simstop", "simdel"].includes(b.dataset.x) || !admin()) return;
+    if (b.dataset.x === "simstop") { SIM.stop = true; return; }
+    if (b.dataset.x === "simdel") { const l = (Core.hist || []).filter(p => p.sim); if (!l.length || !confirm("Supprimer " + l.length + " partie(s) simulée(s) ?")) return;
+      for (const p of l) await Core.remove(p.id); jrn("🤖 Parties simulées supprimées : " + l.length); SIM.msg = "🗑️ " + l.length + " supprimée(s)."; redrawAdm(); return; }
+    if (SIM.run) return;
+    const me = ((Core.me() || {}).nom || "").trim(); if (!me) { SIM.msg = "❌ Définis d’abord ton pseudo."; redrawAdm(); return; }
+    const js = simJeux(); if (!js.length) { SIM.msg = "❌ Catalogue de jeux introuvable."; redrawAdm(); return; }
+    const v = id => (document.getElementById(id) || {}).value || "";
+    const SPR = [0, 7, 30].includes(+v("simd")) ? +v("simd") : 0, DLY = Math.max(50, Math.min(3000, +v("simv") || 400)), n = Math.max(1, Math.min(200, parseInt(v("simn"), 10) || 1)), win = Math.max(0, Math.min(100, parseInt(v("simw"), 10) || 0)) / 100;
+    const opp = [...new Set(v("simo").split(",").map(x => x.trim().slice(0, 20)).filter(x => x && Core.norm(x) !== Core.norm(me)))].slice(0, 5); if (!opp.length) opp.push("Bot A");
+    if (n > 20 && !confirm(n + " parties vont s’ajouter à ton compte et au classement. Continuer ?")) return;
+    SIM.run = true; SIM.stop = false; SIM.done = 0; SIM.total = n; SIM.msg = ""; redrawAdm();
+    try { for (let k = 0; k < n && !SIM.stop; k++) {
+      const g = v("simj") === "all" ? js[k % js.length] : v("simj") !== "" ? js[+v("simj")] : js[Math.floor(Math.random() * js.length)], names = [me, ...opp].sort(() => Math.random() - .5);
+      const p = Core.create(g, names, g.target || 0, 0, 0), rounds = 3 + Math.floor(Math.random() * 5), iw = names.indexOf(me), meWins = Math.random() < win;
+      for (let r = 0; r < rounds; r++) p.manches.push(names.map((_, i) => { const base = Math.floor(Math.random() * 20); return i !== iw ? base : (meWins !== !!g.low) ? base + 8 : Math.max(0, base - 8); }));
+      p.fini = true; p.sim = true; p.date = new Date(Date.now() - Math.floor(Math.random() * (SPR ? SPR * 864e5 : 3e5))).toISOString();
+      if (!(await Core.save(p))) { SIM.msg = "❌ Stockage plein, boucle arrêtée."; break; }
+      SIM.done++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
+    } catch (e) { SIM.msg = "❌ " + String((e && e.message) || e).slice(0, 100); }
+    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s)" + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
+  if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
+    if (!admin()) return h;
+    if (/^#\/admin\/simu/.test(location.hash)) return simPage();
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/simu"><i>🤖</i><span>Simulateur de parties<small>Parties en boucle sur mon compte</small></span><u>›</u></a>');
+    return h; }; }
+  // ---------- v2.121.2 : rétention (approximation depuis la table visiteurs) ----------
+  const retPage = () => { if (VSX.list === null && !VSX.busy && !VSX.err) setTimeout(vsLoad);
+    const L = VSX.list || [], now = Date.now(), D = 864e5;
+    const taux = j => { const el = L.filter(v => now - TT(v.first) >= j * D); if (!el.length) return "—"; const back = el.filter(v => TT(v.last) - TT(v.first) >= j * D).length; return Math.round(100 * back / el.length) + " % (" + back + "/" + el.length + ")"; };
+    const sem = [...Array(8)].map((_, k) => { const a = now - (k + 1) * 7 * D, b = now - k * 7 * D; return [k === 0 ? "Cette semaine" : "Il y a " + k + " sem.", L.filter(v => TT(v.first) >= a && TT(v.first) < b).length]; });
+    const mx = Math.max(1, ...sem.map(x => x[1]));
+    return backA + `<section class="card"><h1>📈 Rétention</h1><p class="hint">Estimation depuis les visites enregistrées : un visiteur « revient à J+n » si sa dernière visite a lieu au moins n jours après sa première.</p>${VSX.err ? `<p>${E(VSX.err)}</p>` : ""}${VSX.list ? `<p>Revenus à J+1 : <b>${taux(1)}</b><br>Revenus à J+7 : <b>${taux(7)}</b><br>Revenus à J+30 : <b>${taux(30)}</b></p><h2>Nouveaux visiteurs par semaine</h2>${sem.map(([t, n]) => `<p style="margin:4px 0">${E(t)} <b>${n}</b><br><span style="display:block;height:8px;border-radius:4px;background:var(--accent,#4a7);width:${Math.round(100 * n / mx)}%"></span></p>`).join("")}` : "<p>⏳ Chargement…</p>"}<button class="btn" data-x="vsref">🔄 Actualiser</button></section>`; };
+  if (PAGES.admin) { const a18 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a18.apply(this, arguments); if (/^#\/admin\/retention\/?$/.test(location.hash)) return retPage(); const h = a18.apply(this, arguments);
+    return /^#\/admin\/?$/.test(location.hash) ? h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/retention"><i>📈</i><span>Rétention<small>Visiteurs qui reviennent, nouveaux par semaine</small></span><u>›</u></a>') : h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
