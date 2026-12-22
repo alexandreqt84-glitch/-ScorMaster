@@ -1661,8 +1661,8 @@ grant execute on function public.sm_norm(text) to authenticated;
       if (!(await Core.save(p))) { SIM.msg = "❌ Stockage plein, boucle arrêtée."; break; }
       SIM.done++; if (meWins) SIM.wins++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
     } catch (e) { SIM.msg = "❌ " + String((e && e.message) || e).slice(0, 100); }
-    try { if (typeof Cloud !== "undefined") await Cloud.pushProfile(true); } catch (e) { }
-    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s) : " + SIM.wins + " victoire(s), " + (SIM.done - SIM.wins) + " défaite(s). Gloire réelle : " + pg0 + " → " + simPg() + " · " + ((Core.hist || []).filter(p => p.sim && p.fini).length) + " partie(s) simulée(s) comptées" + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
+    let pub = ""; try { if (typeof Cloud === "undefined" || !Cloud.active()) pub = "non connecté à un compte : seules tes stats locales ont changé"; else { Cloud._pe = ""; Cloud._last = null; await Cloud.pushProfile(true); pub = Cloud._pe ? "❌ refusé : " + Cloud._pe : "✅ mis à jour"; } } catch (e) { pub = "❌ " + String((e && e.message) || e).slice(0, 100); }
+    jrn("🤖 Simulateur : " + SIM.done + " partie(s)"); if (!SIM.msg) SIM.msg = "✅ " + SIM.done + " partie(s) créée(s) : " + SIM.wins + " victoire(s), " + (SIM.done - SIM.wins) + " défaite(s). Gloire réelle : " + pg0 + " → " + simPg() + " · " + ((Core.hist || []).filter(p => p.sim && p.fini).length) + " partie(s) simulée(s) comptées" + " · Profil public : " + pub + (SIM.stop ? " (arrêt demandé)." : "."); SIM.run = false; redrawAdm(); });
   if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
     if (!admin()) return h;
     if (/^#\/admin\/simu/.test(location.hash)) return simPage();

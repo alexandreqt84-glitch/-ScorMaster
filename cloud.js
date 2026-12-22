@@ -181,10 +181,10 @@ const Cloud = {
     const go = async () => {
       try {
         const s = Cloud.session(), me = Core.me(), stats = Cloud._mine(); if (typeof me.photo === "string" && /^data:image\//.test(me.photo)) { const th = await Cloud.thumb(me.photo); if (th) stats.photo = th; } const sig = JSON.stringify([stats, me.emoji, s.pseudo, new Date().toISOString().slice(0, 10)]);   // la date : au moins une mise à jour par jour (= « vu pour la dernière fois »)
-        if (sig === Cloud._last) return;
+        if (sig === Cloud._last) { Cloud._pe = ""; return; }
         await Cloud.rest("POST", "profiles?on_conflict=user_id", { user_id: s.uid, pseudo: s.pseudo, avatar: me.emoji || "🎲", stats, updated_at: new Date().toISOString() }, { Prefer: "resolution=merge-duplicates,return=minimal" });
-        Cloud._last = sig;
-      } catch (e) { /* hors ligne : réessayé plus tard */ }
+        Cloud._last = sig; Cloud._pe = "";
+      } catch (e) { Cloud._pe = String((e && e.message) || e).slice(0, 160); /* hors ligne : réessayé plus tard */ }
     };
     if (now) return go(); Cloud._pp = setTimeout(go, 1500);
   },
