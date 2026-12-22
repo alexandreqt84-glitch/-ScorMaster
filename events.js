@@ -1493,6 +1493,23 @@
       const rec = rcGet().map(k => { const f = items.find(x => x[0] === k && !seen.has(k)); seen.add(k); return f ? f[1] : ""; }).join("");
       const nav = `<div id="evadmenu"><section class="card"><input id="evadq" placeholder="🔍 Chercher dans le menu admin" autocomplete="off"></section>${rec ? `<section class="card nav evmg"><h2>🕘 Récents</h2>${rec}</section>` : ""}${grp}${other ? `<section class="card nav evmg"><h2>Autres</h2>${other}</section>` : ""}${rest.trim() ? `<section class="card nav">${rest}</section>` : ""}<section class="card"><button class="btn" data-x="alock">🔒 Verrouiller le mode admin maintenant</button></section></div>`;
       return h.replace(m[0], nav); } catch (e) { return h; } }; }
+  // ---------- v2.120.11 : mot de passe temporaire généré, activation d'un compte depuis sa fiche ----------
+  const genPw = () => { const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789", r = new Uint32Array(12); (window.crypto || window.msCrypto).getRandomValues(r); return [...r].map(x => A[x % A.length]).join(""); };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["ftemp", "ftempcopy", "ftempok", "fact1"].includes(b.dataset.x) || !admin()) return;
+    const x = b.dataset.x, uid = FI.uid, c = FI.card || {}, nom = ((c.profile || {}).pseudo) || "ce compte";
+    try {
+      if (x === "ftempcopy") { await navigator.clipboard.writeText((FI.tmp || {}).pw || ""); b.textContent = "✅ Copié"; return; }
+      if (x === "ftempok") { FI.tmp = null; redrawF(); return; }
+      if (!UUID.test(uid)) return;
+      if (x === "fact1") { if (!confirm("Activer le compte « " + nom + " » sans attendre sa confirmation e-mail ?")) return; await rpc("admin_activate_users", { p_uids: [uid] }); jrn("✅ Compte activé : " + nom); await loadCard(uid); FI.msg = "✅ Compte activé."; redrawF(); return; }
+      if (!sure("Générer un NOUVEAU mot de passe pour « " + nom + " » ? L’ancien ne marchera plus.", "RESET")) return;
+      const pw = genPw(); await rpc("admin_set_password", { p_uid: uid, p_pw: pw }); FI.tmp = { uid, pw }; jrn("🔑 Mot de passe temporaire généré : " + nom); FI.msg = ""; redrawF(); window.scrollTo && window.scrollTo(0, 0);
+    } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); } });
+  if (PAGES.admin) { const a16 = PAGES.admin; PAGES.admin = function () { let h = a16.apply(this, arguments);
+    if (admin() && /^#\/admin\/fiche\//.test(location.hash) && FI.card && !FI.vue) { const a = FI.card.auth || {};
+      h = h.replace('<button class="btn main" data-x="fpw">', '<button class="btn" data-x="ftemp">🎲 Générer un mot de passe temporaire</button>' + (a.confirmed ? "" : '<button class="btn main" data-x="fact1">✅ Activer ce compte</button>') + '<button class="btn main" data-x="fpw">');
+      if (FI.tmp && FI.tmp.uid === FI.uid) h = h.replace(/(<a class="back"[^>]*>[^<]*<\/a>)/, `$1<section class="card"><h2>🔑 Mot de passe temporaire</h2><p style="font-size:24px;letter-spacing:1px;font-family:monospace;word-break:break-all;margin:8px 0"><b>${E(FI.tmp.pw)}</b></p><p class="hint">Affiché une seule fois : copie-le maintenant et donne-le à la personne, qui pourra le changer depuis son profil. Il n’est enregistré nulle part (même pas ici) ; le serveur n’en garde que l’empreinte chiffrée.</p><button class="btn main" data-x="ftempcopy">📋 Copier</button><button class="btn" data-x="ftempok">J’ai noté, masquer</button></section>`); }
+    return h; }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
