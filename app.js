@@ -714,7 +714,12 @@ const readNames = () => { const x = document.querySelector("#vx"); if (x) S.vx =
 const objectifDe = (p, n) => { const g = [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])].find(x => x.name === p.jeu), f = g && window.OBJ && window.OBJ[g.id]; return f ? f(n, { np: p.joueurs.length, v: p.variante || "" }) : ""; };
 const refreshSetup = () => { $("#picker").innerHTML = pickerHtml(); $("#setup").innerHTML = setupHtml(); };
 const scores = () => [...document.querySelectorAll(".sc")].map(i => Number(i.value) || 0);
-const save = () => Core.setCurrent(S.cur, Core.mode());
+let autoT = null, autoId = null;
+const autoNow = () => { clearTimeout(autoT); autoT = null; const p = S.cur; if (!p || p.fini || !p.manches || !p.manches.length) return; autoId = p.id; try { Core.save({ ...p, fini: false }); } catch (e) {} };
+const autoStop = () => { clearTimeout(autoT); autoT = null; };
+const save = () => { Core.setCurrent(S.cur, Core.mode()); autoStop(); if (S.cur && autoId === S.cur.id && !(S.cur.manches || []).length) { Core.remove(S.cur.id); autoId = null; } if (S.cur && !S.cur.fini && S.cur.manches && S.cur.manches.length) autoT = setTimeout(autoNow, 3000); };
+window.addEventListener("pagehide", () => { if (autoT) autoNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && autoT) autoNow(); });
 
 // ---------- actions ----------
 const authDo = async kind => {
@@ -827,14 +832,14 @@ const ACTIONS = {
   end: async () => {
     if (!S.cur.manches.length) return alert("Ajoute au moins une manche.");
     if (S.cur.coop && S.cur.victoire === undefined) S.cur.victoire = confirm("🤝 Jeu coopératif : l'équipe a-t-elle GAGNÉ ?\n\nOK = victoire · Annuler = défaite");
-    S.cur.fini = true;
+    autoStop(); S.cur.fini = true;
     if (!(await Core.save(S.cur))) { S.cur.fini = false; return alert("❌ Échec de l'enregistrement : le stockage du téléphone est plein ou bloqué. La partie est conservée, libère de la place puis réessaie."); }
     S.newBadges = [];
     try { const me = Core.me().nom, p = S.cur; if (me && p.joueurs.some(n => Core.norm(n) === Core.norm(me))) { const h = (Core.hist || S.hist || []).filter(x => x.id !== p.id), before = unlockedOf(h, me).map(b => b[1]); S.newBadges = unlockedOf([p, ...h], me).filter(b => !before.includes(b[1])); } } catch (e) { S.newBadges = []; }
     S.last = S.cur; S.cur = null; save(); location.hash = "#/fin";
     if (S.newBadges.length) setTimeout(() => { if (FX.badges) FX.badges(S.newBadges); else FX.toast("🏆 Succès débloqué : " + S.newBadges.map(b => b[0] + " " + b[1]).join(", ")); }, 2600);
   },
-  drop: () => { if (confirm("Abandonner cette partie ?")) { S.cur = null; save(); location.hash = "#/"; } },
+  drop: () => { if (confirm("Abandonner cette partie ?")) { autoStop(); if (S.cur && autoId === S.cur.id) Core.remove(S.cur.id); autoId = null; S.cur = null; save(); location.hash = "#/"; } },
   rm: async v => { if (confirm("Supprimer cette partie ?")) { await Core.remove(v); draw(); } },
   opt: v => { Core.setOpt(v, Core.opt(v) ? 0 : 1); FX.apply(); const y = scrollY; draw().then(() => scrollTo(0, y)); },
   sync: async () => {
