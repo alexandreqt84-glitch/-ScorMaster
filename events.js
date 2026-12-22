@@ -55,7 +55,7 @@
   };
   PAGES.evenements = function () {
     const e = cur(), s = e && get(e[0]), old = Core.get("event.nouvel." + NOW().getFullYear());
-    return `<nav class="evnav">${[["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["vestiaire", "🖼️", "Vestiaire"], ["roue", "🎡", "Roue du jour"], ["tournoi", "🏟️", "Tournoi"], ["choisir", "🤔", "On joue à quoi ?"], ["missions", "🎯", "Missions"], ["album", "📒", "Album"], ["boss", "👹", "Boss du mois"], ["defi", "⭐", "Défi du jour"], ["gage", "🎭", "Gage"], ["jours", "🗓️", "Jours spéciaux"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
+    return `<nav class="evnav">${[["livre", "📜", "Records"], ["evbilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["vestiaire", "🖼️", "Vestiaire"], ["roue", "🎡", "Roue du jour"], ["tournoi", "🏟️", "Tournoi"], ["choisir", "🤔", "On joue à quoi ?"], ["missions", "🎯", "Missions"], ["album", "📒", "Album"], ["boss", "👹", "Boss du mois"], ["defi", "⭐", "Défi du jour"], ["gage", "🎭", "Gage"], ["jours", "🗓️", "Jours spéciaux"]].map(x => `<a href="#/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join("")}</nav><section class="card">${e ? `<h2>${e[1]} ${e[2]}</h2>${BODY[e[0]](s)}` : "<h2>Pas d’événement aujourd’hui</h2>"}</section>` +
       (old && old.t && NOW().getMonth() === 11 ? `<section class="card"><h2>💌 Ta capsule</h2><p>${E(old.t)}</p></section>` : "") +
       `<section class="card"><h2>🏆 Mes récompenses</h2><p>${badges().map(E).join("<br>") || "Aucune pour l’instant."}</p></section>`;
   };
@@ -136,7 +136,7 @@
       <p>🎮 <b>${n}</b> parties, 🏆 <b>${v}</b> victoires</p><p>❤️ Jeu préféré : <b>${E(j[0])}</b> (${j[1]})</p>
       <p>🤝 Partenaire le plus fréquent : <b>${a ? E(a[0]) : "aucun"}</b></p><p>🔥 Plus belle série : <b>${best}</b></p>`;
   }
-  PAGES.bilan = () => { setTimeout(bilan); return `<section class="card"><h2>🎬 Mon année ${an()}</h2><div id="evb">Calcul en cours…</div></section>`; };
+  PAGES.evbilan = () => { setTimeout(bilan); return `<section class="card"><h2>🎬 Mon année ${an()}</h2><div id="evb">Calcul en cours…</div></section>`; };
   document.addEventListener("change", ev => { if (ev.target.id === "evw") bilan(ev.target.value); });
   // ---------- Anniversaires (#/anniversaires) ----------
   const annivs = () => Core.get("event.anniv") || {};
@@ -159,7 +159,7 @@
     document.getElementById("root").innerHTML = PAGES.anniversaires();
   });
   if (today().length) { chip.textContent = "👑 Anniversaire"; chip.href = "#/anniversaires"; }
-  if (["#/bilan", "#/anniversaires"].includes(location.hash)) document.getElementById("root").innerHTML = PAGES[location.hash.slice(2)]();
+  if (["#/evbilan", "#/anniversaires"].includes(location.hash)) document.getElementById("root").innerHTML = PAGES[location.hash.slice(2)]();
   // ---------- Livre des records (#/livre) ----------
   async function livre() {
     const all = (await Core.list()).filter(p => p.fini && !p.coop && !p.teamOf && p.manches && p.manches.length && p.joueurs.length > 1);
@@ -394,7 +394,7 @@
       document.getElementById("evdu").textContent = GES[o][0]; document.getElementById("evdt").textContent = (i === o ? "Égalité" : g ? "Gagné !" : "Perdu…") + " · Victoires : " + (d.v || 0); }
     if (b.dataset.x === "amb") { Core.set("event.amb", Core.get("event.amb") === false); ambiance(); show("evenements"); }
   });
-  const GROUPES = [["🎉 Fêtes et saisons", [["livre", "📜", "Records"], ["bilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["jours", "🗓️", "Jours spéciaux"], ["boss", "👹", "Boss du mois"]]],
+  const GROUPES = [["🎉 Fêtes et saisons", [["livre", "📜", "Records"], ["evbilan", "🎬", "Mon année"], ["anniversaires", "🎂", "Anniversaires"], ["jours", "🗓️", "Jours spéciaux"], ["boss", "👹", "Boss du mois"]]],
     ["🎁 Collection", [["vestiaire", "🖼️", "Vestiaire"], ["album", "📒", "Album"], ["succes", "🏅", "Succès"], ["missions", "🎯", "Missions"]]],
     ["🎲 Jeux et défis", [["roue", "🎡", "Roue du jour"], ["defi", "⭐", "Défi du jour"], ["question", "🧠", "Question du jour"], ["duel", "⚔️", "Duel"], ["tournoi", "🏟️", "Tournoi"], ["choisir", "🤔", "On joue à quoi ?"], ["gage", "🎭", "Gage"]]]];
   const evp = PAGES.evenements;
@@ -449,7 +449,7 @@
   document.addEventListener("change", ev => { if (ev.target.id === "evra" || ev.target.id === "evrb") rival(document.getElementById("evra").value, document.getElementById("evrb").value); });
   const CLES = ["badges", "anniv", "cadre", "titre", "serie", "roue", "defi", "duel", "paris", "lettre", "coffres", "quizj", "tournoi", "amb", "cartes", "pack", "mem"];
   for (const id of EV.map(e => e[0])) for (const y of [NOW().getFullYear() - 1, NOW().getFullYear()]) CLES.push(id + "." + y);
-  PAGES.sauvegarde = () => `<section class="card"><h2>💾 Sauvegarde et partage</h2><p>🎁 ${badges().length} récompenses · ${bete()[1]} ${bete()[2]}</p><button data-x="partage">Partager ma collection</button><h3>Sauvegarde</h3><p>Copie ce texte pour garder tes récompenses en lieu sûr.</p><button data-x="export">Copier ma sauvegarde</button><textarea id="evsv" rows="3" hidden></textarea><p id="evsm"></p><p><small>Pour restaurer une sauvegarde, utilise le mode admin (zone dangereuse).</small></p></section>`;
+  PAGES.evsauvegarde = () => `<section class="card"><h2>💾 Sauvegarde et partage</h2><p>🎁 ${badges().length} récompenses · ${bete()[1]} ${bete()[2]}</p><button data-x="partage">Partager ma collection</button><h3>Sauvegarde</h3><p>Copie ce texte pour garder tes récompenses en lieu sûr.</p><button data-x="export">Copier ma sauvegarde</button><textarea id="evsv" rows="3" hidden></textarea><p id="evsm"></p><p><small>Pour restaurer une sauvegarde, utilise le mode admin (zone dangereuse).</small></p></section>`;
   onClick(async ev => {
     const b = ev.target.closest("[data-x]");
     if (!b) return;
@@ -462,8 +462,8 @@
   PAGES.anniversaires = () => { const t = NOW(), prochains = Object.entries(annivs()).map(([n, d]) => { let j = new Date(t.getFullYear(), Math.floor(d / 100) - 1, d % 100); if (j < new Date(t.getFullYear(), t.getMonth(), t.getDate())) j.setFullYear(t.getFullYear() + 1); return [n, Math.round((j - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5)]; }).sort((a, b) => a[1] - b[1]).slice(0, 3);
     return ann() + (prochains.length ? `<section class="card"><h2>⏰ Prochains</h2>${prochains.map(p => `<p>${E(p[0])} : ${p[1] ? "dans " + p[1] + " jour(s)" : "aujourd’hui 🎉"}</p>`).join("")}</section>` : ""); };
   GROUPES[0][1].push(["rivalite", "⚔️", "Rivalités"]);
-  GROUPES[3][1].push(["sauvegarde", "💾", "Sauvegarde"]);
-  if (["#/rivalite", "#/sauvegarde"].includes(location.hash)) show(location.hash.slice(2));
+  GROUPES[3][1].push(["evsauvegarde", "💾", "Sauvegarde"]);
+  if (["#/rivalite", "#/evsauvegarde"].includes(location.hash)) show(location.hash.slice(2));
   // ---------- Boosters de cartes, calendrier des événements ----------
   const CARTES = [["🐱", "Chat", 0], ["🐶", "Chien", 0], ["🐰", "Lapin", 0], ["🦊", "Renard", 0], ["🐼", "Panda", 0], ["🐸", "Grenouille", 0], ["🐧", "Manchot", 0], ["🦉", "Hibou", 0], ["🐝", "Abeille", 0], ["🦋", "Papillon", 0], ["🐢", "Tortue", 0], ["🐬", "Dauphin", 0],
     ["🦁", "Lion", 1], ["🐯", "Tigre", 1], ["🦅", "Aigle", 1], ["🐺", "Loup", 1], ["🦈", "Requin", 1], ["🦚", "Paon", 1], ["🐘", "Éléphant", 1], ["🦒", "Girafe", 1],
@@ -659,17 +659,17 @@
   PAGES.quetes = () => { const s = saisonNom(), q = QUETES[s], ok = q.filter(x => x[1]()).length;
     if (ok === q.length) win("🏅 Saison " + NOMSAI[s][1] + " " + NOW().getFullYear());
     return `<section class="card"><h2>${NOMSAI[s][0]} Quêtes de saison : ${NOMSAI[s][1]}</h2><p>Termine les 4 quêtes pour un badge de saison.</p>${q.map(x => `<p>${x[1]() ? "✅" : "⬜"} ${x[0]}</p>`).join("")}<progress max="4" value="${ok}" style="width:100%;height:12px"></progress><p style="text-align:center">${ok}/4</p></section>`; };
-  PAGES.aide = () => `<section class="card"><h2>❓ Guide des événements</h2>
+  PAGES.evguide = () => `<section class="card"><h2>❓ Guide des événements</h2>
     <p>🎄 <b>Événement principal</b> : en haut de la page, change selon la période de l’année (Avent en décembre, chasse aux œufs au printemps…).</p>
     <p>⚡ <b>Événements éclair</b> : de courtes fêtes (Saint-Valentin, Poisson d’avril, Fête de la musique, 14 juillet, Halloween).</p>
     <p>🎁 <b>Récompenses</b> : chaque badge te donne de l’expérience, fait grandir ton compagnon et débloque des bordures, titres et ambiances.</p>
     <p>🔔 Le chiffre sur le bouton « Événement » indique ce qu’il te reste à faire aujourd’hui.</p>
     <p>💾 Pense à faire une <b>sauvegarde</b> dans Outils avant de changer de téléphone.</p></section>
     <section class="card"><h2>📊 Mon tableau de bord</h2><p>🎁 ${badges().length} récompenses · ⚡ niveau ${niveau()} (${xp()} XP)<br>🃏 ${Object.keys(Core.get("event.cartes") || {}).length}/${CARTES.length} cartes · 🧰 ${Core.get("event.coffres") || 0} coffres<br>🏅 ${SUCCES.filter(s => s[1]()).length}/${SUCCES.length} succès · 🔥 série ${(Core.get("event.serie") || {}).n || 1} j</p></section>`;
-  [["quetes"], ["aide"]].forEach(([id]) => { const o = PAGES[id]; PAGES[id] = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; });
+  [["quetes"], ["evguide"]].forEach(([id]) => { const o = PAGES[id]; PAGES[id] = () => { try { return '<a class="evback" href="#/evenements">← Événement</a>' + o(); } catch (e) { return "<p>Oups, réessaie.</p>"; } }; });
   GROUPES[1][1].unshift(["quetes", "🧭", "Quêtes de saison"]);
-  GROUPES[3][1].push(["aide", "❓", "Guide"]);
-  if (["#/quetes", "#/aide"].includes(location.hash)) show(location.hash.slice(2));
+  GROUPES[3][1].push(["evguide", "❓", "Guide"]);
+  if (["#/quetes", "#/evguide"].includes(location.hash)) show(location.hash.slice(2));
   // ---------- Réglages ----------
   const opts = () => Object.assign({ son: false, vib: true, conf: true, toast: true }, Core.get("event.opts") || {});
   const carillon = () => { try { const c = new (window.AudioContext || window.webkitAudioContext)(); [523, 659, 784].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.connect(g); g.connect(c.destination); const t = c.currentTime + i * .12; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .4); o.start(t); o.stop(t + .4); }); } catch (e) { } };
@@ -831,7 +831,7 @@
     m("⏳ Création du fichier Excel…");
     try { const n = await exporterExcel(complet); m("✅ Fichier créé : " + n + " partie(s), " + (complet ? "8" : "5") + " feuilles."); if (complet) jrn("📊 Export Excel complet"); } catch (e) { m("❌ " + (e.message || "Export impossible")); }
   });
-  { const s0 = PAGES.sauvegarde; PAGES.sauvegarde = () => s0().replace("<h3>Sauvegarde</h3>", '<h3>Excel</h3><p>Un classeur avec tes parties, manches, joueurs et jeux (filtres et dates prêts à l’emploi).</p><button data-x="xlsx" data-i="0">📊 Exporter en Excel</button><h3>Sauvegarde</h3>'); }
+  { const s0 = PAGES.evsauvegarde; PAGES.evsauvegarde = () => s0().replace("<h3>Sauvegarde</h3>", '<h3>Excel</h3><p>Un classeur avec tes parties, manches, joueurs et jeux (filtres et dates prêts à l’emploi).</p><button data-x="xlsx" data-i="0">📊 Exporter en Excel</button><h3>Sauvegarde</h3>'); }
   // Admin : page Événements
   const bar = t => `<a class="back" href="#/admin">← ${t}</a>`;
   const fakeD = () => { try { return localStorage.getItem("sm_fakedate") || ""; } catch (e) { return ""; } };
@@ -1111,7 +1111,6 @@
   const cfgClean = c => { const o = { over: {}, custom: [] }; c = c || {};
     Object.entries(c.over || {}).slice(0, 40).forEach(([id, v]) => { if (!/^\w{1,20}$/.test(id) || !v) return; const x = { off: !!v.off }; if (okMD(v.start) && okMD(v.end) && v.start <= v.end) { x.start = v.start; x.end = v.end; } o.over[id] = x; });
     (c.custom || []).slice(0, 10).forEach(v => { if (!v || !okMD(v.start) || !okMD(v.end) || v.start > v.end) return; const nom = String(v.nom || "").trim().slice(0, 40); if (!nom) return; o.custom.push({ nom, emoji: String(v.emoji || "🎉").slice(0, 8), start: v.start, end: v.end, desc: String(v.desc || "").slice(0, 200), reward: String(v.reward || nom).slice(0, 60) }); });
-    if (c.annonce && typeof c.annonce.txt === "string" && c.annonce.txt.trim()) { const u = Number(c.annonce.until); o.annonce = { txt: c.annonce.txt.trim().replace(/[<>]/g, "").slice(0, 200), until: Number.isFinite(u) && u > 0 ? Math.floor(u) : 0 }; }
     return o; };
   let CF = (() => { try { return cfgClean(JSON.parse(localStorage.getItem(CFGK))); } catch (e) { return cfgClean({}); } })();
   const appliquerCfg = () => {
@@ -1121,7 +1120,7 @@
   };
   appliquerCfg(); { const c = EV.find(e => md(NOW()) >= e[3] && md(NOW()) <= e[4]); if (!c) chip.textContent = "🏆 Événement"; }
   onClick(ev => { const b = ev.target.closest('[data-x="cclaim"]'); if (!b) return; const c = CF.custom[Number(b.dataset.i)]; if (!c || !(md(NOW()) >= c.start && md(NOW()) <= c.end)) return; win(c.reward + " " + NOW().getFullYear()); show("bonus"); });
-  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); showAnn(); } } catch (e) { } }
+  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); } } catch (e) { } }
   setTimeout(chargerCfg, 800);
   // --- état des pages admin ---
   const ST = { dg: null, au: null, db: null, ec: null, msg: "", busy: false };
@@ -1129,7 +1128,7 @@
   const bar2 = (n, max) => `<div style="background:#4f46e5;height:10px;border-radius:5px;width:${Math.max(2, Math.round(100 * n / (max || 1)))}%"></div>`;
   const dbPage = () => { if (!ST.db && !ST.busy) setTimeout(() => charger("db", "admin_dashboard")); const d = ST.db;
     const card = (e, v, t) => `<div style="flex:1 1 44%;padding:12px;border-radius:14px;background:#4f46e522;text-align:center"><div style="font-size:26px">${e}</div><b style="font-size:22px">${E(v)}</b><br><small>${t}</small></div>`;
-    return backA + `<section class="card"><h1>📈 Tableau de bord</h1>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}${!d ? "<p>⏳ Chargement…</p>" : `<div style="display:flex;flex-wrap:wrap;gap:8px">${card("👥", d.comptes, "comptes")}${card("🆕", d.nouveaux7, "nouveaux (7 j)")}${card("🟢", d.actifs24, "actifs (24 h)")}${card("📅", d.actifs7, "actifs (7 j)")}${card("😴", d.inactifs, "inactifs (30 j)")}${card("⏳", d.attente, "en attente")}${card("🎲", d.parties, "parties en ligne")}${card("🔥", d.parties7, "parties (7 j)")}</div>
+    return backA + `<section class="card"><h1>📈 Comptes et activité</h1>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}${!d ? "<p>⏳ Chargement…</p>" : `<div style="display:flex;flex-wrap:wrap;gap:8px">${card("👥", d.comptes, "comptes")}${card("🆕", d.nouveaux7, "nouveaux (7 j)")}${card("🟢", d.actifs24, "actifs (24 h)")}${card("📅", d.actifs7, "actifs (7 j)")}${card("😴", d.inactifs, "inactifs (30 j)")}${card("⏳", d.attente, "en attente")}${card("🎲", d.parties, "parties en ligne")}${card("🔥", d.parties7, "parties (7 j)")}</div>
       <h2>Inscriptions (14 jours)</h2>${(d.inscriptions || []).map(x => `<p style="margin:3px 0"><small>${E(String(x.d).slice(5))} · ${x.n}</small>${bar2(x.n, Math.max(...d.inscriptions.map(y => y.n)))}</p>`).join("")}
       <h2>Jeux les plus joués</h2>${(d.jeux || []).map(x => `<p style="margin:3px 0"><small>${E(x.jeu)} · ${x.n}</small>${bar2(x.n, d.jeux[0].n)}</p>`).join("") || "<p>—</p>"}`}<button class="btn" data-x="dbref">🔄 Actualiser</button></section><section class="card">${sqlBox()}</section>`; };
   const auPage = () => { if (!ST.au && !ST.busy) setTimeout(() => charger("au", "admin_audit_list", { p_limit: 100 }));
@@ -1171,7 +1170,7 @@
         const lire = () => { c.over = {}; [...EV, ...BONUS.slice(0, NB0)].forEach(e => { const on = document.getElementById("ec_" + e[0] + "_on"); if (!on) return; const s = mmdd(v("ec_" + e[0] + "_s")), f = mmdd(v("ec_" + e[0] + "_e")); const o = { off: !on.checked }; if (s && f && s <= f) { o.start = s; o.end = f; } if (o.off || o.start) c.over[e[0]] = o; }); };
         if (x === "ecadd") { lire(); const s = mmdd(v("ecs")), f = mmdd(v("ecf")), nom = v("ecn"); if (!nom || !s || !f || s > f) { ST.msg = "⚠️ Nom, début et fin requis (début avant fin, dans la même année)."; redrawAdm(); return; } if (c.custom.length >= 10) return; c.custom.push({ nom, emoji: v("ece") || "🎉", start: s, end: f, desc: v("ecd"), reward: v("ecr") || nom }); ST.msg = ""; redrawAdm(); }
         if (x === "ecdel") { lire(); c.custom.splice(Number(b.dataset.i), 1); redrawAdm(); }
-        if (x === "ecraz") { if (!confirm("Revenir aux dates d’origine et supprimer les événements personnalisés (après publication) ?")) return; ST.ec = { over: {}, custom: [], annonce: CF.annonce }; redrawAdm(); }
+        if (x === "ecraz") { if (!confirm("Revenir aux dates d’origine et supprimer les événements personnalisés (après publication) ?")) return; ST.ec = { over: {}, custom: [] }; redrawAdm(); }
         if (x === "ecpub") { lire(); const clean = cfgClean(c); if (!confirm("Publier ces réglages pour tous les joueurs ?")) return; await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); ST.ec = JSON.parse(JSON.stringify(CF)); ST.msg = "✅ Publié. Les joueurs le verront à leur prochaine ouverture."; jrn("🗓️ Réglages d’événements publiés"); redrawAdm(); }
       }
     } catch (e) { ST.busy = false; ST.msg = "❌ " + errA(e); redrawAdm(); }
@@ -1179,10 +1178,10 @@
   if (PAGES.admin) { const a5 = PAGES.admin; PAGES.admin = function () { const h = a5.apply(this, arguments);
     if (!admin()) return h;
     if (/^#\/admin\/diagnostic/.test(location.hash)) return dgPage();
-    if (/^#\/admin\/tableau/.test(location.hash)) return dbPage();
+    if (/^#\/admin\/tbcomptes/.test(location.hash)) return dbPage();
     if (/^#\/admin\/audit/.test(location.hash)) return auPage();
     if (/^#\/admin\/evconfig/.test(location.hash)) return ecPage();
-    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + [["diagnostic", "🧪", "Diagnostic", "Auto-test et journal d’erreurs"], ["tableau", "📈", "Tableau de bord", "Comptes, activité, parties"], ["audit", "🛡️", "Journal d’audit", "Actions sensibles des admins"], ["evconfig", "🗓️", "Réglage des événements", "Dates, activation, événements perso"]].map(x => `<a href="#/admin/${x[0]}"><i>${x[1]}</i><span>${x[2]}<small>${x[3]}</small></span><u>›</u></a>`).join(""));
+    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2>' + [["diagnostic", "🧪", "Diagnostic", "Auto-test et journal d’erreurs"], ["tbcomptes", "📈", "Comptes et activité", "Inscriptions, actifs, parties, jeux les plus joués"], ["audit", "🛡️", "Journal d’audit", "Actions sensibles des admins"], ["evconfig", "🗓️", "Réglage des événements", "Dates, activation, événements perso"]].map(x => `<a href="#/admin/${x[0]}"><i>${x[1]}</i><span>${x[2]}<small>${x[3]}</small></span><u>›</u></a>`).join(""));
     return h; }; }
   // ---------- v2.120.0 : bannissement, actions groupées, tableau de bord, signalements, sécurité, confort ----------
   const SQLB = [
@@ -1202,7 +1201,17 @@
   Object.assign(ACT, { ban: "🚫 Compte banni", unban: "✅ Bannissement levé", activate_users: "✅ Comptes activés", confirm_accounts: "✅ Tous les comptes activés", edit_pseudo: "✏️ Pseudo modifié", event_config: "🗓️ Réglages d’événements / annonce publiés", rename: "✏️ Pseudo modifié" });
   const BAN = { map: null, rep: null };
   const sqlBBox = () => `<details class="evdet"><summary>🛠️ SQL du bannissement et des actions groupées (à coller une fois)</summary><p class="hint">Fichier supabase-admin-securite.sql : Supabase › SQL Editor › colle › Run. Sans lui, le reste de la page fonctionne, seuls bannir et « Activer la sélection » seront indisponibles.</p><textarea class="admta" rows="6" readonly>${E(SQLB)}</textarea><button class="btn main" data-x="copysqlb">📋 Copier le SQL</button></details>`;
-  const loadBan = async () => { try { const r = await rpc("admin_banned"); BAN.map = {}; (r || []).forEach(x => { BAN.map[x.id] = x.until; }); } catch (e) { BAN.map = {}; } };
+  const loadBan = async () => { BAN.map = {}; try { const r = await rpc("admin_banned"); (r || []).forEach(x => { BAN.map[x.id] = x.until; }); } catch (e) { }
+    try { await Cloud.loadBans(); (Cloud.bans || []).forEach(b => { if (b.user_id && !BAN.map[b.user_id]) BAN.map[b.user_id] = b.until || "2999-01-01T00:00:00Z"; }); } catch (e) { } };
+  // bannit à la fois dans l'appli (table « bans », comme la page Bannis) et côté connexion Supabase (si le SQL de sécurité est installé)
+  const banOne = async (uid, pseudo, h, why) => { let ok = false, er = null;
+    try { await rpc("admin_ban", { p_uid: uid, p_hours: h, p_reason: why }); ok = true; } catch (e) { if (/prot[ée]g/i.test(String((e && e.message) || e))) throw e; er = e; }
+    try { await Cloud.rest("POST", "bans?on_conflict=user_id", { user_id: uid, pseudo: pseudo || null, reason: why || null, until: h ? new Date(Date.now() + h * 3600000).toISOString() : null }, { Prefer: "resolution=merge-duplicates,return=minimal" }); ok = true; } catch (e) { er = er || e; }
+    if (!ok) throw er || new Error("Échec du bannissement"); };
+  const unbanOne = async uid => { let ok = false, er = null;
+    try { await rpc("admin_unban", { p_uid: uid }); ok = true; } catch (e) { er = e; }
+    try { await Cloud.rest("DELETE", "bans?user_id=eq." + encodeURIComponent(uid)); ok = true; } catch (e) { er = er || e; }
+    if (!ok) throw er || new Error("Échec"); };
   const loadRep = async () => { try { const r = await Cloud.rest("GET", "signalements?select=id&traite=eq.false&limit=200"); BAN.rep = Array.isArray(r) ? r.length : 0; } catch (e) { BAN.rep = 0; } redrawAdm(); };
   const banned = id => BAN.map && BAN.map[id] && new Date(BAN.map[id]).getTime() > Date.now();
   // --- sélection groupée sur la liste ---
@@ -1231,7 +1240,7 @@
   // --- tableau de bord lisible ---
   const dash2 = () => { if (!ST.db && !ST.busy) setTimeout(() => charger("db", "admin_dashboard")); if (BAN.rep == null) { BAN.rep = 0; setTimeout(loadRep); } const d = ST.db;
     const card = (e, v, t, href) => `<${href ? `a href="${href}"` : "div"} style="flex:1 1 44%;padding:12px;border-radius:14px;background:#4f46e522;text-align:center;text-decoration:none;color:inherit;display:block"><div style="font-size:24px">${e}</div><b style="font-size:24px">${E(v)}</b><br><small>${t}</small></${href ? "a" : "div"}>`;
-    let h = backA + `<section class="card"><h1>📈 Tableau de bord</h1>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}${!d ? "<p>⏳ Chargement…</p>" : ""}`;
+    let h = backA + `<section class="card"><h1>📈 Comptes et activité</h1>${ST.msg ? `<p>⚠️ ${E(ST.msg)}</p>` : ""}${!d ? "<p>⏳ Chargement…</p>" : ""}`;
     if (d) { const ins = d.inscriptions || [], mx = Math.max(1, ...ins.map(y => y.n)), jx = d.jeux || [];
       const alertes = [(d.attente > 0 ? `⏳ ${d.attente} compte(s) non activé(s) → <a href="#/admin/fiches" data-x="gowait">voir</a>` : ""), (BAN.rep > 0 ? `🚩 ${BAN.rep} signalement(s) à traiter → <a href="#/admin/signalements">ouvrir</a>` : "")].filter(Boolean);
       h += (alertes.length ? `<p style="padding:10px;border-radius:12px;background:#f59e0b22">${alertes.join("<br>")}</p>` : `<p class="hint">✅ Rien à traiter.</p>`) +
@@ -1267,10 +1276,10 @@
       if (x === "fvue") { FI.vue = !FI.vue; redrawF(); return; }
       if (x === "fup") { const k = Number(b.dataset.i), o = secOrder(), p = o.indexOf(k); if (p > 0) { o.splice(p, 1); o.splice(p - 1, 0, k); try { localStorage.setItem("sm_fiche_order", JSON.stringify(o)); } catch (e) { } redrawF(); } return; }
       if (!UUID.test(uid)) return;
-      if (x === "funban") { if (!confirm("Lever le bannissement de « " + nom + " » ?")) return; await rpc("admin_unban", { p_uid: uid }); jrn("✅ Bannissement levé : " + nom); await loadBan(); await loadCard(uid); return; }
+      if (x === "funban") { if (!confirm("Lever le bannissement de « " + nom + " » ?")) return; await unbanOne(uid); jrn("✅ Bannissement levé : " + nom); await loadBan(); await loadCard(uid); return; }
       if (x === "fban") { const d = (prompt("Bannir « " + nom + " » pour combien de temps ?\n1 = 24 heures\n2 = 7 jours\n3 = 30 jours\n4 = définitivement") || "").trim(), h = { 1: 24, 2: 168, 3: 720, 4: 0 }[d]; if (h === undefined) return;
         const why = (prompt("Motif (visible dans le journal d’audit) :") || "").trim().slice(0, 100); if (!sure("Bannir « " + nom + " » " + (h ? "pour " + h / 24 + " jour(s)" : "définitivement") + (why ? " (" + why + ")" : "") + " ?", "BANNIR")) return;
-        await rpc("admin_ban", { p_uid: uid, p_hours: h, p_reason: why }); jrn("🚫 Bannissement : " + nom); await loadBan(); await loadCard(uid); FI.msg = "🚫 Compte banni."; redrawF(); return; }
+        await banOne(uid, nom, h, why); jrn("🚫 Bannissement : " + nom); await loadBan(); await loadCard(uid); FI.msg = "🚫 Compte banni."; redrawF(); return; }
     } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); }
   });
   // --- déconnexion automatique du mode admin après 30 min d'inactivité ---
@@ -1278,7 +1287,7 @@
     setInterval(() => { if (!admin() || Date.now() - last < 30 * 60 * 1000) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } if (/^#\/admin/.test(location.hash)) location.hash = "#/admin"; last = Date.now(); jrn("⏱️ Mode admin verrouillé (inactivité)"); redrawAdm(); }, 30000); }
   if (PAGES.admin) { const a6 = PAGES.admin; PAGES.admin = function () { let h = a6.apply(this, arguments);
     if (!admin()) return h;
-    if (/^#\/admin\/tableau/.test(location.hash)) return dash2();
+    if (/^#\/admin\/tbcomptes/.test(location.hash)) return dash2();
     if (/^#\/admin\/audit/.test(location.hash)) return au2();
     if (/^#\/admin\/fiche\//.test(location.hash)) { if (BAN.map == null) { BAN.map = {}; setTimeout(loadBan); } return fiche2(h); }
     if (/^#\/admin\/fiches/.test(location.hash)) { if (BAN.map == null) { BAN.map = {}; setTimeout(async () => { await loadBan(); fUp(); }); } return h; }
@@ -1397,7 +1406,7 @@
       const d = (prompt("Bannir " + ids.length + " compte(s) pour combien de temps ?\n1 = 24 heures\n2 = 7 jours\n3 = 30 jours\n4 = définitivement") || "").trim(), h = { 1: 24, 2: 168, 3: 720, 4: 0 }[d]; if (h === undefined) return;
       const why = (prompt("Motif (visible dans le journal d’audit) :") || "").trim().slice(0, 100);
       if (!sure("Bannir " + ids.length + " compte(s) " + (h ? "pour " + h / 24 + " jour(s)" : "définitivement") + " ?", "BANNIR")) return;
-      let ok = 0, ko = 0; for (const id of ids) { try { await rpc("admin_ban", { p_uid: id, p_hours: h, p_reason: why }); ok++; } catch (e) { ko++; } }
+      let ok = 0, ko = 0; for (const id of ids) { try { const u0 = (FI.list || []).find(u => u.id === id); await banOne(id, u0 && u0.pseudo, h, why); ok++; } catch (e) { ko++; } }
       jrn("🚫 Bannissement groupé : " + ok); FI.sel.clear(); await loadBan(); FI.msg = "🚫 " + ok + " compte(s) banni(s)" + (ko ? " · " + ko + " refusé(s) (comptes administrateurs protégés ou erreur)" : "") + "."; FI.list = null; loadList();
     } catch (e) { FI.msg = "❌ " + errF(e); redrawF(); } });
   if (PAGES.admin) { const a10 = PAGES.admin; PAGES.admin = function () { let h = a10.apply(this, arguments);
@@ -1449,43 +1458,17 @@
     if (/^#\/admin\/sauve/.test(location.hash)) return svPage();
     if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/sauve"><i>💾</i><span>Sauvegarde admin<small>Suivis et notes : copier / restaurer</small></span><u>›</u></a>');
     return h; }; }
-  // ---------- v2.120.8 : annonce pour tous les joueurs (bandeau publié depuis le mode admin, sans SQL supplémentaire) ----------
-  function annId(a) { let h = 0; const s = String(a.txt) + "|" + String(a.until || 0); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return "a" + h.toString(36); }
-  function showAnn() { try { const old = document.getElementById("evann"); if (old) old.remove(); const a = CF && CF.annonce; if (!a || !a.txt || (a.until && a.until < Date.now())) return;
-      let seen = ""; try { seen = localStorage.getItem("sm_ann_seen") || ""; } catch (e) { } if (seen === annId(a)) return;
-      const d = document.createElement("div"); d.id = "evann"; d.setAttribute("role", "status"); d.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;padding:12px 44px 12px 14px;border-radius:14px;background:#4f46e5;color:#fff;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)";
-      d.textContent = "📢 " + a.txt; const x = document.createElement("button"); x.textContent = "✕"; x.setAttribute("aria-label", "Fermer"); x.style.cssText = "position:absolute;right:6px;top:6px;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:16px";
-      x.onclick = () => { try { localStorage.setItem("sm_ann_seen", annId(a)); } catch (e) { } d.remove(); }; d.appendChild(x); document.body.appendChild(d); } catch (e) { } }
-  setTimeout(showAnn, 300);
-  const AN = { msg: "" };
-  const annPage = () => { const a = CF.annonce;
-    return backA + `<section class="card"><h1>📢 Annonce pour tous</h1><p class="hint">Un bandeau s’affiche en haut de l’appli chez tous les joueurs, à leur prochaine ouverture. Chacun peut le fermer. Pas de SQL en plus : tout passe par les réglages d’événements.</p>${AN.msg ? `<p>${E(AN.msg)}</p>` : ""}
-      ${a && a.txt ? `<p>En ligne : <b>${E(a.txt)}</b><br><small>${a.until ? "jusqu’au " + E(dt(a.until)) : "sans date de fin"}</small></p><button class="btn danger" data-x="anoff">🗑️ Retirer l’annonce</button>` : '<p class="hint">Aucune annonce en ligne.</p>'}
-      <h2>Nouvelle annonce</h2><textarea id="evant" rows="3" maxlength="200" placeholder="Ex : Maintenance ce soir à 22 h, sauvegardez vos parties."></textarea>
-      <label class="admlab">Durée <select id="evand"><option value="1">1 jour</option><option value="7" selected>7 jours</option><option value="30">30 jours</option><option value="0">Jusqu’à ce que je la retire</option></select></label><button class="btn main" data-x="anon">📢 Publier</button></section>`; };
-  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["anon", "anoff"].includes(b.dataset.x) || !admin()) return;
-    try { let next; if (b.dataset.x === "anoff") { if (!confirm("Retirer l’annonce pour tous les joueurs ?")) return; next = { ...CF }; delete next.annonce; }
-      else { const t = ((document.getElementById("evant") || {}).value || "").trim().replace(/\s+/g, " ").slice(0, 200), j = Number((document.getElementById("evand") || {}).value);
-        if (!t) { AN.msg = "⚠️ Écris le texte de l’annonce."; redrawAdm(); return; } if (!sure("Publier cette annonce à TOUS les joueurs ?\n« " + t + " »", "ANNONCE")) return; next = { ...CF, annonce: { txt: t, until: j > 0 ? Date.now() + j * 864e5 : 0 } }; }
-      const clean = cfgClean(next); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { } ST.ec = null;
-      AN.msg = b.dataset.x === "anoff" ? "✅ Annonce retirée." : "✅ Annonce publiée."; jrn("📢 " + AN.msg.slice(2)); showAnn(); redrawAdm();
-    } catch (e) { AN.msg = "❌ " + errA(e); redrawAdm(); } });
-  if (PAGES.admin) { const a14 = PAGES.admin; PAGES.admin = function () { let h = a14.apply(this, arguments);
-    if (!admin()) return h;
-    if (/^#\/admin\/annonce/.test(location.hash)) return annPage();
-    if (/^#\/admin\/?$/.test(location.hash)) return h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/annonce"><i>📢</i><span>Annonce pour tous<small>Un bandeau visible par tous les joueurs</small></span><u>›</u></a>');
-    return h; }; }
   // ---------- v2.120.10 : menu admin rangé par thèmes, recherche, récents, verrouillage immédiat ----------
   const RCK = "sm_adm_recent";
   const rcGet = () => { try { const l = JSON.parse(localStorage.getItem(RCK)); return Array.isArray(l) ? l.filter(x => /^[a-z0-9]{2,20}$/i.test(x)).slice(0, 4) : []; } catch (e) { return []; } };
   window.addEventListener("hashchange", () => { try { const m = location.hash.match(/^#\/admin\/([a-z0-9]{2,20})/i); if (m && admin()) { const l = [m[1]].concat(rcGet().filter(x => x !== m[1])).slice(0, 4); localStorage.setItem(RCK, JSON.stringify(l)); } } catch (e) { } });
-  const MENUG = [["👥 Comptes", ["fiches", "comptes", "depannage", "signalements", "moi"]], ["📊 Suivi et sécurité", ["tableau", "stats", "audit", "suspects", "sante"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🧰 Outils", ["diagnostic", "sauve"]], ["⚠️ Zone sensible", ["danger"]]];
+  const MENUG = [["👥 Comptes et joueurs", ["fiches", "comptes", "visiteurs", "bans", "noirs", "signalements", "retours", "depannage", "joueurs", "moi"]], ["📊 Suivi et sécurité", ["tableau", "tbcomptes", "stats", "suspects", "audit", "securite", "connexion", "sante"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🎲 Mes données", ["parties", "donnees", "cadres", "titres", "export"]], ["🧰 Outils", ["diagnostic", "sauve"]], ["⚠️ Zone sensible", ["danger"]]];
   onClick(ev => { const b = ev.target.closest('[data-x="alock"]'); if (!b || !admin()) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } jrn("🔒 Mode admin verrouillé"); location.hash = "#/admin"; redrawAdm(); });
   document.addEventListener("input", ev => { if (ev.target.id !== "evadq") return; const q = Core.norm(ev.target.value || ""); document.querySelectorAll("#evadmenu .evmg").forEach(g => { let n = 0; g.querySelectorAll("a").forEach(a => { const ok = !q || Core.norm(a.textContent).includes(q); a.style.display = ok ? "" : "none"; if (ok) n++; }); g.style.display = n ? "" : "none"; }); });
   if (PAGES.admin) { const a15 = PAGES.admin; PAGES.admin = function () { const h = a15.apply(this, arguments);
     if (!admin() || !/^#\/admin\/?$/.test(location.hash)) return h;
     try { const m = h.match(/<section class="card nav">([\s\S]*?)<\/section>/); if (!m) return h;
-      const items = [], rest = m[1].replace(/<a [^>]*href="#\/admin\/([^"/?#]*)[^"]*"[\s\S]*?<\/a>/g, (all, k) => { items.push([k, all]); return ""; }).replace(/<h2>[\s\S]*?<\/h2>/, "");
+      const items = [], rest = m[1].replace(/<a [^>]*href="#\/(?:admin\/)?([^"/?#]*)[^"]*"[\s\S]*?<\/a>/g, (all, k) => { items.push([k, all]); return ""; }).replace(/<h2>[\s\S]*?<\/h2>/, "");
       if (items.length < 4) return h;
       const used = new Set(), by = k => items.filter(x => x[0] === k).map(x => (used.add(x[1]), x[1])), seen = new Set();
       const grp = MENUG.map(([t, ks]) => { const a = ks.flatMap(by); return a.length ? `<section class="card nav evmg"><h2>${t}</h2>${a.join("")}</section>` : ""; }).join("");
@@ -1510,6 +1493,80 @@
       h = h.replace('<button class="btn main" data-x="fpw">', '<button class="btn" data-x="ftemp">🎲 Générer un mot de passe temporaire</button>' + (a.confirmed ? "" : '<button class="btn main" data-x="fact1">✅ Activer ce compte</button>') + '<button class="btn main" data-x="fpw">');
       if (FI.tmp && FI.tmp.uid === FI.uid) h = h.replace(/(<a class="back"[^>]*>[^<]*<\/a>)/, `$1<section class="card"><h2>🔑 Mot de passe temporaire</h2><p style="font-size:24px;letter-spacing:1px;font-family:monospace;word-break:break-all;margin:8px 0"><b>${E(FI.tmp.pw)}</b></p><p class="hint">Affiché une seule fois : copie-le maintenant et donne-le à la personne, qui pourra le changer depuis son profil. Il n’est enregistré nulle part (même pas ici) ; le serveur n’en garde que l’empreinte chiffrée.</p><button class="btn main" data-x="ftempcopy">📋 Copier</button><button class="btn" data-x="ftempok">J’ai noté, masquer</button></section>`); }
     return h; }; }
+  // ---------- v2.121.0 : page Visiteurs améliorée (nouveau / déjà venu / IP partagée / appareils), lecture de la table « visiteurs » ----------
+  const VSX = { list: null, busy: false, err: "", f: "all", q: "", ip: "" };
+  const VSF = [["all", "Tous"], ["new", "🆕 Nouveaux (24 h)"], ["back", "🔁 Déjà venus"], ["ip", "⚠️ IP partagée"], ["acc", "👤 Avec compte"], ["anon", "👻 Sans compte"], ["ban", "🚫 Bannis"]];
+  const TT = x => { const n = new Date(x).getTime(); return Number.isFinite(n) ? n : 0; };
+  const vsLoad = async () => { if (VSX.busy) return; VSX.busy = true; VSX.err = "";
+    try { VSX.list = (await Cloud.rest("GET", "visiteurs?select=vid,user_id,pseudo,dev,ua,ip,first,last,n,banned,reason&order=last.desc&limit=1000")) || []; await loadBan(); }
+    catch (e) { VSX.list = null; VSX.err = /relation|visiteurs|42P01|404/i.test(String((e && e.message) || e)) ? "La table « visiteurs » n’existe pas encore : relance supabase.sql dans Supabase." : /42501|403|permission|row-level/i.test(String((e && e.message) || e)) ? "Accès refusé : connecte-toi avec ton compte administrateur (Plus › Mon compte)." : String((e && e.message) || e).slice(0, 140); }
+    VSX.busy = false; if (/^#\/admin\/visiteurs\/?$/.test(location.hash)) redrawAdm(); };
+  const vsData = () => { const L = VSX.list || [], byIp = {}, byUid = {};
+    L.forEach(v => { if (v.ip) (byIp[v.ip] = byIp[v.ip] || []).push(v); if (v.user_id) (byUid[v.user_id] = byUid[v.user_id] || []).push(v); });
+    const now = Date.now(), nom = v => v.pseudo || ("visiteur sans compte" + (v.dev ? " (" + v.dev + ")" : ""));
+    return L.map(v => { const same = (byIp[v.ip] || []).filter(o => o.vid !== v.vid && !(v.user_id && o.user_id === v.user_id)), dev = v.user_id ? (byUid[v.user_id] || []).length : 0;
+      return { v, nouveau: now - TT(v.first) < 864e5, revenant: (v.n || 1) > 1, same, multi: dev > 1 ? dev : 0, ban: !!v.banned || !!(v.user_id && banned(v.user_id)), nom: nom(v), sameNames: [...new Set(same.map(nom))].slice(0, 4) }; }); };
+  const vsOk = x => { const q = Core.norm(VSX.q || ""); if (VSX.ip && x.v.ip !== VSX.ip) return false;
+    if (q && !Core.norm(x.nom + " " + (x.v.ip || "") + " " + (x.v.dev || "")).includes(q)) return false;
+    return { all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban }[VSX.f] !== false; };
+  const vsRow = x => { const v = x.v, b = [];
+    b.push(x.nouveau ? `🆕 <b>Nouveau</b> : 1ʳᵉ visite ${E(ago(new Date(v.first)))}` : x.revenant ? `🔁 <b>Déjà venu</b> : ${v.n} visites, la 1ʳᵉ le ${E(dt(v.first))}` : `👁️ Déjà vu une fois (${E(dt(v.first))})`);
+    if (x.same.length) b.push(`⚠️ <b>Même IP</b> que ${x.same.length} autre(s) : ${E(x.sameNames.join(", "))}`);
+    if (x.multi) b.push(`📱 Ce compte est utilisé sur ${x.multi} appareils`);
+    if (x.ban) b.push(`🚫 <b>Banni</b>${v.reason ? " : " + E(v.reason) : ""}`);
+    const bt = "display:inline-block;width:auto;padding:6px 11px;font-size:13px;margin:4px 6px 0 0";
+    return `<div class="evvrow" style="padding:10px 0;border-bottom:1px solid rgba(136,136,136,.25)"><b>${E(x.nom)}</b>${v.pseudo && v.dev ? ` <small>${E(v.dev)}</small>` : ""}<br><small>${b.join("<br>")}</small><br><small>Dernière visite ${E(ago(new Date(v.last)))}${v.ip ? " · IP " + E(v.ip) : ""}</small><br>
+      ${UUID.test(v.user_id || "") ? `<a class="btn" style="${bt}" href="#/admin/fiche/${E(v.user_id)}">🛡️ Fiche du compte</a>` : ""}${x.same.length && v.ip ? `<button class="btn" style="${bt}" data-x="vsip" data-ip="${E(v.ip)}">🌐 Voir cette IP</button>` : ""}${x.ban ? `<button class="btn" style="${bt}" data-x="vsunban" data-vid="${E(v.vid)}">✅ Débannir</button>` : `<button class="btn danger" style="${bt}" data-x="vsban" data-vid="${E(v.vid)}">🚫 Bannir</button>`}</div>`; };
+  const vsList = () => { const d = vsData().filter(vsOk); return d.length ? d.slice(0, 150).map(vsRow).join("") + (d.length > 150 ? `<p class="hint">${d.length - 150} autre(s) : précise la recherche.</p>` : "") : "<p>Aucun visiteur ne correspond.</p>"; };
+  const vsBar = () => { const all = vsData(); return `<p style="display:flex;flex-wrap:wrap;gap:6px">${VSF.map(([k, t]) => `<button class="btn ${VSX.f === k ? "main" : ""}" data-x="vsf" data-v="${k}" style="display:inline-block;width:auto;padding:7px 12px;font-size:13px">${t} (${all.filter(x => ({ all: true, new: x.nouveau, back: x.revenant, ip: x.same.length > 0, acc: !!x.v.user_id, anon: !x.v.user_id, ban: x.ban })[k]).length})</button>`).join("")}</p>${VSX.ip ? `<p>Filtré sur l’IP <b>${E(VSX.ip)}</b> <button class="btn" data-x="vsip" data-ip="" style="display:inline-block;width:auto;padding:4px 10px;font-size:13px">✖️ Enlever</button></p>` : ""}`; };
+  const vsPage = () => { if (VSX.list === null && !VSX.busy && !VSX.err) setTimeout(vsLoad);
+    const all = VSX.list ? vsData() : [], conn = (() => { try { return Cloud.active && Cloud.active(); } catch (e) { return true; } })();
+    return backA + `<section class="card"><h1>🌐 Visiteurs</h1><p class="hint">Chaque appareil qui ouvre l’appli est compté une fois. « Nouveau » = première visite il y a moins de 24 h ; « Déjà venu » = plusieurs visites. Une IP partagée peut être une famille ou un même réseau, ou une personne avec plusieurs comptes : à toi de juger.</p>${conn === false ? "<p>⚠️ Connecte-toi à ton compte administrateur (Plus › Mon compte).</p>" : ""}${VSX.err ? `<p>⚠️ ${E(VSX.err)}</p>` : ""}${VSX.busy && !VSX.list ? "<p>⏳ Chargement…</p>" : ""}
+      ${VSX.list ? `<p><b>${all.length}</b> appareil(s) · <b>${all.filter(x => x.nouveau).length}</b> nouveau(x) · <b>${all.filter(x => TT(x.v.last) > Date.now() - 864e5).length}</b> vu(s) aujourd’hui · <b>${new Set(all.filter(x => x.same.length).map(x => x.v.ip)).size}</b> IP partagée(s)</p>
+      <div id="evvbar">${vsBar()}</div><input id="evvq" value="${E(VSX.q)}" placeholder="🔍 Pseudo, appareil ou IP" autocomplete="off"><div id="evvl">${vsList()}</div>` : ""}
+      <button class="btn" data-x="vsref">🔄 Actualiser</button>${VSX.list ? `<button class="btn" data-x="vscsv">📄 Exporter en CSV</button>` : ""}<p class="hint"><a href="#/admin/visiteurs/ancien">Ancienne vue des visiteurs</a></p></section>`; };
+  document.addEventListener("input", ev => { if (ev.target.id !== "evvq") return; VSX.q = ev.target.value; const l = document.getElementById("evvl"); if (l) l.innerHTML = vsList(); });
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["vsf", "vsip", "vsref", "vscsv", "vsban", "vsunban"].includes(b.dataset.x) || !admin()) return; const x = b.dataset.x;
+    const upd = () => { const bar = document.getElementById("evvbar"), l = document.getElementById("evvl"); if (bar) bar.innerHTML = vsBar(); if (l) l.innerHTML = vsList(); };
+    try {
+      if (x === "vsf") { VSX.f = b.dataset.v; upd(); return; }
+      if (x === "vsip") { VSX.ip = b.dataset.ip || ""; VSX.f = "all"; upd(); return; }
+      if (x === "vsref") { VSX.list = null; VSX.err = ""; redrawAdm(); return; }
+      if (x === "vscsv") { const csvc = v => '"' + String(v == null ? "" : v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"', t = "\ufeff" + [["Pseudo", "Appareil", "IP", "1re visite", "Dernière visite", "Visites", "Banni"].map(csvc).join(";")].concat(vsData().map(x => [x.v.pseudo || "", x.v.dev || "", x.v.ip || "", x.v.first, x.v.last, x.v.n, x.ban ? "oui" : "non"].map(csvc).join(";"))).join("\r\n"), u = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })), a = document.createElement("a"); a.href = u; a.download = "visiteurs.csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); jrn("📄 Export CSV des visiteurs"); return; }
+      const v = (VSX.list || []).find(o => o.vid === b.dataset.vid); if (!v) return; const nom = v.pseudo || v.dev || "ce visiteur";
+      if (x === "vsban") { const why = (prompt("Motif du bannissement (facultatif) :") || "").trim().slice(0, 100); if (!sure("Bannir « " + nom + " » ? L’appareil ne pourra plus utiliser l’appli" + (v.user_id ? " et son compte sera banni aussi" : "") + ".", "BANNIR")) return;
+        if (v.user_id && UUID.test(v.user_id)) await banOne(v.user_id, v.pseudo, 0, why);
+        await Cloud.rest("PATCH", "visiteurs?vid=eq." + encodeURIComponent(v.vid), { banned: true, reason: why || null }, { Prefer: "return=minimal" }); v.banned = true; v.reason = why || null; jrn("🚫 Visiteur banni : " + nom); await loadBan(); upd(); return; }
+      if (x === "vsunban") { if (!confirm("Débannir « " + nom + " » ?")) return; if (v.user_id && UUID.test(v.user_id)) { try { await unbanOne(v.user_id); } catch (e) { } }
+        await Cloud.rest("PATCH", "visiteurs?vid=eq." + encodeURIComponent(v.vid), { banned: false, reason: null }, { Prefer: "return=minimal" }); v.banned = false; v.reason = null; jrn("✅ Visiteur débanni : " + nom); await loadBan(); upd(); return; }
+    } catch (e) { VSX.err = errF(e); redrawAdm(); } });
+  if (PAGES.admin) { const a17 = PAGES.admin; PAGES.admin = function () { if (admin() && /^#\/admin\/visiteurs\/?$/.test(location.hash)) return vsPage(); return a17.apply(this, arguments); }; }
+  // ---------- v2.121.0 : sécurité de « Retrouver mes parties » et « Changer un nom dans mes parties » ----------
+  // Règle : on ne peut pas s'approprier des parties au nom d'un AUTRE joueur qui a un compte (même écrit avec une autre casse, des accents ou des tirets).
+  const cle = s => Core.norm(String(s || "").trim()).replace(/[^a-z0-9]/g, "");
+  const autreCompte = nom => { const k = cle(nom); if (!k) return null; let uid = ""; try { uid = (Cloud.session() || {}).uid || ""; } catch (e) { } return (Cloud.board || []).find(p => p.user_id !== uid && cle(p.pseudo) === k) || null; };
+  const boardOk = async () => { if (!Cloud.board) { try { await Cloud.loadBoard(); } catch (e) { } } return !!Cloud.board; };
+  const CLQ = "sm_claims_day";
+  const claimsDuJour = () => { try { const o = JSON.parse(localStorage.getItem(CLQ)) || {}, j = new Date().toISOString().slice(0, 10); return o.j === j ? o.n || 0 : 0; } catch (e) { return 0; } };
+  const claimsAjoute = n => { try { const j = new Date().toISOString().slice(0, 10), c = claimsDuJour() + n; localStorage.setItem(CLQ, JSON.stringify({ j, n: c })); } catch (e) { } };
+  const toastF = t => { try { FX.toast(t); } catch (e) { alert(t); } };
+  let gardes = false;
+  const poserGardes = () => { if (gardes || typeof ACTIONS === "undefined" || !ACTIONS.renameplayer) return; gardes = true;
+    const rn = ACTIONS.renameplayer, cs = ACTIONS.claimsearch, ct = ACTIONS.claimtake, val = id => ((document.getElementById(id) || {}).value || "").trim();
+    ACTIONS.renameplayer = async function () { if (!(await boardOk())) return toastF("Vérification impossible : réessaie avec une connexion Internet.");
+      const nw = val("rnnew"), a = autreCompte(nw); if (a) return toastF("🔒 « " + a.pseudo + " » est le pseudo d’un autre joueur : tu ne peux pas mettre tes parties à son nom.");
+      return rn.apply(this, arguments); };
+    if (cs) ACTIONS.claimsearch = async function () { if (!(await boardOk())) return toastF("Vérification impossible : réessaie avec une connexion Internet.");
+      const nm = val("clname"), a = autreCompte(nm) || autreCompte((Core.me() || {}).nom); if (a) return toastF("🔒 « " + a.pseudo + " » est le pseudo d’un autre joueur : tu ne peux récupérer que TES parties (ton pseudo ou un surnom libre).");
+      return cs.apply(this, arguments); };
+    if (ct) ACTIONS.claimtake = async function () { if (!(await boardOk())) return toastF("Vérification impossible : réessaie avec une connexion Internet.");
+      const C = window.Claims && window.Claims.ST, a = autreCompte(C && C.name) || autreCompte((Core.me() || {}).nom); if (a) return toastF("🔒 « " + a.pseudo + " » est le pseudo d’un autre joueur : récupération refusée.");
+      const n = C && C.sel ? C.sel.size : 0; if (n > 30) return toastF("🔒 Maximum 30 parties à la fois : décoche celles qui ne sont pas à toi.");
+      if (claimsDuJour() + n > 60) return toastF("🔒 Limite de 60 parties récupérées par jour atteinte : reviens demain.");
+      if (!confirm("Récupérer " + n + " partie(s) notées par d’autres comptes ?\nElles seront ajoutées à ton historique et à tes statistiques. Ne coche que les parties où tu as vraiment joué.")) return;
+      claimsAjoute(n); return ct.apply(this, arguments); };
+  };
+  poserGardes(); setTimeout(poserGardes, 0); setTimeout(poserGardes, 1500); addEventListener("hashchange", poserGardes);
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
