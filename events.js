@@ -1631,15 +1631,27 @@ grant execute on function public.sm_norm(text) to authenticated;
     <label>Vitesse <select id="simv"><option value="400">Normale</option><option value="100">Rapide</option><option value="1200">Lente</option></select></label>
     <label>Je gagne environ <input id="simw" type="number" min="0" max="100" value="50"> % des parties</label>
     <p>${SIM.run ? `⏳ ${SIM.done} / ${SIM.total}…<br><progress max="${SIM.total}" value="${SIM.done}" style="width:100%"></progress><br><button class="btn danger" data-x="simstop">⏹️ Arrêter</button>` : `<button class="btn main" data-x="simgo">▶️ Lancer la boucle</button>`}</p>
-    <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p></section>`); };
+    <p><button class="btn danger" data-x="simdel">🗑️ Supprimer les parties simulées (${nSim})</button></p>${simDiag()}</section>`); };
   const simOv = () => { const o = getOv(); return !!(o.cartes || o.autres || Number.isFinite(o.lvl)); };
   const simPg = () => { Core.__nostat = true; try { const k = Core.norm((Core.me() || {}).nom || ""); return ["cartes", "autres"].reduce((t, m) => t + ((Core.stats(Core.hist || [], m).find(x => Core.norm(x.nom) === k) || {}).pg || 0), 0); } catch (e) { return 0; } finally { Core.__nostat = false; } };
   const SIMK = "sm_sim_cfg", simCfg = () => { try { const c = JSON.parse(localStorage.getItem(SIMK)); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } };
   const simFill = h => { const c = simCfg(); Object.entries(c).forEach(([id, val]) => { if (!/^sim[a-z]$/.test(id)) return; const q = String(val).replace(/[^\wÀ-ÿ ,.\-]/g, "");
     h = h.replace(new RegExp('(id="' + id + '"[^>]*?)value="[^"]*"'), (m0, a) => /<select/.test(m0) ? m0 : a + 'value="' + E(q) + '"'); h = h.replace(new RegExp('(id="' + id + '"[^>]*>(?:(?!</select>)[\\s\\S])*?)<option value="' + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '"'), '$1<option selected value="' + q + '"'); }); return h; };
+  const simDiag = () => { try { return simDiag0(); } catch (e) { return ""; } };
+  const simDiag0 = () => { const k = Core.norm((Core.me() || {}).nom || ""), H = Core.hist || [], sims = H.filter(p => p.sim), pick = (m, raw) => { if (raw) Core.__nostat = true; try { const r = Core.stats(H, m).find(x => Core.norm(x.nom) === k); return r ? r.pg + " ⭐ · " + r.jouees + " parties" : "0"; } finally { Core.__nostat = false; } };
+    let pub = "—"; try { const o = Cloud._mine(); pub = ["cartes", "autres"].map(m => m + " " + ((o[m] || {}).pg || 0)).join(" · "); } catch (e) { }
+    const sansMode = H.filter(p => p.fini && p.mode !== "cartes" && p.mode !== "autres").length;
+    return `<p class="hint"><b>🔎 Diagnostic</b><br>Parties simulées : ${sims.length} (${sims.filter(p => p.fini).length} terminées) · sans mode : ${sansMode}<br>Gloire réelle — Cartes : ${pick("cartes", 1)} · Autres : ${pick("autres", 1)}<br>Gloire affichée — Cartes : ${pick("cartes")} · Autres : ${pick("autres")}<br>Profil public envoyé : ${E(pub)}<br>Stats forcées : ${simOv() ? "OUI ⚠️" : "non"}</p><button class="btn" data-x="simfix">🔧 Réparer et resynchroniser</button>`; };
+  const simFix = async () => { const js = simJeux(); let n = 0, H = Core.hist || [];
+    for (const p of H.filter(p => p.fini && p.mode !== "cartes" && p.mode !== "autres")) { const g = js.find(x => x.name === p.jeu); p.mode = g ? g.mode : "cartes"; if (await Core.save({ ...p })) n++; }
+    if (simOv()) Core.set("adm.ov", {});
+    try { await Core.list(); } catch (e) { }
+    let pub = ""; try { Cloud._pe = ""; Cloud._last = null; await Cloud.pushProfile(true); pub = Cloud._pe ? " · ❌ profil : " + Cloud._pe : " · ✅ profil public mis à jour"; } catch (e) { }
+    jrn("🤖 Simulateur : réparation (" + n + " parties)"); SIM.msg = "🔧 " + n + " partie(s) réparée(s)" + pub; };
   const simDelay = ms => new Promise(r => setTimeout(r, ms));
-  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["simgo", "simstop", "simdel"].includes(b.dataset.x) || !admin()) return;
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["simgo", "simstop", "simdel", "simfix"].includes(b.dataset.x) || !admin()) return;
     if (b.dataset.x === "simstop") { SIM.stop = true; return; }
+    if (b.dataset.x === "simfix") { await simFix(); redrawAdm(); return; }
     if (b.dataset.x === "simdel") { const l = (Core.hist || []).filter(p => p.sim); if (!l.length || !confirm("Supprimer " + l.length + " partie(s) simulée(s) ?")) return;
       for (const p of l) await Core.remove(p.id); jrn("🤖 Parties simulées supprimées : " + l.length); SIM.msg = "🗑️ " + l.length + " supprimée(s)."; redrawAdm(); return; }
     if (SIM.run) return;
