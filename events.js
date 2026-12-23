@@ -1877,6 +1877,63 @@ grant execute on function public.sm_norm(text) to authenticated;
   // export RGPD d'un compte (fiche)
   onClick(ev => { const b = ev.target.closest('[data-x="fexp"]'); if (!b || !admin() || !FI.card) return; const strip = (v, d = 0) => d > 8 ? null : Array.isArray(v) ? v.map(x => strip(x, d + 1)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !/pass|hash|token|secret|salt/i.test(k)).map(([k, x]) => [k, strip(x, d + 1)])) : v;
     const o = { exporte_le: new Date().toISOString(), compte: FI.uid, donnees: strip(FI.card) }, u = URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], { type: "application/json" })), a = document.createElement("a"); a.href = u; a.download = "donnees-compte-" + String(FI.uid).slice(0, 8) + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); jrn("📦 Export des données du compte " + FI.uid); });
+  // ---------- v2.125.0 : vraie boutique (partout dans l'appli, objets exclusifs liés aux événements) ----------
+  const EXC = {};
+  const EXI = { nouvel: ["Voyageur du Nouvel An", "#1e1b4b,#fde047,#a78bfa,#1e1b4b"], crepe: ["Maître crêpier", "#fde68a,#f59e0b,#fff7ed,#f59e0b"], oeufs: ["Chasseur d’œufs d’or", "#f9a8d4,#86efac,#fde047,#a5b4fc"], tresor: ["Capitaine du trésor", "#0ea5e9,#fde047,#0369a1,#fde047"], chaudron: ["Sorcier d’automne", "#7c2d12,#f97316,#111,#f97316"], noel: ["Elfe du Père Noël", "#166534,#dc2626,#fff,#dc2626,#166534"] };
+  const NEWITEMS = [];
+  EV.forEach(e => { const d = EXI[e[0]]; if (!d) return; NEWITEMS.push(["c", "ev_" + e[0], e[1], "Cadre " + e[2].replace(/^(La |Le |L’|Capsule du |Calendrier de l’)/, ""), 180, d[1]], ["a", "ev_" + e[0], e[1], "Ambiance " + e[2].replace(/^(La |Le |L’|Capsule du |Calendrier de l’)/, ""), 140], ["t", d[0], e[1], "Titre " + d[0], 100]); NEWITEMS.slice(-3).forEach(x => { EXC[x[0] + ":" + x[1]] = e[0]; }); });
+  NEWITEMS.push(["a", "galaxie", "🌌", "Ambiance Galaxie", 130], ["a", "sakura", "🌸", "Ambiance Sakura", 110], ["t", "Stratège", "♟️", "Titre Stratège", 90], ["t", "Parieur fou", "🎰", "Titre Parieur fou", 120], ["c", "aurore", "🌈", "Cadre Aurore", 140, "#34d399,#60a5fa,#c084fc,#f472b6,#34d399"]);
+  NEWITEMS.forEach(x => { if (SHOP.some(y => y[0] === x[0] && y[1] === x[1])) return; SHOP.push(x);
+    if (x[0] === "c") CADRES.push([x[1], x[2] + " " + x[3].replace("Cadre ", ""), "boutique", () => owned("c:" + x[1]), x[5]]); else if (x[0] === "a") AMBS.push([x[1], x[2], x[3].replace("Ambiance ", ""), 999]); else if (x[0] === "t") { TITRES.push([x[1], 999]); TITRES.sort((a, b) => a[1] - b[1]); } });
+  const evOf = x => EXC[x[0] + ":" + x[1]] ? EV.find(e => e[0] === EXC[x[0] + ":" + x[1]]) : null;
+  const actif = e => { const n = md(NOW()); return e[3] <= e[4] ? n >= e[3] && n <= e[4] : (n >= e[3] || n <= e[4]); };
+  const dispoX = x => { const e = evOf(x); return !e || actif(e); };
+  const jMD = n => new Date(NOW().getFullYear(), Math.floor(n / 100) - 1, n % 100);
+  const joursAvant = n => { const a = new Date(NOW().getFullYear(), NOW().getMonth(), NOW().getDate()); let b = jMD(n); if (b < a) b = new Date(b.getFullYear() + 1, b.getMonth(), b.getDate()); return Math.round((b - a) / 864e5); };
+  const moisFr = n => ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][Math.floor(n / 100) - 1];
+  const offreI = () => { const l = SHOP.map((x, i) => i).filter(i => SHOP[i][0] !== "b" && dispoX(SHOP[i]) && !aDeja(SHOP[i])); return l.length ? l[Math.floor(NOWMS() / 864e5) % l.length] : -1; };
+  const prixN = (x, i) => i === offreI() ? Math.round(x[4] * 0.7) : x[4];
+  const SH = { tab: "all", q: "" };
+  const TABS = [["all", "🛍️ Tout"], ["ev", "⏳ Événement"], ["c", "🖼️ Cadres"], ["a", "🎨 Ambiances"], ["t", "🎖️ Titres"], ["b", "🎁 Bonus"]];
+  const shRow = ([x, i]) => { const e = evOf(x), lock = !dispoX(x), got = aDeja(x), p = prixN(x, i), nom = x[3];
+    const tag = e ? (lock ? `<small>🔒 ${E(e[1])} ${E(e[2])} · revient en ${moisFr(e[3])} (dans ${joursAvant(e[3])} j)</small>` : `<small>⏳ ${E(e[1])} exclusif · encore ${Math.max(0, joursAvant(e[4]) )} j</small>`) : (i === offreI() ? "<small>⭐ Offre du jour −30 %</small>" : "");
+    const use = got ? `<small><a href="#/${x[0] === "a" ? "ambiances" : "vestiaire"}">Équiper ›</a></small>` : "";
+    return `<p style="display:flex;justify-content:space-between;align-items:center;gap:8px;${lock ? "opacity:.55" : ""}"><span>${x[2]} <b>${E(nom)}</b><br>${tag}${use}</span>${got ? "<b>✅ Acheté</b>" : lock ? "<b>🔒</b>" : `<button data-x="buy" data-i="${i}" ${pieces() < p ? "disabled" : ""}>🪙 ${p}${i === offreI() ? " <s style=\"opacity:.6\">" + x[4] + "</s>" : ""}</button>`}</p>`; };
+  const shList = () => { const q = Core.norm(SH.q || ""), all = SHOP.map((x, i) => [x, i]).filter(([x]) => (SH.tab === "all" || (SH.tab === "ev" ? !!evOf(x) : x[0] === SH.tab)) && (!q || Core.norm(x[3]).includes(q)));
+    if (!all.length) return "<p>Aucun objet ne correspond.</p>";
+    const dispo = all.filter(([x]) => dispoX(x)), verr = all.filter(([x]) => !dispoX(x)), sec = (t, l) => l.length ? `<section class="card"><h2>${t}</h2>${l.map(shRow).join("")}</section>` : "";
+    const cat = [["c", "🖼️ Bordures"], ["a", "🎨 Ambiances"], ["t", "🎖️ Titres"], ["b", "🎁 Bonus du jour"]];
+    return sec("⏳ Exclusivités de l’événement en cours", dispo.filter(([x]) => evOf(x))) + cat.map(([k, t]) => sec(t, dispo.filter(([x]) => !evOf(x) && x[0] === k))).join("") + sec("🔒 Prochainement (événements à venir)", verr); };
+  const shopPage = () => { if (!flagOn("boutique") && !admin()) return `<section class="card"><h2>⏸️ Boutique indisponible</h2><p>Elle est fermée pour le moment. Reviens plus tard.</p></section>`;
+    const cur = EV.find(actif), nxt = [...EV].filter(e => !actif(e)).sort((a, b) => joursAvant(a[3]) - joursAvant(b[3]))[0], today = new Date(NOW()).toDateString(), daily = Core.get("event.shopdaily") !== today;
+    const o = offreI();
+    return `<section class="card"><h1>🪙 Boutique</h1><p style="font-size:24px;text-align:center"><b>${pieces()}</b> pièces</p><p class="hint" style="text-align:center">+5 par récompense gagnée, +20 par soirée terminée, codes promo, bonus quotidien.</p>
+      <p style="text-align:center">${daily ? `<button class="btn main" data-x="shdaily">🎁 Bonus du jour : +5 🪙</button>` : "✅ Bonus du jour déjà pris"}</p></section>
+      <section class="card"><h2>${cur ? E(cur[1]) + " En ce moment : " + E(cur[2]) : "📅 Pas d’événement en cours"}</h2><p>${cur ? `Objets <b>exclusifs</b> disponibles jusqu’au ${jMD(cur[4]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} (encore ${joursAvant(cur[4])} j) : cadre, ambiance et titre à ne pas rater.` : "Les objets exclusifs reviennent avec le prochain événement."}${nxt ? `<br><small>Prochain : ${E(nxt[1])} ${E(nxt[2])} dans ${joursAvant(nxt[3])} j.</small>` : ""}</p></section>
+      ${o >= 0 ? `<section class="card"><h2>⭐ Offre du jour −30 %</h2><p>${SHOP[o][2]} <b>${E(SHOP[o][3])}</b> : ${prixN(SHOP[o], o)} pièces <s style="opacity:.6">${SHOP[o][4]}</s></p></section>` : ""}
+      <section class="card"><p style="display:flex;flex-wrap:wrap;gap:6px;margin:0">${TABS.map(([k, t]) => `<button class="btn ${SH.tab === k ? "main" : ""}" data-x="shtab" data-v="${k}" style="display:inline-block;width:auto;padding:7px 12px;font-size:13px">${t}</button>`).join("")}</p><input id="evshq" value="${E(SH.q)}" placeholder="🔍 Chercher un objet" autocomplete="off"></section>
+      <div id="evshl">${shList()}</div>
+      ${flagOn("codes") || admin() ? `<section class="card"><h2>🎟️ Code promo</h2><input id="evcode" placeholder="Saisis ton code" maxlength="24" autocomplete="off"><button class="btn main" data-x="evredeem">Valider</button><p id="evcm" class="hint"></p></section>` : ""}`; };
+  PAGES.boutique = shopPage;
+  document.addEventListener("input", ev => { if (ev.target.id !== "evshq") return; SH.q = ev.target.value.slice(0, 40); const l = document.getElementById("evshl"); if (l) l.innerHTML = shList(); });
+  // achat : géré ici (prix de l'offre du jour, objets exclusifs disponibles seulement pendant l'événement)
+  document.addEventListener("click", ev => { const t = ev.target.closest && ev.target.closest("[data-x]"); if (!t) return; const k = t.dataset.x;
+    if (k === "buy") { ev.stopImmediatePropagation(); const i = Number(t.dataset.i), x = SHOP[i]; if (!x || aDeja(x) || !dispoX(x)) return; const p = prixN(x, i); if (pieces() < p) return;
+      Core.set("event.depense", (Core.get("event.depense") || 0) + p);
+      if (x[0] === "b") { if (x[1] === "booster") Core.set("event.pack", null); else if (x[1] === "coffre") Core.set("event.coffres", (Core.get("event.coffres") || 0) - 1); else if (x[1] === "defi") { const d = Core.get("event.defi") || {}; Core.set("event.defi", { ...d, day: null }); } else if (x[1] === "roue") { const r = Core.get("event.roue") || {}; Core.set("event.roue", { ...r, day: null }); } }
+      else Core.set("event.achats", [...(Core.get("event.achats") || []), x[0] + ":" + x[1]]);
+      try { confetti(); } catch (e) { } show("boutique"); majChip(); return; }
+    if (k === "shtab") { SH.tab = t.dataset.v; show("boutique"); return; }
+    if (k === "shdaily") { const today = new Date(NOW()).toDateString(); if (Core.get("event.shopdaily") === today) return; Core.set("event.shopdaily", today); gagner(5); show("boutique"); majChip(); } }, true);
+  CLES.push("shopdaily");
+  // la boutique partout : pastille en haut de chaque page, menu Plus, accueil
+  const shopChip = document.createElement("a"); shopChip.id = "evshop"; shopChip.className = "evchip"; shopChip.href = "#/boutique"; shopChip.style.cssText = "margin-top:6px;background:linear-gradient(90deg,#f59e0b,#eab308);box-shadow:0 4px 14px #f59e0b66";
+  function majChip() { try { if (!flagOn("boutique") && !admin()) { shopChip.style.display = "none"; return; } shopChip.style.display = ""; const e = EV.find(actif); shopChip.textContent = "🪙 " + pieces() + " · Boutique" + (e ? " " + e[1] : ""); } catch (er) { } }
+  try { chip.after(shopChip); } catch (e) { document.querySelector("header") && document.querySelector("header").appendChild(shopChip); }
+  majChip(); setInterval(majChip, 3000); window.addEventListener("hashchange", majChip);
+  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return (flagOn("boutique") || admin()) ? h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/boutique"><i>🪙</i><span>Boutique<small>Objets exclusifs, offres, codes promo</small></span><u>›</u></a>') : h; }; }
+  { const oh = PAGES[""]; if (oh) PAGES[""] = function () { const h = oh.apply(this, arguments); if (!flagOn("boutique") && !admin()) return h; const e = EV.find(actif);
+      return h + `<section class="card nav"><a href="#/boutique"><i>🪙</i><span>Boutique · ${pieces()} pièces<small>${e ? E(e[1]) + " Objets exclusifs : " + E(e[2]) : "Offre du jour et nouveautés"}</small></span><u>›</u></a></section>`; }; }
   if (PAGES.admin) { const a20 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a20.apply(this, arguments); const hs = location.hash;
     if (/^#\/admin\/codes\/?$/.test(hs)) return cdPage(); if (/^#\/admin\/modules\/?$/.test(hs)) return fgPage(); if (/^#\/admin\/alertes\/?$/.test(hs)) return alPage(); if (/^#\/admin\/import\/?$/.test(hs)) return imPage();
     let h = a20.apply(this, arguments); if (FI.card && /^#\/admin\/fiche\//.test(hs)) h = h.replace('<button class="btn" data-x="fname">', '<button class="btn" data-x="fexp">📦 Exporter les données (RGPD)</button><button class="btn" data-x="fname">'); return h; }; }
