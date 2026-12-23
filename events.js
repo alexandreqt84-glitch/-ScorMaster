@@ -1111,6 +1111,10 @@
   const cfgClean = c => { const o = { over: {}, custom: [] }; c = c || {};
     Object.entries(c.over || {}).slice(0, 40).forEach(([id, v]) => { if (!/^\w{1,20}$/.test(id) || !v) return; const x = { off: !!v.off }; if (okMD(v.start) && okMD(v.end) && v.start <= v.end) { x.start = v.start; x.end = v.end; } o.over[id] = x; });
     (c.custom || []).slice(0, 10).forEach(v => { if (!v || !okMD(v.start) || !okMD(v.end) || v.start > v.end) return; const nom = String(v.nom || "").trim().slice(0, 40); if (!nom) return; o.custom.push({ nom, emoji: String(v.emoji || "🎉").slice(0, 8), start: v.start, end: v.end, desc: String(v.desc || "").slice(0, 200), reward: String(v.reward || nom).slice(0, 60) }); });
+    const m = c.maint; if (m && typeof m === "object") { const x = { on: !!m.on, msg: String(m.msg || "").slice(0, 200), banner: String(m.banner || "").slice(0, 200) }; if (x.on || x.msg || x.banner) o.maint = x; }
+    if (/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(String(c.minv || ""))) o.minv = String(c.minv);
+    if (c.flags && typeof c.flags === "object") { const f = {}; ["boutique", "soiree", "codes"].forEach(k => { if (c.flags[k] === false) f[k] = false; }); if (Object.keys(f).length) o.flags = f; }
+    if (Array.isArray(c.codes)) { const l = []; c.codes.slice(0, 30).forEach(x => { if (x && /^[a-f0-9]{64}$/.test(String(x.h)) && Number.isFinite(+x.p) && +x.p >= 1 && +x.p <= 500) l.push({ h: x.h, p: Math.round(+x.p), n: String(x.n || "Code promo").slice(0, 30), until: /^\d{4}-\d{2}-\d{2}$/.test(String(x.until || "")) ? x.until : "" }); }); if (l.length) o.codes = l; }
     return o; };
   let CF = (() => { try { return cfgClean(JSON.parse(localStorage.getItem(CFGK))); } catch (e) { return cfgClean({}); } })();
   const appliquerCfg = () => {
@@ -1120,7 +1124,7 @@
   };
   appliquerCfg(); { const c = EV.find(e => md(NOW()) >= e[3] && md(NOW()) <= e[4]); if (!c) chip.textContent = "🏆 Événement"; }
   onClick(ev => { const b = ev.target.closest('[data-x="cclaim"]'); if (!b) return; const c = CF.custom[Number(b.dataset.i)]; if (!c || !(md(NOW()) >= c.start && md(NOW()) <= c.end)) return; win(c.reward + " " + NOW().getFullYear()); show("bonus"); });
-  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); } } catch (e) { } }
+  async function chargerCfg() { try { if (typeof Cloud === "undefined" || !Cloud.cfg || !(Cloud.cfg() || {}).url) return; const r = await Cloud.rest("GET", "event_config?id=eq.main&select=data"); if (r && r[0] && r[0].data) { CF = cfgClean(r[0].data); localStorage.setItem(CFGK, JSON.stringify(CF)); appliquerCfg(); verrou(); } } catch (e) { } }
   setTimeout(chargerCfg, 800);
   // --- état des pages admin ---
   const ST = { dg: null, au: null, db: null, ec: null, msg: "", busy: false };
@@ -1509,12 +1513,12 @@ grant execute on function public.sm_norm(text) to authenticated;
   const RCK = "sm_adm_recent";
   const rcGet = () => { try { const l = JSON.parse(localStorage.getItem(RCK)); return Array.isArray(l) ? l.filter(x => /^[a-z0-9]{2,20}$/i.test(x)).slice(0, 4) : []; } catch (e) { return []; } };
   window.addEventListener("hashchange", () => { try { const m = location.hash.match(/^#\/admin\/([a-z0-9]{2,20})/i); if (m && admin()) { const l = [m[1]].concat(rcGet().filter(x => x !== m[1])).slice(0, 4); localStorage.setItem(RCK, JSON.stringify(l)); } } catch (e) { } });
-  const MENUG = [["👥 Comptes et joueurs", ["fiches", "comptes", "visiteurs", "bans", "noirs", "signalements", "retours", "depannage", "joueurs", "moi"]], ["📊 Suivi et sécurité", ["tableau", "tbcomptes", "stats", "suspects", "audit", "securite", "connexion", "sante", "retention"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🎲 Mes données", ["parties", "donnees", "cadres", "titres", "export"]], ["🧰 Outils", ["diagnostic", "sauve", "simu"]], ["⚠️ Zone sensible", ["danger"]]];
+  const MENUG = [["👥 Comptes et joueurs", ["fiches", "comptes", "visiteurs", "bans", "noirs", "signalements", "retours", "depannage", "joueurs", "moi"]], ["📊 Suivi et sécurité", ["tableau", "tbcomptes", "stats", "suspects", "audit", "securite", "connexion", "sante", "retention", "produit", "alertes"]], ["🎉 Événements et annonces", ["evenements", "evconfig", "annonce", "bonus"]], ["🎲 Mes données", ["parties", "donnees", "cadres", "titres", "export"]], ["🧰 Outils", ["diagnostic", "sauve", "simu", "maintenance", "modules", "codes", "import"]], ["⚠️ Zone sensible", ["danger"]]];
   onClick(ev => { const b = ev.target.closest('[data-x="alock"]'); if (!b || !admin()) return; try { const o = JSON.parse(localStorage.getItem("sm_admin_v1")) || {}; o.on = false; localStorage.setItem("sm_admin_v1", JSON.stringify(o)); } catch (e) { } jrn("🔒 Mode admin verrouillé"); location.hash = "#/admin"; redrawAdm(); });
   document.addEventListener("input", ev => { if (ev.target.id !== "evadq") return; const q = Core.norm(ev.target.value || ""); document.querySelectorAll("#evadmenu .evmg").forEach(g => { let n = 0; g.querySelectorAll("a").forEach(a => { const ok = !q || Core.norm(a.textContent).includes(q); a.style.display = ok ? "" : "none"; if (ok) n++; }); g.style.display = n ? "" : "none"; }); });
   if (PAGES.admin) { const a15 = PAGES.admin; PAGES.admin = function () { let h = a15.apply(this, arguments);
     if (!admin() || !/^#\/admin\/?$/.test(location.hash)) return h;
-    [["simu", "🤖", "Simulateur de parties", "Parties en boucle sur mon compte"], ["retention", "📈", "Rétention", "Visiteurs qui reviennent, nouveaux par semaine"]].forEach(([k, i, t, d]) => { if (!h.includes('href="#/admin/' + k + '"')) h = h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/' + k + '"><i>' + i + '</i><span>' + t + '<small>' + d + '</small></span><u>›</u></a>'); });
+    [["simu", "🤖", "Simulateur de parties", "Parties en boucle sur mon compte"], ["retention", "📈", "Rétention", "Visiteurs qui reviennent, nouveaux par semaine"], ["produit", "📊", "Statistiques produit", "Jeux les plus joués, parties par jour"], ["maintenance", "🛠️", "Maintenance et version", "Bannière, blocage, version minimale"], ["modules", "🎚️", "Modules", "Couper ou activer boutique, soirée, codes"], ["codes", "🎟️", "Codes promo", "Pièces offertes via un code"], ["alertes", "🔔", "Centre d’alertes", "Ce qui demande ton attention"], ["import", "📥", "Import CSV", "Événements personnalisés en masse"]].forEach(([k, i, t, d]) => { if (!h.includes('href="#/admin/' + k + '"')) h = h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/' + k + '"><i>' + i + '</i><span>' + t + '<small>' + d + '</small></span><u>›</u></a>'); });
     try { const m = h.match(/<section class="card nav">([\s\S]*?)<\/section>/); if (!m) return h;
       const items = [], rest = m[1].replace(/<a [^>]*href="#\/(?:admin\/)?([^"/?#]*)[^"]*"[\s\S]*?<\/a>/g, (all, k) => { items.push([k, all]); return ""; }).replace(/<h2>[\s\S]*?<\/h2>/, "");
       if (items.length < 4) return h;
@@ -1619,12 +1623,25 @@ grant execute on function public.sm_norm(text) to authenticated;
   };
   poserGardes(); setTimeout(poserGardes, 0); setTimeout(poserGardes, 1500); addEventListener("hashchange", poserGardes);
   // ---------- v2.121.2 : simulateur de parties (mode admin, parties marquées « simulées ») ----------
-  const SIM = { wins: 0, run: false, stop: false, done: 0, total: 0, msg: "" };
+  const SIM = { q: "", wins: 0, run: false, stop: false, done: 0, total: 0, msg: "" };
   const simJeux = () => [...(window.CAT_CARTES || []).map(g => ({ ...g, mode: "cartes" })), ...(window.CAT_AUTRES || []).map(g => ({ ...g, mode: "autres" }))].filter(g => g && g.name);
+  const simMatch = g => { const q = Core.norm(SIM.q || ""); return !q || Core.norm(g.name || "").includes(q); };
+  const simOpts = () => { const js = simJeux(), l = js.map((g, i) => [g, i]).filter(([g]) => simMatch(g)); return `<option value="">🎲 Au hasard${SIM.q ? " (parmi " + l.length + ")" : ""}</option><option value="all">🔁 Tous les jeux à tour de rôle${SIM.q ? " (parmi " + l.length + ")" : ""}</option>` + l.map(([g, i]) => `<option value="${i}">${E((g.emoji || "") + " " + g.name)}</option>`).join(""); };
+  document.addEventListener("input", ev => { if (ev.target.id !== "simq") return; SIM.q = ev.target.value.slice(0, 40); const sel = document.getElementById("simj"); if (sel) { const cur = sel.value; sel.innerHTML = simOpts(); if ([...sel.options].some(o => o.value === cur)) sel.value = cur; } });
+  // partie « jouée pour de vrai » : manches une à une, règles du jeu (objectif, plus petit score gagnant, coopératif), fin quand l'objectif est atteint
+  const simPlay = (g, names, iv, meIdx) => { const q = (Array.isArray(g.quick) ? g.quick : []).map(Number).filter(x => Number.isFinite(x) && Math.abs(x) <= 300), tgt = Number(g.target) || 0, low = !!g.low, tot = names.map(() => 0), M = [];
+    const draw = best => { let x = null; for (let t = 0; t < best; t++) { const c = q.length ? q[Math.floor(Math.random() * q.length)] * (Math.random() < .5 ? 1 : 1 + Math.floor(Math.random() * 2)) : Math.floor(Math.random() * 21); if (x === null || (low ? c < x : c > x)) x = c; } return x; };
+    const lead = () => { const b = low ? Math.min(...tot) : Math.max(...tot); const w = tot.map((t, i) => t === b ? i : -1).filter(i => i >= 0); return w.length === 1 ? w[0] : -1; };
+    const round = k => { const r = names.map((_, i) => draw(i === iv ? k : 1)); M.push(r); r.forEach((x, i) => tot[i] += x); };
+    const fin = () => tgt ? (low ? tot.some(t => t >= tgt) : tot.some(t => t >= tgt)) : M.length >= 3 + Math.floor(Math.random() * 5);
+    let guard = 0; while ((!fin() || M.length < 2) && guard++ < 40) round(3);
+    guard = 0; while (lead() !== iv && guard++ < 12) round(8);
+    return M; };
   const simPage = () => { const js = simJeux(), me = (Core.me() || {}).nom || "";
     const nSim = (Core.hist || []).filter(p => p.sim).length;
     return simFill(backA + `<section class="card"><h1>🤖 Simulateur de parties</h1><p class="hint">Crée des parties complètes en boucle sur ton compte (${E(me || "⚠️ aucun pseudo défini")}). Chaque partie est marquée « simulée » pour pouvoir toutes les supprimer d’un coup. Réservé au mode admin.</p>${simOv() ? `<p style="color:#d9534f"><b>⚠️ Statistiques forcées (mode test) actives</b> : elles bloquent le comptage réel. Elles seront désactivées au lancement (ou va dans « Mon compte — mode test » → Remettre à zéro).</p>` : ""}${SIM.msg ? `<p>${E(SIM.msg)}</p>` : ""}
-    <label>Jeu <select id="simj"><option value="">🎲 Au hasard</option><option value="all">🔁 Tous les jeux à tour de rôle</option>${js.map((g, i) => `<option value="${i}">${E((g.emoji || "") + " " + g.name)}</option>`).join("")}</select></label>
+    <label>🔍 Chercher un jeu <input id="simq" value="${E(SIM.q)}" placeholder="Nom du jeu (ex. tarot, belote…)" autocomplete="off"></label>
+    <label>Jeu <select id="simj">${simOpts()}</select></label>
     <label>Nombre de parties <input id="simn" type="number" min="1" max="500" value="10"></label>
     <label>Adversaires (séparés par des virgules) <input id="simo" value="Bot A, Bot B"></label>
     <label>Étaler les dates <select id="simd"><option value="0">Maintenant</option><option value="7">Sur 7 jours</option><option value="30">Sur 30 jours</option></select></label>
@@ -1656,7 +1673,7 @@ grant execute on function public.sm_norm(text) to authenticated;
       for (const p of l) await Core.remove(p.id); jrn("🤖 Parties simulées supprimées : " + l.length); SIM.msg = "🗑️ " + l.length + " supprimée(s)."; redrawAdm(); return; }
     if (SIM.run) return;
     const me = ((Core.me() || {}).nom || "").trim(); if (!me) { SIM.msg = "❌ Définis d’abord ton pseudo."; redrawAdm(); return; }
-    const js = simJeux(); if (!js.length) { SIM.msg = "❌ Catalogue de jeux introuvable."; redrawAdm(); return; }
+    const js = simJeux(); if (!js.length || !js.some(simMatch)) { SIM.msg = "❌ Aucun jeu ne correspond à la recherche."; redrawAdm(); return; }
     const v = id => (document.getElementById(id) || {}).value || "";
     const SPR = [0, 7, 30].includes(+v("simd")) ? +v("simd") : 0, DLY = Math.max(50, Math.min(3000, +v("simv") || 400)), n = Math.max(1, Math.min(500, parseInt(v("simn"), 10) || 1)), win = Math.max(0, Math.min(100, parseInt(v("simw"), 10) || 0)) / 100;
     const opp = [...new Set(v("simo").split(",").map(x => x.trim().slice(0, 20)).filter(x => x && Core.norm(x) !== Core.norm(me)))].slice(0, 5); if (!opp.length) opp.push("Bot A");
@@ -1666,9 +1683,9 @@ grant execute on function public.sm_norm(text) to authenticated;
     try { await Core.list(); } catch (e) { }
     SIM.run = true; SIM.stop = false; SIM.done = 0; SIM.wins = 0; SIM.total = n; const pg0 = simPg(); SIM.msg = ""; redrawAdm();
     try { for (let k = 0; k < n && !SIM.stop; k++) {
-      const g = v("simj") === "all" ? js[k % js.length] : v("simj") !== "" ? js[+v("simj")] : js[Math.floor(Math.random() * js.length)], names = [me, ...opp].sort(() => Math.random() - .5);
+      const pool = js.filter(simMatch), g = v("simj") === "all" ? pool[k % pool.length] : v("simj") !== "" ? js[+v("simj")] : pool[Math.floor(Math.random() * pool.length)], names = [me, ...opp].sort(() => Math.random() - .5);
       const p = Core.create(g, names, g.target || 0, 0, 0), rounds = 3 + Math.floor(Math.random() * 5), iw = names.indexOf(me), meWins = Math.random() < win, others = names.map((_, i) => i).filter(i => i !== iw), iv = meWins ? iw : others[Math.floor(Math.random() * others.length)];
-      for (let r = 0; r < rounds; r++) p.manches.push(names.map((_, i) => { const r0 = Math.floor(Math.random() * 15); return i === iv ? (g.low ? Math.floor(Math.random() * 4) : 20 + r0) : (g.low ? 8 + r0 : r0 + 2); }));
+      p.manches = simPlay(g, names, iv, iw); if (g.coop) p.victoire = meWins;
       p.fini = true; p.sim = true; p.date = new Date(Date.now() - Math.floor(Math.random() * (SPR ? SPR * 864e5 : 3e5))).toISOString();
       if (!(await Core.save(p))) { SIM.msg = "❌ Stockage plein, boucle arrêtée."; break; }
       SIM.done++; if (meWins) SIM.wins++; if (location.hash.startsWith("#/admin/simu")) redrawAdm(); await simDelay(DLY); }
@@ -1689,6 +1706,50 @@ grant execute on function public.sm_norm(text) to authenticated;
     return backA + `<section class="card"><h1>📈 Rétention</h1><p class="hint">Estimation depuis les visites enregistrées : un visiteur « revient à J+n » si sa dernière visite a lieu au moins n jours après sa première.</p>${VSX.err ? `<p>${E(VSX.err)}</p>` : ""}${VSX.list ? `<p>Revenus à J+1 : <b>${taux(1)}</b><br>Revenus à J+7 : <b>${taux(7)}</b><br>Revenus à J+30 : <b>${taux(30)}</b></p><h2>Nouveaux visiteurs par semaine</h2>${sem.map(([t, n]) => `<p style="margin:4px 0">${E(t)} <b>${n}</b><br><span style="display:block;height:8px;border-radius:4px;background:var(--accent,#4a7);width:${Math.round(100 * n / mx)}%"></span></p>`).join("")}` : "<p>⏳ Chargement…</p>"}<button class="btn" data-x="vsref">🔄 Actualiser</button></section>`; };
   if (PAGES.admin) { const a18 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a18.apply(this, arguments); if (/^#\/admin\/retention\/?$/.test(location.hash)) return retPage(); const h = a18.apply(this, arguments);
     return /^#\/admin\/?$/.test(location.hash) ? h.replace('<section class="card nav"><h2>Que veux-tu faire ?</h2>', '<section class="card nav"><h2>Que veux-tu faire ?</h2><a href="#/admin/retention"><i>📈</i><span>Rétention<small>Visiteurs qui reviennent, nouveaux par semaine</small></span><u>›</u></a>') : h; }; }
+  // ---------- v2.123.0 : maintenance, version minimale, bannière, statistiques produit ----------
+  const vcmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+  var verrou = function () { try { const old = document.getElementById("evlock"), ban = document.getElementById("evbanner");
+      const libre = admin() || /^#\/admin/.test(location.hash);
+      const mv = CF.minv, m = CF.maint || {}; let html = "";
+      if (!libre && mv && Core.VERSION && vcmp(Core.VERSION, mv) < 0) html = `<h2>⬆️ Mise à jour requise</h2><p>Une version plus récente (${E(mv)}) est nécessaire pour continuer.</p><button class="btn main" data-x="evupd">🔄 Mettre à jour maintenant</button>`;
+      else if (!libre && m.on) html = `<h2>🛠️ Maintenance</h2><p>${E(m.msg || "L’application est en maintenance. Reviens dans quelques instants.")}</p><button class="btn main" onclick="location.reload()">🔄 Réessayer</button>`;
+      if (html) { if (!old) { const d = document.createElement("div"); d.id = "evlock"; d.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0b1020;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px"; d.innerHTML = html; document.body.appendChild(d); } else if (old.innerHTML !== html) old.innerHTML = html; } else if (old) old.remove();
+      if (m.banner && !libre && !sessionStorage.getItem("sm_ban_off")) { if (!ban) { const d = document.createElement("div"); d.id = "evbanner"; d.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:#d97706;color:#fff;padding:8px 12px;font-size:14px;text-align:center"; d.innerHTML = `<span></span> <button data-x="evbanx" style="background:none;border:0;color:#fff;font-size:16px">✕</button>`; d.firstChild.textContent = "📢 " + m.banner; document.body.appendChild(d); } } else if (ban) ban.remove();
+    } catch (e) { } }
+  document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest("[data-x]"); if (!b) return;
+    if (b.dataset.x === "evbanx") { try { sessionStorage.setItem("sm_ban_off", "1"); } catch (e) { } verrou(); return; }
+    if (b.dataset.x === "evupd") { try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { } location.reload(); } });
+  verrou(); window.addEventListener("hashchange", verrou);
+  const MT = { msg: "" };
+  const mtPage = () => { const m = CF.maint || {}; return backA + `<section class="card"><h1>🛠️ Maintenance et version</h1><p class="hint">Version de cet appareil : <b>${E(Core.VERSION || "?")}</b>. Ces réglages sont publiés pour tous les joueurs (ils les voient à leur prochaine ouverture). Toi, en mode admin, tu n’es jamais bloqué.</p>${MT.msg ? `<p>${E(MT.msg)}</p>` : ""}
+    <h2>📢 Bannière d’information</h2><input id="mtban" value="${E(m.banner || "")}" maxlength="200" placeholder="Ex. Nouveau jeu disponible ce soir !"><p class="hint">Bandeau orange en haut de l’écran, que le joueur peut fermer. Vide = pas de bannière.</p>
+    <h2>🚧 Mode maintenance (bloque l’appli)</h2><label><input type="checkbox" id="mton" ${m.on ? "checked" : ""}> Bloquer l’accès pour tous les joueurs</label><input id="mtmsg" value="${E(m.msg || "")}" maxlength="200" placeholder="Message affiché (facultatif)">
+    <h2>⬆️ Version minimale</h2><input id="mtmin" value="${E(CF.minv || "")}" placeholder="Ex. ${E(Core.VERSION || "2.123.0")}" maxlength="12"><p class="hint">Les appareils avec une version plus ancienne voient « Mise à jour requise ». Ne mets que des versions déjà en ligne : tu ne peux pas dépasser ${E(Core.VERSION || "ta version")}. Vide = aucune exigence.</p>
+    <button class="btn main" data-x="mtpub">📤 Publier pour tous</button> <button class="btn" data-x="mtoff">♻️ Tout désactiver</button></section>`; };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["mtpub", "mtoff"].includes(b.dataset.x) || !admin()) return; const v = id => ((document.getElementById(id) || {}).value || "").trim();
+    try { const c = JSON.parse(JSON.stringify(CF)); delete c.maint; delete c.minv;
+      if (b.dataset.x === "mtpub") { const on = !!(document.getElementById("mton") || {}).checked, minv = v("mtmin");
+        if (minv && (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(minv) || vcmp(minv, Core.VERSION) > 0)) { MT.msg = "❌ Version minimale invalide ou supérieure à celle de cet appareil (" + Core.VERSION + ")."; redrawAdm(); return; }
+        if (on && !sure("Le mode maintenance BLOQUE l’appli pour tous les joueurs.", "BLOQUER")) return;
+        c.maint = { on, msg: v("mtmsg"), banner: v("mtban") }; if (minv) c.minv = minv; }
+      const clean = cfgClean(c); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { }
+      jrn(b.dataset.x === "mtoff" ? "🛠️ Maintenance : tout désactivé" : "🛠️ Maintenance publiée" + (clean.maint && clean.maint.on ? " (BLOQUÉE)" : "") + (clean.minv ? " · min " + clean.minv : "")); MT.msg = "✅ Publié."; verrou(); redrawAdm();
+    } catch (e) { MT.msg = errA(e); redrawAdm(); } });
+  const PR = { sim: false };
+  const prPage = () => { const sh = (typeof Cloud !== "undefined" && Cloud.sh && Array.isArray(Cloud.sh.parties)) ? Cloud.sh.parties : [], seen = new Set(), all = [...(Core.hist || []), ...sh].filter(p => p && p.id && Array.isArray(p.joueurs) && !seen.has(p.id) && seen.add(p.id)).filter(p => PR.sim || !p.sim);
+    const fin = all.filter(p => p.fini), enc = all.filter(p => !p.fini), now = Date.now(), D = 864e5, t = p => new Date(p.date).getTime();
+    const cnt = {}; fin.forEach(p => cnt[p.jeu || "?"] = (cnt[p.jeu || "?"] || 0) + 1); const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = top.length ? top[0][1] : 1;
+    const days = [...Array(14)].map((_, k) => { const a = now - (13 - k) * D; return [new Date(a).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }), fin.filter(p => { const d = new Date(a); return new Date(t(p)).toDateString() === d.toDateString(); }).length]; }), md = Math.max(1, ...days.map(x => x[1]));
+    const avg = f => fin.length ? (fin.reduce((s, p) => s + f(p), 0) / fin.length).toFixed(1) : "—", rec = all.filter(p => now - t(p) < 30 * D), taux = rec.length ? Math.round(100 * rec.filter(p => p.fini).length / rec.length) + " %" : "—";
+    const bar = (n, m) => `<span style="display:block;height:8px;border-radius:4px;background:var(--accent,#4a7);width:${Math.max(3, Math.round(100 * n / m))}%"></span>`;
+    return backA + `<section class="card"><h1>📊 Statistiques produit</h1><p class="hint">Calculées sur les parties connues de cet appareil (les tiennes et celles partagées avec toi), pas sur tout le serveur.</p>
+    <p><b>${fin.length}</b> parties terminées · <b>${enc.length}</b> non terminées · taux de parties menées au bout (30 j) : <b>${taux}</b><br>Joueurs par partie : <b>${avg(p => p.joueurs.length)}</b> · manches par partie : <b>${avg(p => (p.manches || []).length)}</b></p>
+    <h2>🎮 Jeux les plus joués</h2>${top.length ? top.map(([n, c]) => `<p style="margin:4px 0">${E(n)} <b>${c}</b>${bar(c, mx)}</p>`).join("") : "<p>Aucune partie.</p>"}
+    <h2>📅 Parties par jour (14 j)</h2>${days.map(([d, c]) => `<p style="margin:3px 0"><small>${E(d)}</small> <b>${c}</b>${bar(c, md)}</p>`).join("")}
+    <label><input type="checkbox" id="prsim" ${PR.sim ? "checked" : ""}> Inclure les parties simulées</label></section>`; };
+  document.addEventListener("change", ev => { if (ev.target.id === "prsim") { PR.sim = ev.target.checked; redrawAdm(); } });
+  if (PAGES.admin) { const a19 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a19.apply(this, arguments);
+    if (/^#\/admin\/maintenance\/?$/.test(location.hash)) return mtPage(); if (/^#\/admin\/produit\/?$/.test(location.hash)) return prPage(); return a19.apply(this, arguments); }; }
   // ---------- Boutique de pièces + Mode soirée ----------
   function owned(id) { return (Core.get("event.achats") || []).includes(id); }
   const pieces = () => Math.max(0, badges().length * 5 + (Core.get("event.gain") || 0) - (Core.get("event.depense") || 0));
@@ -1749,4 +1810,74 @@ grant execute on function public.sm_norm(text) to authenticated;
   ["boutique", "soiree"].forEach(enrobe);
   GROUPES[1][1].push(["boutique", "🪙", "Boutique"]); GROUPES[2][1].push(["soiree", "🌙", "Mode soirée"]);
   if (["#/boutique", "#/soiree"].includes(location.hash)) show(location.hash.slice(2));
+  // ---------- v2.124.0 : interrupteurs de modules, codes promo, centre d'alertes, import CSV, export des données ----------
+  const FLG = [["boutique", "🪙", "Boutique de pièces", 1, "Boutique"], ["soiree", "🌙", "Mode soirée", 2, "Mode soirée"], ["codes", "🎟️", "Codes promo (saisie)", 0, ""]];
+  const flagOn = k => !(CF.flags && CF.flags[k] === false);
+  function flagsApply() { try { FLG.forEach(([k, ic, nom, gi, lab]) => { if (!gi) return; const arr = GROUPES[gi][1], i = arr.findIndex(e => e[0] === k), off = !flagOn(k) && !admin(); if (off && i >= 0) arr.splice(i, 1); else if (!off && i < 0) arr.push([k, ic, lab]); }); } catch (e) { } }
+  ["boutique", "soiree"].forEach(k => { const o = PAGES[k]; PAGES[k] = function () { if (!flagOn(k) && !admin()) return '<a class="evback" href="#/evenements">← Événement</a><section class="card"><h2>⏸️ Indisponible</h2><p>Cette fonction est désactivée pour le moment. Reviens plus tard.</p></section>'; return o.apply(this, arguments); }; });
+  const verrou0 = verrou; verrou = function () { verrou0(); flagsApply(); };
+  flagsApply();
+  // codes promo : on ne publie que l'empreinte SHA-256 (le code lui-même n'est jamais visible dans la base)
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sm-promo:" + String(t).trim().toUpperCase())))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const PK = "sm_adm_codes", pkGet = () => { try { const o = JSON.parse(localStorage.getItem(PK)); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const CD = { msg: "" };
+  const cdPage = () => { const l = CF.codes || [], mem = pkGet(), today = new Date().toISOString().slice(0, 10);
+    return backA + `<section class="card"><h1>🎟️ Codes promo</h1><p class="hint">Un joueur saisit le code dans la Boutique et reçoit les pièces, <b>une seule fois par compte/appareil</b>. Le nombre total d’utilisations n’est pas limité : mets une date de fin pour les codes partagés largement.</p>${CD.msg ? `<p>${E(CD.msg)}</p>` : ""}
+    ${l.length ? l.map((x, i) => `<p>🎟️ <b>${E(mem[x.h] || "(code inconnu sur cet appareil)")}</b> · ${x.p} 🪙 · ${E(x.n)}${x.until ? " · jusqu’au " + E(x.until) + (x.until < today ? " ⌛ expiré" : "") : ""} <button class="btn danger" style="display:inline-block;width:auto;padding:4px 10px" data-x="cddel" data-i="${i}">🗑️</button></p>`).join("") : "<p>Aucun code actif.</p>"}
+    <h2>➕ Nouveau code</h2><input id="cdc" placeholder="Code (ex. NOEL2026)" maxlength="24"><input id="cdp" type="number" min="1" max="500" value="50"><input id="cdn" placeholder="Nom (ex. Cadeau de Noël)" maxlength="30"><label>Valable jusqu’au <input id="cdu" type="date"></label>
+    <button class="btn main" data-x="cdadd">➕ Ajouter et publier</button></section>`; };
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["cdadd", "cddel"].includes(b.dataset.x) || !admin()) return; const v = id => ((document.getElementById(id) || {}).value || "").trim();
+    try { const c = JSON.parse(JSON.stringify(CF)); c.codes = c.codes || [];
+      if (b.dataset.x === "cddel") { const x = c.codes[+b.dataset.i]; if (!x || !confirm("Supprimer ce code ?")) return; c.codes.splice(+b.dataset.i, 1); jrn("🎟️ Code promo supprimé"); }
+      else { const code = v("cdc").toUpperCase().replace(/[^A-Z0-9_-]/g, ""), p = Math.round(+v("cdp"));
+        if (code.length < 4) { CD.msg = "❌ Code trop court (4 caractères minimum : lettres, chiffres, - ou _)."; redrawAdm(); return; }
+        if (!(p >= 1 && p <= 500)) { CD.msg = "❌ Montant entre 1 et 500 pièces."; redrawAdm(); return; }
+        const h = await sha(code); if (c.codes.some(x => x.h === h)) { CD.msg = "❌ Ce code existe déjà."; redrawAdm(); return; }
+        c.codes.push({ h, p, n: v("cdn") || "Code promo", until: v("cdu") }); const m = pkGet(); m[h] = code; try { localStorage.setItem(PK, JSON.stringify(m)); } catch (e) { } jrn("🎟️ Code promo créé (" + p + " pièces)"); }
+      const clean = cfgClean(c); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { } CD.msg = "✅ Publié."; redrawAdm();
+    } catch (e) { CD.msg = errA(e); redrawAdm(); } });
+  { const ob = PAGES.boutique; PAGES.boutique = function () { const h = ob.apply(this, arguments); if (!flagOn("codes") && !admin()) return h;
+    return h + `<section class="card"><h2>🎟️ Code promo</h2><input id="evcode" placeholder="Saisis ton code" maxlength="24" autocomplete="off"><button class="btn main" data-x="evredeem">Valider</button><p id="evcm" class="hint"></p></section>`; }; }
+  CLES.push("codes");
+  document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest('[data-x="evredeem"]'); if (!b) return; const m = document.getElementById("evcm"), say = t => { if (m) m.textContent = t; };
+    try { const lock = +sessionStorage.getItem("sm_code_lock") || 0; if (Date.now() < lock) return say("⏳ Trop d’essais : réessaie dans une minute.");
+      const raw = ((document.getElementById("evcode") || {}).value || "").trim(); if (!raw) return say("Saisis un code.");
+      const h = await sha(raw), x = (CF.codes || []).find(k => k.h === h), used = Core.get("event.codes") || [];
+      if (!x) { const n = (+sessionStorage.getItem("sm_code_try") || 0) + 1; sessionStorage.setItem("sm_code_try", String(n)); if (n >= 5) { sessionStorage.setItem("sm_code_lock", String(Date.now() + 6e4)); sessionStorage.setItem("sm_code_try", "0"); } return say("❌ Code inconnu."); }
+      if (x.until && x.until < new Date().toISOString().slice(0, 10)) return say("⌛ Ce code a expiré.");
+      if (used.includes(h)) return say("Tu as déjà utilisé ce code.");
+      Core.set("event.codes", [...used, h]); gagner(x.p); try { confetti(); } catch (e) { } show("boutique"); const m2 = document.getElementById("evcm"); if (m2) m2.textContent = "🎉 +" + x.p + " 🪙 (" + x.n + ")";
+    } catch (e) { say("Impossible de vérifier le code."); } });
+  // modules : interrupteurs + centre d'alertes + import CSV
+  const FG = { msg: "" };
+  const fgPage = () => backA + `<section class="card"><h1>🎚️ Modules</h1><p class="hint">Active ou coupe une fonction pour tous les joueurs, sans mise à jour. Toi (mode admin) tu la vois toujours.</p>${FG.msg ? `<p>${E(FG.msg)}</p>` : ""}
+    ${FLG.map(([k, ic, nom]) => `<p>${ic} <b>${E(nom)}</b> : ${flagOn(k) ? "✅ actif" : "⏸️ coupé"} <button class="btn" style="display:inline-block;width:auto;padding:6px 12px" data-x="fgtog" data-k="${k}">${flagOn(k) ? "Couper" : "Réactiver"}</button></p>`).join("")}</section>`;
+  onClick(async ev => { const b = ev.target.closest('[data-x="fgtog"]'); if (!b || !admin()) return; const k = b.dataset.k; if (!FLG.some(f => f[0] === k)) return;
+    try { const c = JSON.parse(JSON.stringify(CF)); c.flags = c.flags || {}; if (flagOn(k)) c.flags[k] = false; else delete c.flags[k]; const clean = cfgClean(c); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { } flagsApply(); jrn("🎚️ Module " + k + (flagOn(k) ? " réactivé" : " coupé")); FG.msg = "✅ Publié."; redrawAdm(); } catch (e) { FG.msg = errA(e); redrawAdm(); } });
+  const AL = { rows: null, busy: false };
+  async function alLoad() { if (AL.busy) return; AL.busy = true; const rows = [], g = async (f) => { try { return await f(); } catch (e) { return null; } };
+    const sg = await g(() => Cloud.rest("GET", "signalements?traite=eq.false&select=id&limit=500")); rows.push(["🚩", "Signalements à traiter", sg ? sg.length : null, "#/admin/signalements"]);
+    const pa = await g(() => rpcA("admin_pending_accounts")); rows.push(["⏳", "Comptes non activés", Array.isArray(pa) ? pa.length : (pa && Array.isArray(pa.users) ? pa.users.length : null), "#/admin/comptes"]);
+    const vs = await g(() => Cloud.rest("GET", "visiteurs?select=vid,user_id,ip,banned&order=last.desc&limit=1000")); let mc = null; if (vs) { const by = {}; vs.forEach(v => { if (v.ip && v.user_id) (by[v.ip] = by[v.ip] || new Set()).add(v.user_id); }); mc = Object.values(by).filter(s => s.size > 1).length; } rows.push(["👥", "IP avec plusieurs comptes", mc, "#/admin/visiteurs"]);
+    const rt = await g(() => Cloud.rest("GET", "retours?select=id&limit=500")); rows.push(["💬", "Retours reçus", rt ? rt.length : null, "#/admin/retours"]);
+    AL.rows = rows; AL.busy = false; if (/^#\/admin\/alertes/.test(location.hash)) redrawAdm(); }
+  const alPage = () => { if (!AL.rows && !AL.busy) setTimeout(alLoad); return backA + `<section class="card"><h1>🔔 Centre d’alertes</h1><p class="hint">Ce qui demande ton attention. « — » = information indisponible (table ou droits manquants).</p>${AL.rows ? AL.rows.map(([ic, t, n, h]) => `<a class="row" href="${h}" style="display:block;padding:8px 0"><span>${ic} ${E(t)}</span> <b style="float:right;${n ? "color:#d9534f" : ""}">${n === null ? "—" : n}</b></a>`).join("") : "<p>⏳ Chargement…</p>"}<button class="btn" data-x="alref">🔄 Actualiser</button></section>`; };
+  onClick(ev => { if (ev.target.closest('[data-x="alref"]') && admin()) { AL.rows = null; redrawAdm(); } });
+  // import CSV d'événements personnalisés : nom;emoji;début (JJ/MM);fin (JJ/MM);description;récompense
+  const IM = { msg: "", prev: null };
+  const parseCsv = t => String(t).split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/[;\t]/).map(x => x.trim().replace(/^"|"$/g, ""))).filter(r => !/^nom$/i.test(r[0]));
+  const mdOf = x => { const m = String(x || "").match(/^(\d{1,2})\/(\d{1,2})$/); return m && okMD(+m[2] * 100 + +m[1]) ? +m[2] * 100 + +m[1] : 0; }, mdTxt = n => String(n % 100).padStart(2, "0") + "/" + String(Math.floor(n / 100)).padStart(2, "0");
+  const imPage = () => backA + `<section class="card"><h1>📥 Import CSV d’événements</h1><p class="hint">Une ligne par événement : <code>nom;emoji;début JJ/MM;fin JJ/MM;description;récompense</code> (10 événements personnalisés au maximum, en plus de ceux déjà publiés).</p>${IM.msg ? `<p>${E(IM.msg)}</p>` : ""}
+    <textarea id="imt" rows="6" placeholder="Fête du jeu;🎲;15/03;17/03;Joue 3 parties ce week-end;Badge Fête du jeu"></textarea><button class="btn" data-x="imprev">👁️ Vérifier</button>${IM.prev ? `<p>${IM.prev.ok.length} valide(s), ${IM.prev.ko} ignorée(s).</p>${IM.prev.ok.map(x => `<p>${E(x.emoji)} <b>${E(x.nom)}</b> ${mdTxt(x.start)} → ${mdTxt(x.end)}</p>`).join("")}${IM.prev.ok.length ? `<button class="btn main" data-x="impub">📤 Ajouter et publier</button>` : ""}` : ""}</section>`;
+  onClick(async ev => { const b = ev.target.closest("[data-x]"); if (!b || !["imprev", "impub"].includes(b.dataset.x) || !admin()) return;
+    try { if (b.dataset.x === "imprev") { const ok = []; let ko = 0; parseCsv((document.getElementById("imt") || {}).value || "").forEach(r => { const st = mdOf(r[2]), en = mdOf(r[3]); if (!r[0] || !st || !en || st > en) { ko++; return; } ok.push({ nom: r[0].slice(0, 40), emoji: (r[1] || "🎉").slice(0, 8), start: st, end: en, desc: (r[4] || "").slice(0, 200), reward: (r[5] || r[0]).slice(0, 60) }); }); IM.prev = { ok, ko }; IM.msg = ""; redrawAdm(); return; }
+      if (!IM.prev || !IM.prev.ok.length) return; const c = JSON.parse(JSON.stringify(CF)); c.custom = [...(c.custom || []), ...IM.prev.ok].slice(0, 10);
+      if (!confirm("Publier " + IM.prev.ok.length + " événement(s) pour tous les joueurs ?")) return; const clean = cfgClean(c); await rpcA("admin_set_event_config", { p_data: clean }); CF = clean; try { localStorage.setItem(CFGK, JSON.stringify(CF)); } catch (e) { } appliquerCfg(); jrn("📥 Import CSV : " + IM.prev.ok.length + " événement(s)"); IM.msg = "✅ Publié (" + clean.custom.length + " événement(s) personnalisé(s) au total)."; IM.prev = null; redrawAdm();
+    } catch (e) { IM.msg = errA(e); redrawAdm(); } });
+  // export RGPD d'un compte (fiche)
+  onClick(ev => { const b = ev.target.closest('[data-x="fexp"]'); if (!b || !admin() || !FI.card) return; const strip = (v, d = 0) => d > 8 ? null : Array.isArray(v) ? v.map(x => strip(x, d + 1)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !/pass|hash|token|secret|salt/i.test(k)).map(([k, x]) => [k, strip(x, d + 1)])) : v;
+    const o = { exporte_le: new Date().toISOString(), compte: FI.uid, donnees: strip(FI.card) }, u = URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], { type: "application/json" })), a = document.createElement("a"); a.href = u; a.download = "donnees-compte-" + String(FI.uid).slice(0, 8) + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3000); jrn("📦 Export des données du compte " + FI.uid); });
+  if (PAGES.admin) { const a20 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a20.apply(this, arguments); const hs = location.hash;
+    if (/^#\/admin\/codes\/?$/.test(hs)) return cdPage(); if (/^#\/admin\/modules\/?$/.test(hs)) return fgPage(); if (/^#\/admin\/alertes\/?$/.test(hs)) return alPage(); if (/^#\/admin\/import\/?$/.test(hs)) return imPage();
+    let h = a20.apply(this, arguments); if (FI.card && /^#\/admin\/fiche\//.test(hs)) h = h.replace('<button class="btn" data-x="fname">', '<button class="btn" data-x="fexp">📦 Exporter les données (RGPD)</button><button class="btn" data-x="fname">'); return h; }; }
 })();
