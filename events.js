@@ -1943,7 +1943,6 @@ grant execute on function public.sm_norm(text) to authenticated;
   function majChip() { try { if (!flagOn("boutique") && !admin()) { shopChip.style.display = "none"; return; } shopChip.style.display = ""; const e = EV.find(actif); shopChip.textContent = "🪙 " + pieces() + " · Boutique" + (e ? " " + e[1] : ""); } catch (er) { } }
   try { chip.after(shopChip); } catch (e) { document.querySelector("header") && document.querySelector("header").appendChild(shopChip); }
   majChip(); setInterval(majChip, 3000); window.addEventListener("hashchange", majChip);
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return (flagOn("boutique") || admin()) ? h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/boutique"><i>🪙</i><span>Boutique<small>Objets exclusifs, offres, codes promo</small></span><u>›</u></a>') : h; }; }
   { const oh = PAGES[""]; if (oh) PAGES[""] = function () { const h = oh.apply(this, arguments); if (!flagOn("boutique") && !admin()) return h; const e = EV.find(actif);
       return h + `<section class="card nav"><a href="#/boutique"><i>🪙</i><span>Boutique · ${pieces()} pièces<small>${e ? E(e[1]) + " Objets exclusifs : " + E(e[2]) : "Offre du jour et nouveautés"}</small></span><u>›</u></a></section>`; }; }
   // paiement : configuration des packs (liens de paiement) + SQL + webhook
@@ -2017,7 +2016,6 @@ grant select on public.coin_credits to authenticated;
     if (x === "dfclaim") { const i = Number(b.dataset.i), df = DEFJ[i]; if (!df || progD(df) < df[1]) return; const dj = Core.get("event.dj") || {}, d = J2(), fait = dj.day === d ? dj.done || [] : []; if (fait.includes(i) || !defJ().includes(df)) return; Core.set("event.dj", { day: d, done: [...fait, i] }); gagner(df[3]); try { confetti(); } catch (e) { } majChip(); show("defis"); return; }
     if (x === "dfsucc") { const s = SUCJ.find(y => y[0] === b.dataset.k), sc = Core.get("event.succ") || []; if (!s || sc.includes(s[0]) || s[3](finis()) < s[4]) return; Core.set("event.succ", [...sc, s[0]]); gagner(s[5]); try { confetti(); } catch (e) { } majChip(); show("defis"); } });
   refList();
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/defis"><i>🎯</i><span>Défis et succès<small>Pièces à gagner chaque jour</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/defis") show("defis");
   // cadeaux : offert à tous (publié) + cadeaux illimités sur mon compte (admin)
   const cadeauAuto = () => { try { const g = CF.gift; if (!g || !g.id) return; if (g.from && md(NOW()) < g.from) return; const l = Core.get("event.gifts") || []; if (l.includes(g.id)) return; Core.set("event.gifts", [...l, g.id].slice(-50)); gagner(g.p); try { toast("🎁 " + (g.n || "Cadeau") + " : +" + g.p + " 🪙"); } catch (e) { } majChip(); } catch (e) { } };
@@ -2064,7 +2062,6 @@ grant select on public.coin_credits to authenticated;
     if (x === "clpass") { const i = Number(b.dataset.i), p = PASS[i], done = passEtat(); if (!p || done.includes(i) || passXp() < p[0]) return; Core.set("event.pass", { s: seasonId(), done: [...done, i] }); gagner(p[1]); if (i === PASS.length - 1) { const k = "t:Champion de " + MOIS[NOW().getMonth()], a = Core.get("event.achats") || []; if (!a.includes(k)) Core.set("event.achats", [...a, k]); } CL.msg = "🎉 Palier " + (i + 1) + " : +" + p[1] + " 🪙"; try { confetti(); } catch (e) { } majChip(); show("collection"); return; }
     if (x === "clcof") { const c = COF[Number(b.dataset.i)]; if (!c || pieces() < c[3]) return; const L = objs().filter(y => !aDeja(y) && dispoX(y) && c[4](y)); if (!L.length) return;
       Core.set("event.depense", (Core.get("event.depense") || 0) + c[3]); const g = L[rnd(L.length)]; Core.set("event.achats", [...(Core.get("event.achats") || []), g[0] + ":" + g[1]]); CL.msg = "🎁 Tu as gagné : " + g[2] + " " + g[3] + " !"; try { confetti(); } catch (e) { } majChip(); show("collection"); } });
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/collection"><i>🗂️</i><span>Collection et pass<small>Coffres mystère, bonus, pass du mois</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/collection") show("collection");
   // ---------- v2.129.0 : amis, duels, classement semaine/mois, profil personnalisable ----------
   const SO3 = { tab: "amis", fr: [], du: [], err: "", msg: "", per: "w", sc: "tous", t: 0, sel: "" };
@@ -2123,7 +2120,6 @@ grant select on public.coin_credits to authenticated;
       if (x === "sorep") { await Cloud.rest("POST", "rpc/duel_repondre", { p_id: b.dataset.i, p_ok: b.dataset.o === "1" }); await soLoad(); return; }
       if (x === "sores") { await Cloud.rest("POST", "rpc/duel_resultat", { p_id: b.dataset.i, p_gagnant: b.dataset.g }); await soLoad(); return; }
     } catch (e) { SO3.msg = "Action impossible : " + String((e && e.message) || e).slice(0, 100); show("amis"); } });
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/amis"><i>👥</i><span>Amis, duels et classement<small>Semaine, mois, profil personnalisé</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/amis") show("amis");
   // ---------- v2.130.0 : objets uniques et échanges ----------
   const RARU = { rare: ["💠", "Rare"], epique: ["🔮", "Épique"], legendaire: ["🌟", "Légendaire"], mythique: ["🔥", "Mythique"] };
@@ -2162,7 +2158,6 @@ grant select on public.coin_credits to authenticated;
       if (x === "uqrep") { const r = await Cloud.rest("POST", "rpc/repondre_echange", { p_id: b.dataset.i, p_ok: b.dataset.o === "1" }); const s = Array.isArray(r) ? r[0] : r; UQ.msg = s === "accepte" ? "✅ Échange réalisé !" : s === "refuse" ? "Proposition refusée." : "Échange impossible : un des objets a changé de propriétaire."; if (s === "accepte") { try { confetti(); } catch (e) { } } await uqLoad(); return; }
       if (x === "uqann") { await Cloud.rest("POST", "rpc/annuler_echange", { p_id: b.dataset.i }); await uqLoad(); return; }
     } catch (e) { UQ.msg = "Action impossible : " + uqErr(e); uqLoad(); } });
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/uniques"><i>💎</i><span>Objets uniques<small>Un seul exemplaire au monde, échanges</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/uniques") show("uniques");
   // admin : créer, attribuer, retirer, journal
   const UA = { msg: "" };
@@ -2197,8 +2192,8 @@ grant select on public.coin_credits to authenticated;
   const msgChip = document.createElement("a"); msgChip.id = "evmsg"; msgChip.className = "evchip"; msgChip.href = "#/messages"; msgChip.style.cssText = "margin-top:6px;display:none;background:linear-gradient(90deg,#6366f1,#8b5cf6)";
   try { shopChip.after(msgChip); } catch (e) { }
   const msgLoad = async () => { const me = uidMe(); if (!me) { MSG.nonLus = 0; msgChip.style.display = "none"; return; } MSG.t = Date.now();
-    try { MSG.list = (await Cloud.rest("GET", "messages?select=id,titre,texte,lu,created_at&user_id=eq." + me + "&order=created_at.desc&limit=50")) || []; MSG.nonLus = MSG.list.filter(m => !m.lu).length; MSG.err = ""; }
-    catch (e) { MSG.err = /messages|PGRST205|42P01|404/.test(String(e.message || e)) ? "off" : "err"; MSG.nonLus = 0; }
+    try { MSG.list = (await Cloud.rest("GET", "messages_equipe?select=id,titre,texte,lu,created_at&user_id=eq." + me + "&order=created_at.desc&limit=50")) || []; MSG.nonLus = MSG.list.filter(m => !m.lu).length; MSG.err = ""; }
+    catch (e) { MSG.err = /messages_equipe|PGRST205|42P01|404/.test(String(e.message || e)) ? "off" : "err"; MSG.nonLus = 0; }
     msgChip.style.display = MSG.nonLus > 0 ? "" : "none"; msgChip.textContent = "✉️ " + MSG.nonLus + " message" + (MSG.nonLus > 1 ? "s" : "");
     if (/^#\/messages/.test(location.hash)) show("messages"); ntfCheck(); };
   setTimeout(msgLoad, 2500); setInterval(msgLoad, 180000); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - MSG.t > 30000) msgLoad(); });
@@ -2208,8 +2203,8 @@ grant select on public.coin_credits to authenticated;
     return `<section class="card"><h2>✉️ Messages de l’équipe</h2>${MSG.nonLus ? `<button class="btn" data-x="msgall">Tout marquer comme lu</button>` : ""}${MSG.list.length ? MSG.list.map(m => `<div style="border-left:3px solid ${m.lu ? "#64748b" : "#8b5cf6"};padding-left:10px;margin:12px 0"><b>${m.lu ? "" : "🔵 "}${E(m.titre)}</b><br><small>${new Date(m.created_at).toLocaleDateString("fr-FR")}</small><p>${E(m.texte)}</p><button class="btn" style="width:auto" data-x="msglu" data-i="${E(m.id)}">${m.lu ? "Supprimer" : "Marquer comme lu"}</button></div>`).join("") : "<p>Aucun message.</p>"}</section>`; };
   enrobe("messages"); GROUPES[1][1].push(["messages", "✉️", "Messages"]);
   onClick(async ev => { const b = ev.target.closest('[data-x="msglu"],[data-x="msgall"]'); if (!b || !uidMe()) return; const me = uidMe();
-    try { if (b.dataset.x === "msgall") await Cloud.rest("PATCH", "messages?user_id=eq." + me + "&lu=eq.false", { lu: true }, { Prefer: "return=minimal" });
-      else { const m = MSG.list.find(x => x.id === b.dataset.i); if (!m) return; if (m.lu) await Cloud.rest("DELETE", "messages?id=eq." + encodeURIComponent(m.id), undefined, { Prefer: "return=minimal" }); else await Cloud.rest("PATCH", "messages?id=eq." + encodeURIComponent(m.id), { lu: true }, { Prefer: "return=minimal" }); }
+    try { if (b.dataset.x === "msgall") await Cloud.rest("PATCH", "messages_equipe?user_id=eq." + me + "&lu=eq.false", { lu: true }, { Prefer: "return=minimal" });
+      else { const m = MSG.list.find(x => x.id === b.dataset.i); if (!m) return; if (m.lu) await Cloud.rest("DELETE", "messages_equipe?id=eq." + encodeURIComponent(m.id), undefined, { Prefer: "return=minimal" }); else await Cloud.rest("PATCH", "messages_equipe?id=eq." + encodeURIComponent(m.id), { lu: true }, { Prefer: "return=minimal" }); }
     } catch (e) { } await msgLoad(); });
   // page Thèmes et notifications
   const TH = { msg: "" };
@@ -2225,7 +2220,6 @@ grant select on public.coin_credits to authenticated;
     else if (x === "thntf") { const n = NTF(), k = b.dataset.k; Core.set("ui.ntf", k === "on" ? { ...n, on: !n.on } : { ...n, [k]: n[k] === false }); }
     else if (x === "thtest") { notifier("ScoreMaster", "Les notifications fonctionnent ✅"); TH.msg = "Test envoyé."; }
     else return; appliqueTheme(); show("themes"); });
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/themes"><i>🎨</i><span>Thèmes et notifications<small>Couleurs, taille du texte, rappels</small></span><u>›</u></a><a href="#/messages"><i>✉️</i><span>Messages de l’équipe<small>Réponses et annonces</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/themes") show("themes"); if (location.hash === "#/messages") show("messages");
   // admin : messages, réponses types, annonces ciblées
   const TPLK = "sm_adm_tpl", TPL0 = [["Merci pour ton signalement", "Merci d’avoir signalé ce problème. Nous l’avons bien reçu et nous nous en occupons."], ["Signalement traité", "Ton signalement a été examiné et une mesure a été prise. Merci de nous aider à garder ScoreMaster agréable."], ["Signalement non retenu", "Nous avons examiné ton signalement, mais nous n’avons pas constaté de comportement contraire aux règles. N’hésite pas à nous écrire si la situation continue."], ["Avertissement", "Ton comportement ne respecte pas les règles de ScoreMaster. Ceci est un avertissement : en cas de récidive, ton compte pourra être suspendu."], ["Réponse à ton retour", "Merci pour ton retour, il nous aide à améliorer l’appli. Nous le prenons en compte."], ["Bienvenue", "Bienvenue sur ScoreMaster ! Joue, collectionne et défie tes amis. Bon jeu !"]];
@@ -2316,9 +2310,88 @@ grant select on public.coin_credits to authenticated;
     return `<section class="card"><h2>📊 Sondages</h2>${SJ6.msg ? `<p><b>${E(SJ6.msg)}</b></p>` : ""}${SJ6.l.length ? SJ6.l.map(s => { const r = SJ6.r[s.id], vote = r && r.mon != null, voir = vote || s.ferme; return `<div style="margin:14px 0"><b>${s.ferme ? "🔒 " : ""}${E(s.question)}</b>${voir && r ? barres6(s.options || [], r) : (s.options || []).map((o, i) => `<button class="btn" data-x="sjvote" data-i="${E(s.id)}" data-c="${i}">${E(o)}</button>`).join("")}</div>`; }).join("") : "<p>Aucun sondage pour l’instant.</p>"}</section>`; };
   enrobe("sondages"); GROUPES[1][1].push(["sondages", "📊", "Sondages"]);
   onClick(async ev => { const b = ev.target.closest('[data-x="sjvote"]'); if (!b || !uidMe()) return; try { const r = await Cloud.rest("POST", "rpc/voter", { p_sondage: b.dataset.i, p_choix: Number(b.dataset.c) }); SJ6.msg = (Array.isArray(r) ? r[0] : r) ? "✅ Merci pour ton vote !" : "Vote impossible."; } catch (e) { SJ6.msg = /sourdine|42501/.test(String(e.message || e)) ? "Action impossible." : "Vote impossible."; } await sjLoad6(); });
-  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments); return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', '<section class="card nav"><h2>🎮 Jeux</h2><a href="#/sondages"><i>📊</i><span>Sondages<small>Donne ton avis</small></span><u>›</u></a>'); }; }
   if (location.hash === "#/sondages") show("sondages");
+  // ---------- v2.133.0 : l'écran « Événement » ne garde que les événements ; tout le reste passe dans « Plus » ----------
+  const EVKEEP = ["calendrier", "bonus", "jours", "boss", "anniversaires", "quetes", "evguide"];
+  const SECP = [["🪙 Boutique et collection", ["boutique", "collection", "vestiaire", "album", "ambiances", "cartes", "atelier", "carte", "uniques"]],
+    ["🎯 Défis et progression", ["defis", "missions", "evbilan", "livre", "sondages"]],
+    ["👥 Social", ["amis", "messages", "rivalite", "duel", "tournoi"]],
+    ["🎲 Jeux du quotidien", ["roue", "defi", "question", "choisir", "gage", "memoire", "blague", "soiree"]],
+    ["🎨 Confort", ["themes", "reglages", "carnet", "evsauvegarde"]]];
+  const DEJA_PLUS = ["succes"];
+  const hors = () => GROUPES.flatMap(g => g[1]).filter(x => !EVKEEP.includes(x[0]) && !DEJA_PLUS.includes(x[0]));
+  hors().forEach(x => { const o = PAGES[x[0]]; if (typeof o === "function") PAGES[x[0]] = function () { const h = o.apply(this, arguments); return typeof h === "string" ? h.replace('href="#/evenements">← Événement</a>', 'href="#/plus">← Plus</a>') : h; }; });
+  { const evf = PAGES.evenements; PAGES.evenements = function () { const h = evf.apply(this, arguments); return h.replace(/<a href="#\/([a-z0-9_-]+)"[^>]*><span>[^<]*<\/span>[^<]*<\/a>/gi, (m, k) => EVKEEP.includes(k) ? m : "").replace(/<h3 class="evh">[^<]*<\/h3>\s*<nav class="evnav">\s*<\/nav>/g, "").replace("Chercher (roue, cartes, boss…)", "Chercher (calendrier, boss, jours…)"); }; }
+  { const op = PAGES.plus; if (op) PAGES.plus = function () { const h = op.apply(this, arguments), all = hors(), used = new Set(), secs = SECP.map(([t, ks]) => { const it = ks.map(k => all.find(x => x[0] === k)).filter(Boolean); it.forEach(x => used.add(x[0])); return [t, it]; }), rest = all.filter(x => !used.has(x[0]));
+      if (rest.length) secs.push(["🧰 Outils", rest]);
+      const html = `<section class="card nav"><h2>🎉 Événements</h2><a href="#/evenements"><i>🎉</i><span>Événements et calendrier</span><u>›</u></a></section>` + secs.filter(x => x[1].length).map(([t, it]) => `<section class="card nav"><h2>${t}</h2>${it.map(x => `<a href="#/${x[0]}"><i>${x[1]}</i><span>${E(x[2])}</span><u>›</u></a>`).join("")}</section>`).join("");
+      return h.replace('<section class="card nav"><h2>🎮 Jeux</h2>', html + '<section class="card nav"><h2>🎮 Jeux</h2>'); }; }
   if (PAGES.admin) { const a20 = PAGES.admin; PAGES.admin = function () { if (!admin()) return a20.apply(this, arguments); const hs = location.hash;
     if (/^#\/admin\/codes\/?$/.test(hs)) return cdPage(); if (/^#\/admin\/modules\/?$/.test(hs)) return fgPage(); if (/^#\/admin\/alertes\/?$/.test(hs)) return alPage(); if (/^#\/admin\/import\/?$/.test(hs)) return imPage(); if (/^#\/admin\/cadeaux\/?$/.test(hs)) return caPage(); if (/^#\/admin\/uniques\/?$/.test(hs)) return uaPage(); if (/^#\/admin\/sanctions\/?$/.test(hs)) return saPage6(); if (/^#\/admin\/sondages\/?$/.test(hs)) return snPage6(); if (/^#\/admin\/triche\/?$/.test(hs)) return trPage6(); if (/^#\/admin\/economie\/?$/.test(hs)) return ecPage6(); if (/^#\/admin\/planning\/?$/.test(hs)) return plPage6(); if (/^#\/admin\/activite\/?$/.test(hs)) return acPage6(); if (/^#\/admin\/messages/.test(hs)) { const mm = hs.match(/^#\/admin\/messages\/([0-9a-f-]{36})/i); if (mm) { MA.dest = "un"; MA.uid = mm[1]; } return maPage(); }
     let h = a20.apply(this, arguments); if (FI.card && /^#\/admin\/fiche\//.test(hs)) h = h.replace('<button class="btn" data-x="fname">', '<button class="btn" data-x="fexp">📦 Exporter les données (RGPD)</button><button class="btn" data-x="fname">'); return h; }; }
+})();
+// ---------- v2.133.0 : Puissance 4 « comme le vrai » (plateau bleu, jetons rouges et jaunes qui tombent, victoire surlignée) ----------
+(function () {
+  "use strict";
+  const R = 6, C = 7, esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const css = `.c4wrap{position:relative;padding:0 0 16px;margin:8px auto;max-width:430px}
+.c4wrap:before,.c4wrap:after{content:"";position:absolute;bottom:0;width:15%;height:20px;background:linear-gradient(#1e3a8a,#172554);border-radius:0 0 8px 8px}.c4wrap:before{left:5%}.c4wrap:after{right:5%}
+.c4b{display:grid;grid-template-columns:repeat(7,1fr);background:linear-gradient(160deg,#2563eb,#1d4ed8 55%,#1e40af);padding:8px 8px 6px;border-radius:14px;box-shadow:0 6px 0 #1e3a8a,0 12px 24px #0006,inset 0 2px 0 #60a5fa88}
+.c4c{display:flex;flex-direction:column;border:0;background:none;padding:0;margin:0;border-radius:10px;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}.c4c:hover:not(:disabled){background:#ffffff1f}.c4c:disabled{cursor:default}
+.c4h{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative}.c4h:before{content:"";width:84%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 35%,#0b1a5c,#0f2a8a);box-shadow:inset 0 4px 7px #000b,0 1px 0 #60a5fa66}
+.c4d{position:absolute;width:84%;aspect-ratio:1;border-radius:50%;z-index:2;box-shadow:inset 0 -4px 7px #0006,inset 0 0 0 5px #0002,inset 0 0 0 9px #ffffff1c,0 2px 3px #0005}
+.c4d.r{background:radial-gradient(circle at 35% 30%,#fca5a5,#ef4444 40%,#b91c1c)}.c4d.y{background:radial-gradient(circle at 35% 30%,#fef9c3,#facc15 40%,#ca8a04)}
+.c4d.fall{animation:c4f .5s cubic-bezier(.45,0,.75,1) both}@keyframes c4f{0%{transform:translateY(calc(var(--d) * -104% - 130%))}78%{transform:translateY(0)}88%{transform:translateY(-9%)}100%{transform:translateY(0)}}
+.c4d.win{animation:c4w .7s ease-in-out infinite alternate;z-index:3}@keyframes c4w{from{box-shadow:inset 0 -4px 7px #0006,0 0 0 3px #fff,0 0 8px 2px #fff}to{box-shadow:inset 0 -4px 7px #0006,0 0 0 4px #fff,0 0 22px 8px #fff}}
+.c4bar{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin:6px 0}.c4bar span{flex:1;text-align:center;padding:6px 4px;border-radius:12px;background:#ffffff14}.c4bar .on{outline:3px solid #fde047}
+.c4opt{margin:12px 0}.c4opt b{display:block;margin-bottom:6px}.c4opt button{margin:3px 4px 3px 0}.c4opt button.on{outline:3px solid #fde047}`;
+  const WIN = (bd, i, p, N) => { const r0 = (i / C) | 0, c0 = i % C; let best = []; for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const l = [i]; for (const s of [1, -1]) { let r = r0 + dr * s, c = c0 + dc * s; while (r >= 0 && r < R && c >= 0 && c < C && bd[r * C + c] === p) { l.push(r * C + c); r += dr * s; c += dc * s; } } if (l.length > best.length) best = l; } return best.length >= N ? best : null; };
+  const dropRow = (bd, c) => { for (let r = R - 1; r >= 0; r--) if (bd[r * C + c] === -1) return r; return -1; };
+  const ORDER = [3, 2, 4, 1, 5, 0, 6];
+  const windows = N => { const w = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const l = []; for (let k = 0; k < N; k++) { const rr = r + dr * k, cc = c + dc * k; if (rr < 0 || rr >= R || cc < 0 || cc >= C) break; l.push(rr * C + cc); } if (l.length === N) w.push(l); } return w; };
+  const WCACHE = {};
+  const evalo = (bd, p, N, mis) => { const W = WCACHE[N] || (WCACHE[N] = windows(N)); let s = 0; for (const w of W) { let a = 0, b = 0; for (const i of w) { if (bd[i] === p) a++; else if (bd[i] === 1 - p) b++; } if (a && !b) s += a * a * a; else if (b && !a) s -= b * b * b; } for (let r = 0; r < R; r++) { const v = bd[r * C + 3]; if (v === p) s += 3; else if (v === 1 - p) s -= 3; } return mis ? -s : s; };
+  const nega = (bd, d, al, be, p, N, mis) => { let best = -1e9, bc = -1, full = true;
+    for (const c of ORDER) { const r = dropRow(bd, c); if (r < 0) continue; full = false; const i = r * C + c; bd[i] = p; let v;
+      if (WIN(bd, i, p, N)) v = (mis ? -1 : 1) * (1e6 + d); else if (!d) v = evalo(bd, p, N, mis); else v = -nega(bd, d - 1, -be, -al, 1 - p, N, mis)[0];
+      bd[i] = -1; if (v > best) { best = v; bc = c; } if (best > al) al = best; if (al >= be) break; }
+    return full ? [0, -1] : [best, bc]; };
+  const choisir = (b, p, N, mis, lvl) => { const cols = ORDER.filter(c => dropRow(b, c) >= 0); if (!cols.length) return -1;
+    const sur = cols.filter(c => { const r = dropRow(b, c), i = r * C + c; b[i] = p; const w = !!WIN(b, i, p, N); b[i] = -1; return mis ? !w : true; });
+    if (lvl === 0) { // facile : joue un peu au hasard, mais ne se suicide pas et gagne s'il le voit
+      for (const c of cols) { const r = dropRow(b, c), i = r * C + c; b[i] = p; const w = !!WIN(b, i, p, N); b[i] = -1; if (w && !mis && Math.random() < .8) return c; }
+      const l = sur.length ? sur : cols; return l[Math.floor(Math.random() * l.length)]; }
+    const res = nega(b.slice(), lvl === 2 ? 7 : 4, -1e9, 1e9, p, N, mis); return res[1] >= 0 ? res[1] : cols[0]; };
+  function run(c) {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], score = [0, 0], timers = [];
+    c.onStop(() => timers.forEach(clearTimeout));
+    const later = (f, ms) => { timers.push(setTimeout(f, ms)); };
+    const opt = { n: 4, m: 0, d: (window.SMIA && window.SMIA.level) ? Math.min(2, Math.max(0, window.SMIA.level())) : 1 };
+    let b, turn, over, msg, win, anim, busy, first = 0, round = 0;
+    const setup = () => { c.box.innerHTML = `<style>${css}</style><h3>🔴🟡 Puissance 4</h3><div class="c4opt"><b>Combien de jetons à aligner ?</b>${[[3, "3"], [4, "4 (classique)"], [5, "5"]].map(([v, l]) => `<button class="btn ${opt.n === v ? "on" : ""}" data-k="n" data-v="${v}">${l}</button>`).join("")}</div>
+      <div class="c4opt"><b>Mode</b>${[[0, "Normal : le premier qui aligne gagne"], [1, "Misère : celui qui aligne perd"]].map(([v, l]) => `<button class="btn ${opt.m === v ? "on" : ""}" data-k="m" data-v="${v}">${l}</button>`).join("")}</div>
+      ${vsIA ? `<div class="c4opt"><b>Difficulté de l’IA</b>${[[0, "😊 Facile"], [1, "🙂 Moyen"], [2, "😈 Expert"]].map(([v, l]) => `<button class="btn ${opt.d === v ? "on" : ""}" data-k="d" data-v="${v}">${l}</button>`).join("")}</div>` : ""}<button class="btn main" data-go="1">▶️ Jouer</button>`; };
+    const reset = () => { b = Array(R * C).fill(-1); turn = first; over = false; msg = ""; win = []; anim = null; busy = false; first = 1 - first; draw(); if (vsIA && turn === 1) later(ia, 600); };
+    const draw = () => { const canPlay = !over && !busy && !(vsIA && turn === 1);
+      const cell = (r, cc) => { const i = r * C + cc, v = b[i], isNew = anim && anim.i === i; return `<div class="c4h">${v < 0 ? "" : `<i class="c4d ${v ? "y" : "r"}${win.includes(i) ? " win" : ""}${isNew ? " fall" : ""}" ${isNew ? `style="--d:${anim.r}"` : ""}></i>`}</div>`; };
+      c.box.innerHTML = `<style>${css}</style><div class="c4bar"><span class="${!over && turn === 0 ? "on" : ""}">🔴 ${esc(names[0])}<br>manches : ${score[0]}</span><span class="${!over && turn === 1 ? "on" : ""}">🟡 ${esc(names[1])}<br>manches : ${score[1]}</span></div>
+        <p class="big" style="text-align:center;margin:6px 0">${over ? msg : "Tour de " + (turn ? "🟡 " : "🔴 ") + esc(names[turn])}</p>
+        <div class="c4wrap"><div class="c4b">${Array.from({ length: C }, (_, cc) => `<button class="c4c" data-x="${cc}" aria-label="Colonne ${cc + 1}" ${canPlay && dropRow(b, cc) >= 0 ? "" : "disabled"}>${Array.from({ length: R }, (_, r) => cell(r, cc)).join("")}</button>`).join("")}</div></div>
+        ${over ? `<button class="btn main" data-n="1">Manche suivante</button> <button class="btn" data-f="1">🏁 Terminer</button>` : ""}`; anim = null; };
+    const place = col => { const r = dropRow(b, col); if (r < 0) return; const i = r * C + col, p = turn; b[i] = p; anim = { i, r }; busy = true; try { navigator.vibrate && navigator.vibrate(12); } catch (e) { }
+      const w = WIN(b, i, p, opt.n);
+      if (w) { over = true; const loser = opt.m === 1, g = loser ? 1 - p : p; score[g]++; win = w; msg = `🏆 ${esc(names[g])} gagne la manche${loser ? " (" + esc(names[p]) + " a aligné " + opt.n + ")" : ""} !`; draw(); busy = false; return; }
+      if (b.every(v => v >= 0)) { over = true; msg = "🤝 Égalité : le plateau est plein."; draw(); busy = false; return; }
+      turn = 1 - p; draw(); later(() => { busy = false; draw(); if (vsIA && turn === 1) later(ia, 150); }, 520); };
+    const ia = () => { if (over) return; const col = choisir(b, 1, opt.n, opt.m === 1, opt.d); if (col >= 0) place(col); };
+    c.box.onclick = e => {
+      const k = e.target.closest("[data-k]"); if (k) { opt[k.dataset.k] = Number(k.dataset.v); return setup(); }
+      if (e.target.closest("[data-go]")) return reset(); if (e.target.closest("[data-n]")) return reset();
+      if (e.target.closest("[data-f]")) return c.end({ text: score[0] === score[1] ? "Égalité" : names[score[0] > score[1] ? 0 : 1] + " remporte le Puissance 4", names, scores: score, win: score[0] !== score[1] });
+      const x = e.target.closest("[data-x]"); if (!x || over || busy || (vsIA && turn === 1)) return; place(Number(x.dataset.x)); };
+    setup();
+  }
+  const install = () => { if (!window.PLAY) return; try { Object.defineProperty(window.PLAY, "puissance4", { configurable: true, enumerable: true, get: () => run, set: () => { } }); } catch (e) { window.PLAY.puissance4 = run; } };
+  install(); window.addEventListener("load", install);
+  window.__p4 = { WIN, choisir, dropRow };
 })();
