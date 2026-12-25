@@ -2401,3 +2401,221 @@ grant select on public.coin_credits to authenticated;
   install(); window.addEventListener("load", install);
   window.__p4 = { WIN, choisir, dropRow };
 })();
+
+// ---------- v2.134.0 : Jeux (Morpion, Dames, Bataille navale, Mastermind, Échecs)
+// ---------- v2.134.0 : nouveaux jeux jouables : Morpion, Dames, Bataille navale, Mastermind, Échecs ----------
+(function () {
+  "use strict";
+  if (!window.PLAY) return;
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const rand = n => Math.floor(Math.random() * n);
+  const lvl = () => { try { return Math.min(2, Math.max(0, window.SMIA && window.SMIA.level ? window.SMIA.level() : 1)); } catch (e) { return 1; } };
+  const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cats = () => [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])];
+  const css = `.xg-bar{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin:6px 0}.xg-bar span{flex:1;text-align:center;padding:6px 4px;border-radius:12px;background:#ffffff14}.xg-bar .on{outline:3px solid #fde047}
+.xg-opt{margin:12px 0}.xg-opt b{display:block;margin-bottom:6px}.xg-opt button{margin:3px 4px 3px 0}.xg-opt button.on{outline:3px solid #fde047}
+.xg-ttt{display:grid;gap:6px;max-width:380px;margin:10px auto}.xg-ttt button{aspect-ratio:1;border:0;border-radius:14px;background:#ffffff18;font-size:clamp(22px,9vw,46px);padding:0;line-height:1}.xg-ttt button.w{background:#16a34a88}
+.xg-chk{display:grid;grid-template-columns:repeat(8,1fr);max-width:420px;margin:10px auto;border:4px solid #78350f;border-radius:8px;overflow:hidden;box-shadow:0 8px 20px #0007}.xg-chk button{aspect-ratio:1;border:0;padding:0;margin:0;font-size:clamp(20px,8vw,40px);line-height:1;position:relative;border-radius:0}
+.xg-l{background:#f5deb3}.xg-d{background:#8b5a2b}.xg-chk button.sel{box-shadow:inset 0 0 0 4px #fde047}.xg-chk button.dst:after{content:"";position:absolute;inset:34%;border-radius:50%;background:#22c55e;opacity:.85}.xg-chk button.lm{box-shadow:inset 0 0 0 3px #38bdf8}.xg-chk button.chk{background:#dc2626}
+.xg-pc{display:inline-block;width:78%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 -3px 5px #0006,0 2px 3px #0007;line-height:1}.xg-pc.a{background:radial-gradient(circle at 35% 30%,#fff,#e5e7eb 45%,#9ca3af)}.xg-pc.b{background:radial-gradient(circle at 35% 30%,#6b7280,#1f2937 50%,#000)}.xg-pc i{font-style:normal;font-size:60%;display:flex;height:100%;align-items:center;justify-content:center}
+.xg-sea{display:grid;grid-template-columns:repeat(10,1fr);gap:1px;max-width:400px;margin:8px auto;background:#0c4a6e;padding:2px;border-radius:8px}.xg-sea button{aspect-ratio:1;border:0;padding:0;font-size:clamp(10px,4vw,18px);background:#0369a1;color:#fff;line-height:1;border-radius:2px}.xg-sea.mini{max-width:230px}.xg-sea button.s{background:#475569}.xg-sea button.h{background:#b91c1c}.xg-sea button.m{background:#38bdf8}.xg-sea button.k{background:#7f1d1d}
+.xg-mm{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px 0}.xg-mm button{width:44px;height:44px;border-radius:50%;border:2px solid #fff4;background:#ffffff14;font-size:24px;padding:0;line-height:1}.xg-mm .fb{font-size:12px;width:62px;text-align:left;color:#fff}.xg-pal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.xg-pal button{width:46px;height:46px;border-radius:50%;font-size:26px;padding:0;line-height:1;border:2px solid #fff4;background:#ffffff14}`;
+  const styleOnce = () => { if (!document.getElementById("xgcss")) { const s = document.createElement("style"); s.id = "xgcss"; s.textContent = css; document.head.appendChild(s); } };
+  const metaOf = {};
+  const reg = (meta, aliases, run) => {
+    const ex = cats().find(x => aliases.includes(norm(x.name || x.nom)));
+    const id = ex ? ex.id : meta.id;
+    if (window.PLAY[id]) return;           // un jeu déjà jouable est conservé
+    window.PLAY[id] = run;
+    if (ex) Object.assign(ex, { play: id }, ["min", "max", "dp"].reduce((o, k) => (meta[k] !== undefined ? { ...o, [k]: meta[k] } : o), {}));
+    else if (typeof G === "function") G({ ...meta, id }, run);
+    metaOf[id] = meta;
+  };
+  const wrap = (init) => c => { styleOnce(); const timers = []; c.onStop(() => timers.forEach(clearTimeout)); init(c, (f, ms) => timers.push(setTimeout(f, ms))); };
+  // barre de score commune
+  const bar = (names, icons, score, turn, over) => `<div class="xg-bar">${[0, 1].map(i => `<span class="${!over && turn === i ? "on" : ""}">${icons[i]} ${esc(names[i])}<br>manches : ${score[i]}</span>`).join("")}</div>`;
+  const endBtns = over => over ? `<p style="text-align:center"><button class="btn main" data-n="1">Manche suivante</button> <button class="btn" data-f="1">🏁 Terminer</button></p>` : "";
+  const finish = (c, names, score, nom) => c.end({ text: score[0] === score[1] ? "Égalité" : names[score[0] > score[1] ? 0 : 1] + " remporte le " + nom, names, scores: score, win: score[0] !== score[1] });
+
+  // ================= MORPION =================
+  const morpion = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], icons = ["❌", "⭕"], score = [0, 0], opt = { s: 3 }; let b, turn, over, msg, win = [], first = 0, busy = false;
+    const N = () => opt.s === 3 ? 3 : 4, S = () => opt.s;
+    const line = (bd, i, p) => { const r0 = (i / S()) | 0, c0 = i % S(); let best = []; for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const l = [i]; for (const sg of [1, -1]) { let r = r0 + dr * sg, cc = c0 + dc * sg; while (r >= 0 && r < S() && cc >= 0 && cc < S() && bd[r * S() + cc] === p) { l.push(r * S() + cc); r += dr * sg; cc += dc * sg; } } if (l.length > best.length) best = l; } return best.length >= N() ? best : null; };
+    const empt = bd => bd.map((v, i) => v === -1 ? i : -1).filter(i => i >= 0);
+    const mm = (bd, p, me, d, al, be) => { const e = empt(bd); if (!e.length) return [0]; let best = p === me ? -9 : 9, bi = e[0];
+      for (const i of e) { bd[i] = p; let v; if (line(bd, i, p)) v = (p === me ? 1 : -1) * (10 + d); else v = mm(bd, 1 - p, me, d - 1, al, be)[0]; bd[i] = -1;
+        if (p === me ? v > best : v < best) { best = v; bi = i; } if (p === me) al = Math.max(al, v); else be = Math.min(be, v); if (be <= al) break; }
+      return [best, bi]; };
+    const heur = (bd, p) => { const e = empt(bd); for (const q of [p, 1 - p]) for (const i of e) { bd[i] = q; const w = line(bd, i, q); bd[i] = -1; if (w) return i; } const sc = e.map(i => { const r = (i / S()) | 0, cc = i % S(); let s = 10 - Math.abs(r - (S() - 1) / 2) - Math.abs(cc - (S() - 1) / 2); for (const dr of [-1, 0, 1]) for (const dc of [-1, 0, 1]) { const rr = r + dr, c2 = cc + dc; if ((dr || dc) && rr >= 0 && rr < S() && c2 >= 0 && c2 < S() && bd[rr * S() + c2] === p) s += 2; } return s + Math.random(); }); return e[sc.indexOf(Math.max(...sc))]; };
+    const setup = () => { c.box.innerHTML = `<h3>❌⭕ Morpion</h3><div class="xg-opt"><b>Grille</b>${[[3, "3×3 : 3 alignés"], [5, "5×5 : 4 alignés"]].map(([v, l]) => `<button class="btn ${opt.s === v ? "on" : ""}" data-k="s" data-v="${v}">${l}</button>`).join("")}</div><button class="btn main" data-go="1">▶️ Jouer</button>`; };
+    const reset = () => { b = Array(S() * S()).fill(-1); turn = first; first = 1 - first; over = false; msg = ""; win = []; busy = false; draw(); if (vsIA && turn === 1) later(ia, 450); };
+    const draw = () => { c.box.innerHTML = `${bar(names, icons, score, turn, over)}<p class="big" style="text-align:center">${over ? msg : "Tour de " + icons[turn] + " " + esc(names[turn])}</p><div class="xg-ttt" style="grid-template-columns:repeat(${S()},1fr)">${b.map((v, i) => `<button data-c="${i}" class="${win.includes(i) ? "w" : ""}" ${v >= 0 || over || (vsIA && turn === 1) ? "disabled" : ""}>${v < 0 ? "" : icons[v]}</button>`).join("")}</div>${endBtns(over)}`; };
+    const play = i => { const p = turn; b[i] = p; const w = line(b, i, p);
+      if (w) { over = true; win = w; score[p]++; msg = `🏆 ${esc(names[p])} gagne la manche !`; } else if (!empt(b).length) { over = true; msg = "🤝 Égalité."; } else turn = 1 - p;
+      draw(); if (!over && vsIA && turn === 1) later(ia, 450); };
+    const ia = () => { if (over) return; const e = empt(b); let i; const L = lvl(); if (S() === 3) { i = (L === 0 && Math.random() < .5) ? e[rand(e.length)] : (e.length === 9 ? [0, 2, 4, 6, 8][rand(5)] : mm(b.slice(), 1, 1, 9, -99, 99)[1]); } else i = (L === 0 && Math.random() < .4) ? e[rand(e.length)] : heur(b, 1); play(i); };
+    c.box.onclick = e => { const k = e.target.closest("[data-k]"); if (k) { opt[k.dataset.k] = Number(k.dataset.v); return setup(); } if (e.target.closest("[data-go]") || e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finish(c, names, score, "Morpion");
+      const x = e.target.closest("[data-c]"); if (!x || over || (vsIA && turn === 1)) return; const i = Number(x.dataset.c); if (b[i] !== -1) return; play(i); };
+    setup();
+  });
+  reg({ id: "morpion", name: "Morpion", emoji: "❌", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : aligner trois symboles (quatre sur la grille 5×5) en ligne, colonne ou diagonale.", "À tour de rôle, chacun pose sa croix ❌ ou son rond ⭕ dans une case vide."], scoring: ["1 point par manche gagnée."], winner: ["Le premier à aligner ses symboles gagne la manche. Plateau plein : égalité."] }, ["morpion", "tictactoe", "oxo"], morpion);
+
+  // ================= DAMES =================
+  const D4 = [[-1, -1], [-1, 1], [1, -1], [1, 1]], inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+  const dMoves = (bd0, p) => { const s = p === 0 ? 1 : -1, out = [], caps = [];
+    const rec = (bd, i, king, taken, path, from) => { let any = false; const r0 = (i / 8) | 0, c0 = i % 8;
+      for (const [dr, dc] of D4) {
+        if (!king) { const r = r0 + dr, c = c0 + dc, r2 = r + dr, c2 = c + dc; if (inb(r2, c2) && bd[r * 8 + c] * s < 0 && !taken.includes(r * 8 + c) && bd[r2 * 8 + c2] === 0) { any = true; rec(bd, r2 * 8 + c2, false, [...taken, r * 8 + c], [...path, r2 * 8 + c2], from); } }
+        else { let r = r0 + dr, c = c0 + dc; while (inb(r, c) && bd[r * 8 + c] === 0) { r += dr; c += dc; }
+          if (inb(r, c) && bd[r * 8 + c] * s < 0 && !taken.includes(r * 8 + c)) { const cp = r * 8 + c; r += dr; c += dc; while (inb(r, c) && bd[r * 8 + c] === 0) { any = true; rec(bd, r * 8 + c, true, [...taken, cp], [...path, r * 8 + c], from); r += dr; c += dc; } } }
+      }
+      if (!any && taken.length) caps.push({ from, to: i, caps: taken }); };
+    for (let i = 0; i < 64; i++) { const v = bd0[i]; if (v * s <= 0) continue; const bd = bd0.slice(); bd[i] = 0; rec(bd, i, Math.abs(v) === 2, [], [], i); }
+    if (caps.length) { const m = Math.max(...caps.map(x => x.caps.length)); return caps.filter(x => x.caps.length === m); }
+    for (let i = 0; i < 64; i++) { const v = bd0[i]; if (v * s <= 0) continue; const r0 = (i / 8) | 0, c0 = i % 8;
+      if (Math.abs(v) === 1) { for (const dc of [-1, 1]) { const r = r0 - s, c = c0 + dc; if (inb(r, c) && bd0[r * 8 + c] === 0) out.push({ from: i, to: r * 8 + c, caps: [] }); } }
+      else for (const [dr, dc] of D4) { let r = r0 + dr, c = c0 + dc; while (inb(r, c) && bd0[r * 8 + c] === 0) { out.push({ from: i, to: r * 8 + c, caps: [] }); r += dr; c += dc; } } }
+    return out; };
+  const dApply = (bd, m, p) => { const n = bd.slice(), v = n[m.from]; n[m.from] = 0; m.caps.forEach(i => { n[i] = 0; }); const row = (m.to / 8) | 0; n[m.to] = Math.abs(v) === 1 && ((p === 0 && row === 0) || (p === 1 && row === 7)) ? 2 * (p === 0 ? 1 : -1) : v; return n; };
+  const dEval = (bd, p) => { let s = 0; for (let i = 0; i < 64; i++) { const v = bd[i]; if (!v) continue; const r = (i / 8) | 0, a = Math.abs(v), sg = v > 0 ? 1 : -1, adv = sg > 0 ? 7 - r : r; s += sg * (a === 2 ? 320 : 100 + adv * 4 + (Math.abs(3.5 - (i % 8)) < 2 ? 2 : 0)); } return p === 0 ? s : -s; };
+  const dNega = (bd, d, al, be, p) => { const ms = dMoves(bd, p); if (!ms.length) return [-9000 - d]; if (!d) return [dEval(bd, p)]; let best = -1e9, bm = ms[0]; for (const m of ms) { const v = -dNega(dApply(bd, m, p), d - 1, -be, -al, 1 - p)[0]; if (v > best) { best = v; bm = m; } if (best > al) al = best; if (al >= be) break; } return [best, bm]; };
+  window.__dames = { dMoves, dApply };
+  const dames = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], icons = ["⚪", "⚫"], score = [0, 0]; let b, turn, over, msg, sel, last, quiet, first = 0, busy;
+    const init = () => { const a = Array(64).fill(0); for (let i = 0; i < 64; i++) { const r = (i / 8) | 0, cc = i % 8; if ((r + cc) % 2 === 1) { if (r < 3) a[i] = -1; else if (r > 4) a[i] = 1; } } return a; };
+    const reset = () => { b = init(); turn = first; first = 1 - first; over = false; msg = ""; sel = -1; last = []; quiet = 0; busy = false; draw(); if (vsIA && turn === 1) later(ia, 500); };
+    const draw = () => { const ms = over ? [] : dMoves(b, turn), froms = new Set(ms.map(m => m.from)), dst = new Set(ms.filter(m => m.from === sel).map(m => m.to)), ok = !over && !(vsIA && turn === 1) && !busy;
+      c.box.innerHTML = `${bar(names, icons, score, turn, over)}<p class="big" style="text-align:center">${over ? msg : "Tour de " + icons[turn] + " " + esc(names[turn]) + (ms.length && ms[0].caps.length ? " · prise obligatoire" : "")}</p><div class="xg-chk">${b.map((v, i) => { const r = (i / 8) | 0, cc = i % 8, dark = (r + cc) % 2 === 1, a = Math.abs(v); return `<button class="${dark ? "xg-d" : "xg-l"} ${i === sel ? "sel" : ""} ${dst.has(i) ? "dst" : ""} ${last.includes(i) ? "lm" : ""}" data-c="${i}" ${dark && ok && (froms.has(i) || dst.has(i)) ? "" : "disabled"}>${v ? `<span class="xg-pc ${v > 0 ? "a" : "b"}">${a === 2 ? "<i>👑</i>" : ""}</span>` : ""}</button>`; }).join("")}</div>${endBtns(over)}`; };
+    const move = m => { const p = turn, man = Math.abs(b[m.from]) === 1; quiet = (m.caps.length || man) ? 0 : quiet + 1; b = dApply(b, m, p); last = [m.from, m.to]; sel = -1;
+      const nx = dMoves(b, 1 - p);
+      if (!nx.length) { over = true; score[p]++; msg = `🏆 ${esc(names[p])} gagne la manche !`; } else if (quiet >= 40) { over = true; msg = "🤝 Égalité (aucune prise depuis longtemps)."; } else turn = 1 - p;
+      draw(); if (!over && vsIA && turn === 1) later(ia, 500); };
+    const ia = () => { if (over) return; const ms = dMoves(b, 1); if (!ms.length) return; const L = lvl(); let m; if (L === 0 && Math.random() < .45) m = ms[rand(ms.length)]; else m = dNega(b, [2, 4, 6][L], -1e9, 1e9, 1)[1] || ms[0]; move(m); };
+    c.box.onclick = e => { if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finish(c, names, score, "jeu de Dames"); const x = e.target.closest("[data-c]"); if (!x || over || busy || (vsIA && turn === 1)) return; const i = Number(x.dataset.c), ms = dMoves(b, turn);
+      const m = sel >= 0 && ms.find(q => q.from === sel && q.to === i); if (m) return move(m); if (ms.some(q => q.from === i)) { sel = i; draw(); } };
+    reset();
+  });
+  reg({ id: "dames", name: "Dames", emoji: "⚪", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : capturer ou bloquer tous les pions adverses.", "Les pions avancent d'une case en diagonale. Ils capturent en sautant par-dessus un pion adverse (en avant ou en arrière). La prise est obligatoire, et il faut prendre le plus de pions possible.", "Un pion qui atteint le bord opposé devient une dame 👑 : elle se déplace et capture à distance, en diagonale."], scoring: ["1 point par manche gagnée."], winner: ["Celui qui n'a plus de pion jouable perd la manche."] }, ["dames", "damesfrancaises", "jeudedames", "draughts", "checkers"], dames);
+
+  // ================= BATAILLE NAVALE =================
+  const SHIPS = [5, 4, 3, 3, 2], SZ = 10;
+  const placeFleet = () => { for (;;) { const g = Array(100).fill(-1), ships = []; let ok = true;
+      for (let id = 0; id < SHIPS.length && ok; id++) { let placed = false; for (let t = 0; t < 200 && !placed; t++) { const h = Math.random() < .5, r = rand(h ? SZ : SZ - SHIPS[id] + 1), cc = rand(h ? SZ - SHIPS[id] + 1 : SZ), cells = []; for (let k = 0; k < SHIPS[id]; k++) cells.push(h ? r * SZ + cc + k : (r + k) * SZ + cc); if (cells.every(i => g[i] === -1)) { cells.forEach(i => { g[i] = id; }); ships.push({ cells, n: SHIPS[id] }); placed = true; } } ok = placed; }
+      if (ok) return { g, ships }; } };
+  const nav = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], score = [0, 0]; let F, shots, turn, over, msg, phase, first = 0;
+    const sunk = (p, id) => F[p].ships[id].cells.every(i => shots[p][i] === 2), left = p => F[p].ships.filter((s, id) => !sunk(p, id)).length;
+    const reset = () => { F = [placeFleet(), placeFleet()]; shots = [Array(100).fill(0), Array(100).fill(0)]; turn = first; first = 1 - first; over = false; msg = ""; phase = vsIA ? "play" : "pass"; draw(); if (vsIA && turn === 1) later(ia, 700); };
+    const sea = (p, mine, mini) => `<div class="xg-sea ${mini ? "mini" : ""}">${Array.from({ length: 100 }, (_, i) => { const s = shots[p][i], sid = F[p].g[i]; let cl = "", tx = ""; if (mine) { if (sid >= 0) cl = "s"; if (s === 2) { cl = "h"; tx = "💥"; } else if (s === 1) { cl = "m"; tx = "·"; } } else { if (s === 2) { cl = sunk(p, sid) ? "k" : "h"; tx = sunk(p, sid) ? "🔥" : "💥"; } else if (s === 1) { cl = "m"; tx = "·"; } else if (over && sid >= 0) { cl = "s"; } }
+      return `<button class="${cl}" ${mine ? "disabled" : `data-c="${i}" ${s || over || (vsIA && turn === 1) || phase !== "play" ? "disabled" : ""}`}>${tx}</button>`; }).join("")}</div>`;
+    const draw = () => {
+      if (phase === "pass" && !over) { c.box.innerHTML = `${bar(names, ["⚓", "⚓"], score, turn, false)}<p class="big" style="text-align:center;margin:30px 0">📱 Passe le téléphone à <b>${esc(names[turn])}</b></p><p style="text-align:center"><button class="btn main" data-ready="1">Je suis prêt</button></p>`; return; }
+      const en = 1 - turn; const ships = F[en].ships.map((s, id) => `<span style="opacity:${sunk(en, id) ? .35 : 1}">${"🚢".repeat(1)}${s.n}</span>`).join(" ");
+      c.box.innerHTML = `${bar(names, ["⚓", "⚓"], score, turn, over)}<p class="big" style="text-align:center;margin:4px 0">${over ? msg : (msg ? esc(msg) + " · " : "") + "À " + esc(names[turn]) + " de tirer"}</p><p style="text-align:center;margin:2px 0"><small>Flotte ennemie : ${ships} (${left(en)} restant${left(en) > 1 ? "s" : ""})</small></p>${over ? sea(en, false) : sea(en, false)}<p style="text-align:center;margin:2px 0"><small>Ta flotte (${left(turn)} navire${left(turn) > 1 ? "s" : ""})</small></p>${sea(turn, true, true)}${phase === "next" && !over ? `<p style="text-align:center"><button class="btn main" data-next="1">Suite ▶️</button></p>` : ""}${endBtns(over)}`; };
+    const shoot = (p, i) => { const en = 1 - p, sid = F[en].g[i]; shots[en][i] = sid >= 0 ? 2 : 1; let r;
+      if (sid >= 0) r = sunk(en, sid) ? `🔥 ${names[p]} a coulé un navire de ${F[en].ships[sid].n} cases !` : `💥 ${names[p]} touche !`; else r = `💦 ${names[p]} : à l'eau`;
+      msg = r; if (left(en) === 0) { over = true; score[p]++; msg = `🏆 ${esc(names[p])} a coulé toute la flotte !`; draw(); return; }
+      if (vsIA) { turn = en; phase = "play"; draw(); if (turn === 1) later(ia, 900); } else { phase = "next"; draw(); } };
+    const ia = () => { if (over) return; const sh = shots[0], L = lvl(), pend = []; F[0].ships.forEach((s, id) => { if (!sunk(0, id)) s.cells.forEach(i => { if (sh[i] === 2) pend.push(i); }); });
+      let cand = []; if (pend.length && L > 0 || (pend.length && Math.random() < .6)) { const nb = i => { const r = (i / SZ) | 0, cc = i % SZ; return [[r - 1, cc], [r + 1, cc], [r, cc - 1], [r, cc + 1]].filter(([a, b]) => a >= 0 && a < SZ && b >= 0 && b < SZ).map(([a, b]) => a * SZ + b); };
+        const set = new Set(); pend.forEach(i => nb(i).forEach(j => { if (!sh[j]) set.add(j); })); cand = [...set];
+        if (pend.length >= 2) { const rows = new Set(pend.map(i => (i / SZ) | 0)), cols = new Set(pend.map(i => i % SZ)); const al = cand.filter(j => rows.size === 1 ? rows.has((j / SZ) | 0) : cols.has(j % SZ)); if (al.length) cand = al; } }
+      if (!cand.length) { const free = []; for (let i = 0; i < 100; i++) if (!sh[i]) free.push(i); const par = free.filter(i => (((i / SZ) | 0) + (i % SZ)) % 2 === 0); cand = (L > 0 && par.length) ? par : free; }
+      shoot(1, cand[rand(cand.length)]); };
+    c.box.onclick = e => { if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finish(c, names, score, "combat naval");
+      if (e.target.closest("[data-ready]")) { phase = "play"; return draw(); } if (e.target.closest("[data-next]")) { turn = 1 - turn; phase = "pass"; msg = ""; return draw(); }
+      const x = e.target.closest("[data-c]"); if (!x || over || phase !== "play" || (vsIA && turn === 1)) return; const i = Number(x.dataset.c); if (shots[1 - turn][i]) return; shoot(turn, i); };
+    reset();
+  });
+  reg({ id: "bataille-navale", name: "Bataille navale", emoji: "🚢", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : couler tous les navires de l'adversaire avant qu'il ne coule les tiens.", "Chaque flotte (5 navires de 5, 4, 3, 3 et 2 cases) est placée au hasard sur une grille de 10×10. À ton tour, touche une case de la grille ennemie : 💥 touché, · à l'eau, 🔥 coulé.", "À deux, on se passe le téléphone : l'écran se cache entre chaque tour."], scoring: ["1 point par manche gagnée."], winner: ["Le premier qui coule toute la flotte adverse gagne la manche."] }, ["bataillenavale", "bataillenavales", "touchecoule", "battleship"], nav);
+
+  // ================= MASTERMIND =================
+  const COL = ["🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "🟤", "⚪"];
+  const mmScore = (code, g) => { let b = 0, w = 0; const cc = {}, gc = {}; code.forEach((v, i) => { if (v === g[i]) b++; else { cc[v] = (cc[v] || 0) + 1; gc[g[i]] = (gc[g[i]] || 0) + 1; } }); Object.keys(gc).forEach(k => { w += Math.min(gc[k], cc[k] || 0); }); return [b, w]; };
+  window.__mm = mmScore;
+  const mastermind = wrap((c, later) => {
+    const opt = { p: 4, k: 6, t: 10 }; let code, rows, cur;
+    const setup = () => { c.box.innerHTML = `<h3>🎯 Mastermind</h3><p class="hint">Trouve la combinaison secrète de couleurs.</p><div class="xg-opt"><b>Jetons à deviner</b>${[4, 5].map(v => `<button class="btn ${opt.p === v ? "on" : ""}" data-k="p" data-v="${v}">${v}</button>`).join("")}</div><div class="xg-opt"><b>Couleurs</b>${[6, 8].map(v => `<button class="btn ${opt.k === v ? "on" : ""}" data-k="k" data-v="${v}">${v}</button>`).join("")}</div><div class="xg-opt"><b>Essais</b>${[8, 10, 12].map(v => `<button class="btn ${opt.t === v ? "on" : ""}" data-k="t" data-v="${v}">${v}</button>`).join("")}</div><button class="btn main" data-go="1">▶️ Jouer</button>`; };
+    const start = () => { code = Array.from({ length: opt.p }, () => rand(opt.k)); rows = []; cur = []; draw(); };
+    const draw = () => { const fin = rows.length && (rows[rows.length - 1][1][0] === opt.p), perdu = !fin && rows.length >= opt.t;
+      c.box.innerHTML = `<p class="big" style="text-align:center">Essai ${Math.min(rows.length + 1, opt.t)} / ${opt.t}</p>${rows.map(([g, [b, w]]) => `<div class="xg-mm">${g.map(v => `<button disabled>${COL[v]}</button>`).join("")}<span class="fb">⚫${b} ⚪${w}</span></div>`).join("")}
+        ${fin || perdu ? `<div class="xg-mm">${code.map(v => `<button disabled>${COL[v]}</button>`).join("")}<span class="fb">code</span></div>` : `<div class="xg-mm">${Array.from({ length: opt.p }, (_, i) => `<button data-slot="${i}" style="border-style:dashed">${cur[i] !== undefined ? COL[cur[i]] : ""}</button>`).join("")}<span class="fb"></span></div>
+        <div class="xg-pal">${COL.slice(0, opt.k).map((e, i) => `<button data-col="${i}">${e}</button>`).join("")}</div><p style="text-align:center"><button class="btn main" data-ok="1" ${cur.length === opt.p ? "" : "disabled"}>✅ Valider</button> <button class="btn" data-back="1">⌫</button></p><p class="hint" style="text-align:center">⚫ bien placé · ⚪ bonne couleur mal placée</p>`}`; };
+    c.box.onclick = e => { const k = e.target.closest("[data-k]"); if (k) { opt[k.dataset.k] = Number(k.dataset.v); return setup(); } if (e.target.closest("[data-go]")) return start();
+      const cl = e.target.closest("[data-col]"); if (cl && cur.length < opt.p) { cur.push(Number(cl.dataset.col)); return draw(); }
+      const sl = e.target.closest("[data-slot]"); if (sl) { cur.splice(Number(sl.dataset.slot), 1); return draw(); } if (e.target.closest("[data-back]")) { cur.pop(); return draw(); }
+      if (e.target.closest("[data-ok]") && cur.length === opt.p) { rows.push([cur, mmScore(code, cur)]); cur = []; draw(); const win = rows[rows.length - 1][1][0] === opt.p;
+        if (win) return c.end({ text: `🎯 Code trouvé en ${rows.length} essai${rows.length > 1 ? "s" : ""} !`, scores: [rows.length], low: true, win: true });
+        if (rows.length >= opt.t) return c.end({ text: `❌ Perdu : le code était ${code.map(v => COL[v]).join(" ")}`, scores: [opt.t + 1], low: true }); } };
+    setup();
+  });
+  reg({ id: "mastermind", name: "Mastermind", emoji: "🎯", cat: "Solo", min: 1, max: 1, dp: 1, solo: true, low: true, rules: ["But du jeu : trouver la combinaison secrète de couleurs en un minimum d'essais.", "À chaque essai, place tes couleurs et valide. ⚫ = une couleur au bon endroit, ⚪ = une bonne couleur au mauvais endroit.", "Les couleurs peuvent se répéter dans le code."], scoring: ["Ton score est le nombre d'essais. Moins il y en a, mieux c'est."], winner: ["Tu gagnes si tu trouves le code dans le nombre d'essais permis."] }, ["mastermind", "master", "codemaker", "cerveaumaitre"], mastermind);
+
+  // ================= ÉCHECS =================
+  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const isW = ch => ch !== "" && ch === ch.toUpperCase();
+  const KN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]], KG = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const startPos = () => { const b = Array(64).fill(""), back = "rnbqkbnr"; for (let i = 0; i < 8; i++) { b[i] = back[i]; b[8 + i] = "p"; b[48 + i] = "P"; b[56 + i] = back[i].toUpperCase(); } return { b, t: 0, c: { K: 1, Q: 1, k: 1, q: 1 }, ep: -1, hm: 0 }; };
+  const attacked = (b, sq, byW) => { const r = (sq / 8) | 0, c = sq % 8, pc = ch => byW ? ch.toUpperCase() : ch.toLowerCase();
+    const pr = byW ? r + 1 : r - 1; for (const dc of [-1, 1]) { const cc = c + dc; if (pr >= 0 && pr < 8 && cc >= 0 && cc < 8 && b[pr * 8 + cc] === pc("p")) return true; }
+    for (const [dr, dc] of KN) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === pc("n")) return true; }
+    for (const [dr, dc] of KG) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === pc("k")) return true; }
+    for (const [dr, dc] of KG) { let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const v = b[rr * 8 + cc]; if (v) { const diag = dr && dc; if (v === pc("q") || (diag && v === pc("b")) || (!diag && v === pc("r"))) return true; break; } rr += dr; cc += dc; } }
+    return false; };
+  const kingSq = (b, w) => b.indexOf(w ? "K" : "k");
+  const inCheck = (s, w) => attacked(s.b, kingSq(s.b, w), !w);
+  const pseudo = s => { const { b, t } = s, w = t === 0, out = [];
+    const add = (f, to, extra) => out.push({ f, t: to, ...extra });
+    for (let i = 0; i < 64; i++) { const ch = b[i]; if (!ch || isW(ch) !== w) continue; const r = (i / 8) | 0, c = i % 8, k = ch.toLowerCase();
+      if (k === "p") { const d = w ? -1 : 1, st = w ? 6 : 1, last = w ? 0 : 7, r1 = r + d;
+        const pm = (to, cap) => { if (((to / 8) | 0) === last) for (const pp of ["q", "r", "b", "n"]) add(i, to, { p: pp, cap }); else add(i, to, { cap }); };
+        if (r1 >= 0 && r1 < 8 && !b[r1 * 8 + c]) { pm(r1 * 8 + c, false); if (r === st && !b[(r + 2 * d) * 8 + c]) add(i, (r + 2 * d) * 8 + c, { dbl: true }); }
+        for (const dc of [-1, 1]) { const cc = c + dc; if (cc < 0 || cc > 7 || r1 < 0 || r1 > 7) continue; const to = r1 * 8 + cc, v = b[to]; if (v && isW(v) !== w) pm(to, true); else if (to === s.ep) add(i, to, { ep: true, cap: true }); } }
+      else if (k === "n") { for (const [dr, dc] of KN) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const v = b[rr * 8 + cc]; if (!v || isW(v) !== w) add(i, rr * 8 + cc, { cap: !!v }); } }
+      else if (k === "k") { for (const [dr, dc] of KG) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const v = b[rr * 8 + cc]; if (!v || isW(v) !== w) add(i, rr * 8 + cc, { cap: !!v }); }
+        const home = w ? 60 : 4; if (i === home && !attacked(b, home, !w)) { const kR = w ? "K" : "k", qR = w ? "Q" : "q";
+          if (s.c[kR] && !b[home + 1] && !b[home + 2] && b[home + 3] === (w ? "R" : "r") && !attacked(b, home + 1, !w) && !attacked(b, home + 2, !w)) add(i, home + 2, { cs: "K" });
+          if (s.c[qR] && !b[home - 1] && !b[home - 2] && !b[home - 3] && b[home - 4] === (w ? "R" : "r") && !attacked(b, home - 1, !w) && !attacked(b, home - 2, !w)) add(i, home - 2, { cs: "Q" }); } }
+      else { for (const [dr, dc] of KG) { const diag = dr && dc; if ((k === "b" && !diag) || (k === "r" && diag)) continue; let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const v = b[rr * 8 + cc]; if (!v) add(i, rr * 8 + cc, { cap: false }); else { if (isW(v) !== w) add(i, rr * 8 + cc, { cap: true }); break; } rr += dr; cc += dc; } } } }
+    return out; };
+  const make = (s, m) => { const b = s.b.slice(), ch = b[m.f], w = s.t === 0, c = { ...s.c }; let hm = s.hm + 1, ep = -1;
+    if (ch.toLowerCase() === "p" || b[m.t]) hm = 0; b[m.t] = m.p ? (w ? m.p.toUpperCase() : m.p) : ch; b[m.f] = "";
+    if (m.ep) b[m.t + (w ? 8 : -8)] = ""; if (m.dbl) ep = (m.f + m.t) / 2;
+    if (m.cs === "K") { b[m.t - 1] = b[m.t + 1]; b[m.t + 1] = ""; } if (m.cs === "Q") { b[m.t + 1] = b[m.t - 2]; b[m.t - 2] = ""; }
+    if (ch === "K") { c.K = 0; c.Q = 0; } if (ch === "k") { c.k = 0; c.q = 0; }
+    for (const [sq, key] of [[63, "K"], [56, "Q"], [7, "k"], [0, "q"]]) if (m.f === sq || m.t === sq) c[key] = 0;
+    return { b, t: 1 - s.t, c, ep, hm }; };
+  const legal = s => pseudo(s).filter(m => { const n = make(s, m); return !inCheck(n, s.t === 0); });
+  const perft = (s, d) => { if (!d) return 1; let n = 0; for (const m of legal(s)) n += perft(make(s, m), d - 1); return n; };
+  const insuff = b => { const p = b.filter(x => x && x.toLowerCase() !== "k"); return p.length === 0 || (p.length === 1 && "nb".includes(p[0].toLowerCase())); };
+  const PST = i => { const r = (i / 8) | 0, c = i % 8; return 6 - (Math.abs(3.5 - r) + Math.abs(3.5 - c)) * 1.6; };
+  const evalS = s => { let v = 0; for (let i = 0; i < 64; i++) { const ch = s.b[i]; if (!ch) continue; const k = ch.toLowerCase(), w = isW(ch), r = (i / 8) | 0; let x = VAL[k]; if (k === "n" || k === "b") x += PST(i) * 2; else if (k === "p") x += (w ? 6 - r : r - 1) * 6 + (Math.abs(3.5 - i % 8) < 2 ? 4 : 0); else if (k === "k") x += (r === (w ? 7 : 0) ? 8 : -8); v += w ? x : -x; } return s.t === 0 ? v : -v; };
+  const order = (s, ms) => ms.map(m => [(m.cap ? 10 * (VAL[(s.b[m.t] || "p").toLowerCase()] || 100) - VAL[s.b[m.f].toLowerCase()] / 10 : 0) + (m.p ? 800 : 0), m]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  const search = (s, d, al, be, ply) => { const ms = legal(s); if (!ms.length) return [inCheck(s, s.t === 0) ? -30000 + ply : 0]; if (s.hm >= 100 || insuff(s.b)) return [0]; if (!d) return [evalS(s)]; let best = -1e9, bm = ms[0];
+    for (const m of order(s, ms)) { const v = -search(make(s, m), d - 1, -be, -al, ply + 1)[0]; if (v > best) { best = v; bm = m; } if (best > al) al = best; if (al >= be) break; } return [best, bm]; };
+  const GL = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟\uFE0E" };
+  const chess = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], score = [0, 0]; let s, over, msg, sel, last, pro, whiteIdx = 1, flip;
+    const pl = () => s.t === 0 ? whiteIdx : 1 - whiteIdx, iaTurn = () => vsIA && pl() === 1;
+    const reset = () => { whiteIdx = 1 - whiteIdx; s = startPos(); over = false; msg = ""; sel = -1; last = []; pro = null; flip = vsIA && whiteIdx === 1; draw(); if (iaTurn()) later(ia, 600); };
+    const draw = () => { const ms = over ? [] : legal(s), ok = !over && !iaTurn() && !pro, dst = new Set(ms.filter(m => m.f === sel).map(m => m.t)), froms = new Set(ms.map(m => m.f)), chk = !over && inCheck(s, s.t === 0) ? kingSq(s.b, s.t === 0) : -1;
+      const order2 = [...Array(64).keys()]; if (flip) order2.reverse();
+      const hdr = `<div class="xg-bar"><span class="${!over && pl() === 0 ? "on" : ""}">${whiteIdx === 0 ? "⚪" : "⚫"} ${esc(names[0])}<br>manches : ${score[0]}</span><span class="${!over && pl() === 1 ? "on" : ""}">${whiteIdx === 1 ? "⚪" : "⚫"} ${esc(names[1])}<br>manches : ${score[1]}</span></div>`;
+      c.box.innerHTML = `${hdr}<p class="big" style="text-align:center">${over ? msg : (chk >= 0 ? "♚ Échec ! " : "") + "Aux " + (s.t === 0 ? "blancs" : "noirs") + " : " + esc(names[pl()])}</p>
+        <div class="xg-chk">${order2.map(i => { const r = (i / 8) | 0, cc = i % 8, dark = (r + cc) % 2 === 1, ch = s.b[i]; return `<button class="${dark ? "xg-d" : "xg-l"} ${i === sel ? "sel" : ""} ${dst.has(i) ? "dst" : ""} ${last.includes(i) ? "lm" : ""} ${i === chk ? "chk" : ""}" data-c="${i}" ${ok && (froms.has(i) || dst.has(i)) ? "" : "disabled"} aria-label="${"abcdefgh"[cc]}${8 - r}">${ch ? `<span style="color:${isW(ch) ? "#fff" : "#111"};text-shadow:${isW(ch) ? "0 0 2px #000,0 0 3px #000,0 1px 2px #000" : "0 0 1px #fff8"};">${GL[ch.toLowerCase()]}</span>` : ""}</button>`; }).join("")}</div>
+        ${pro ? `<p style="text-align:center" class="big">Promotion :</p><p style="text-align:center">${["q", "r", "b", "n"].map(k => `<button class="btn main" style="width:auto;font-size:28px" data-pro="${k}"><span style="color:${s.t === 0 ? "#fff" : "#111"};text-shadow:0 0 2px #000">${GL[k]}</span></button>`).join(" ")}</p>` : ""}${endBtns(over)}`; };
+    const play = m => { const w = s.t === 0, who = pl(); s = make(s, m); last = [m.f, m.t]; sel = -1; pro = null; const ms = legal(s);
+      if (!ms.length) { over = true; if (inCheck(s, !w)) { score[who]++; msg = `🏆 Échec et mat ! ${esc(names[who])} gagne la manche !`; } else msg = "🤝 Pat : égalité."; }
+      else if (s.hm >= 100) { over = true; msg = "🤝 Égalité (règle des 50 coups)."; } else if (insuff(s.b)) { over = true; msg = "🤝 Égalité (matériel insuffisant)."; }
+      draw(); if (!over && iaTurn()) later(ia, 600); };
+    const ia = () => { if (over) return; const ms = legal(s); if (!ms.length) return; const L = lvl(); let m; if (L === 0 && Math.random() < .35) m = ms[rand(ms.length)]; else m = search(s, [1, 2, 3][L], -1e9, 1e9, 0)[1] || ms[0]; play(m); };
+    c.box.onclick = e => { if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finish(c, names, score, "tournoi d'échecs");
+      const pr = e.target.closest("[data-pro]"); if (pr && pro) { const m = pro.find(q => q.p === pr.dataset.pro); return m && play(m); }
+      const x = e.target.closest("[data-c]"); if (!x || over || pro || iaTurn()) return; const i = Number(x.dataset.c), ms = legal(s), mv = sel >= 0 ? ms.filter(q => q.f === sel && q.t === i) : [];
+      if (mv.length) { if (mv.length > 1) { pro = mv; return draw(); } return play(mv[0]); } if (ms.some(q => q.f === i)) { sel = i; draw(); } };
+    reset();
+  });
+  window.__chess = { startPos, legal, make, perft, search, inCheck };
+  reg({ id: "echecs", name: "Échecs", emoji: "♟️", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : mettre le roi adverse en échec et mat, c'est-à-dire l'attaquer sans qu'il puisse échapper.", "Chaque pièce a son déplacement : le pion avance (et prend en diagonale), la tour va en ligne droite, le fou en diagonale, la dame dans toutes les directions, le cavalier en L et le roi d'une case. Roque, prise en passant et promotion sont gérés.", "Touche une pièce pour voir ses coups possibles, puis la case d'arrivée."], scoring: ["1 point par manche gagnée (échec et mat). Pat ou matériel insuffisant : égalité."], winner: ["Celui qui met l'autre échec et mat gagne la manche."] }, ["echecs", "chess", "jeudechecs"], chess);
+})();
