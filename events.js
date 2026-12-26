@@ -2510,11 +2510,44 @@ grant select on public.coin_credits to authenticated;
   try { window.addEventListener("load", () => setTimeout(() => { try { if (admin() && snAuto()) { const l = snList(), last = l.length ? l[l.length - 1].at : 0; if (Date.now() - last > 20 * 36e5) snMake(true); } } catch (e) { } }, 5000)); } catch (e) { }
   if (/^#\/(tuto|graphiques)/.test(location.hash)) show(location.hash.slice(2).split(/[/?]/)[0]);
 
+  // ---------- v2.141.0 : parties en direct entre amis (Morpion, Puissance 4) ----------
+  const LVE = { rows: [], sel: null, msg: "", busy: false, sig: "" };
+  const LVEJ = { morpion: ["❌⭕", "Morpion", () => ({ b: Array(9).fill(-1) })], puissance4: ["🔴🟡", "Puissance 4", () => ({ g: Array(42).fill(-1) })] };
+  const lvDraw = () => { if (/^#\/live\/?$/.test(location.hash) && document.getElementById("root")) document.getElementById("root").innerHTML = PAGES.live(); };
+  async function lvLoad(force) { const me = uidMe(); if (!me || LVE.busy) return; LVE.busy = true; try { const r = await Cloud.rest("GET", "parties_live?select=*&order=maj.desc&limit=20"); LVE.rows = Array.isArray(r) ? r : []; LVE.err = ""; } catch (e) { LVE.err = "Parties en direct indisponibles (SQL supabase-live.sql à installer ?)."; } LVE.busy = false;
+    const sig = LVE.rows.map(x => x.id + x.maj + x.statut).join("|"); if (force || sig !== LVE.sig) { LVE.sig = sig; lvDraw(); } }
+  setInterval(() => { if (/^#\/live\/?$/.test(location.hash) && !document.hidden) lvLoad(); }, 2500);
+  const lvLines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  const lvWin = (jeu, e, p) => { if (jeu === "morpion") { if (lvLines.some(l => l.every(i => e.b[i] === p))) return p; return e.b.includes(-1) ? null : 2; }
+    const g = e.g, at = (r, c) => r < 0 || r > 5 || c < 0 || c > 6 ? -2 : g[r * 7 + c]; for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) if ([0, 1, 2, 3].every(k => at(r + dr * k, c + dc * k) === p)) return p; return g.includes(-1) ? null : 2; };
+  const lvMe = r => r.j1 === uidMe() ? 0 : 1;
+  const lvBoard = r => { const e = r.etat || {}, mine = r.statut === "en_cours" && r.tour === lvMe(r), cell = (v, i, big) => `<div role="button" tabindex="0" ${mine ? `data-x="lvc" data-i="${i}"` : ""} style="${big ? "aspect-ratio:1;font-size:clamp(22px,9vw,44px)" : "aspect-ratio:1;border-radius:50%;font-size:0"};display:flex;align-items:center;justify-content:center;background:${big ? "#ffffff18;border-radius:12px" : v === 0 ? "#ef4444" : v === 1 ? "#facc15" : "#1d4ed8cc"};cursor:${mine ? "pointer" : "default"}">${big ? (v === 0 ? "❌" : v === 1 ? "⭕" : "") : ""}</div>`;
+    if (r.jeu === "morpion") return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:340px;margin:10px auto">${(e.b || []).map((v, i) => cell(v, i, true)).join("")}</div>`;
+    return `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:360px;margin:10px auto;background:#1e40af;padding:6px;border-radius:12px">${(e.g || []).map((v, i) => cell(v, i % 7, false)).join("")}</div>`; };
+  const lvTxt = r => { const me = lvMe(r), nm = i => i ? r.n2 : r.n1; if (r.statut === "attente") return me === 0 ? "⏳ En attente de la réponse de " + nm(1) : nm(0) + " t’invite !"; if (r.statut === "refusee") return "❌ Invitation refusée"; if (r.statut === "finie") return r.gagnant === 2 ? "🤝 Égalité" : r.gagnant === me ? "🏆 Tu as gagné !" : "😅 " + nm(r.gagnant) + " a gagné"; return r.tour === me ? "🟢 À toi de jouer" : "⌛ Au tour de " + nm(r.tour); };
+  PAGES.live = () => { const me = uidMe(), h = lbHead("🎮 Parties en direct"); if (!me) return h; if (!LVE.rows.length && !LVE.busy && !LVE.sig) setTimeout(() => lvLoad(true));
+    const amis = amisOk(), cur = LVE.rows.find(x => x.id === LVE.sel);
+    if (cur) return h + `<section class="card"><p><a href="#/live" data-x="lvback">← Mes parties</a></p><h3>${LVEJ[cur.jeu][0]} ${LVEJ[cur.jeu][1]} : ${E(cur.n1)} vs ${E(cur.n2)}</h3><p class="big" style="text-align:center">${lvTxt(cur)}</p>${lvBoard(cur)}${cur.statut === "en_cours" ? `<p style="text-align:center"><button class="btn danger" style="width:auto" data-x="lvab" data-id="${E(cur.id)}">🏳️ Abandonner</button></p>` : ""}<p class="hint" style="text-align:center">La partie se met à jour toute seule toutes les 2 secondes.</p></section>`;
+    const row = r => `<p style="margin:8px 0"><b>${LVEJ[r.jeu][0]} ${LVEJ[r.jeu][1]}</b> · ${E(r.n1)} vs ${E(r.n2)}<br>${lvTxt(r)}<br>${r.statut === "attente" && lvMe(r) === 1 ? `<button class="btn main" style="width:auto" data-x="lvok" data-id="${E(r.id)}" data-v="1">✅ Accepter</button> <button class="btn" style="width:auto" data-x="lvok" data-id="${E(r.id)}" data-v="0">❌ Refuser</button>` : ""}${r.statut === "en_cours" || r.statut === "finie" ? `<button class="btn" style="width:auto" data-x="lvopen" data-id="${E(r.id)}">${r.statut === "en_cours" ? "▶️ Ouvrir" : "👁️ Voir"}</button>` : ""}</p>`;
+    return h + `<section class="card"><h3>Défier un ami</h3>${LVE.err ? `<p>⚠️ ${E(LVE.err)}</p>` : ""}${amis.length ? `<select id="lvami">${amis.map(u => `<option value="${E(u)}">${E(nomDe(u))}</option>`).join("")}</select><select id="lvjeu">${Object.keys(LVEJ).map(k => `<option value="${k}">${LVEJ[k][0]} ${LVEJ[k][1]}</option>`).join("")}</select><button class="btn main" data-x="lvinv">📨 Inviter</button>` : `<p>Ajoute d’abord un ami dans <a href="#/amis">Amis et duels</a>.</p>`}</section>
+      <section class="card"><h3>Mes parties</h3>${LVE.rows.length ? LVE.rows.map(row).join("") : "<p>Aucune partie pour le moment.</p>"}<p class="hint">Ne triche pas : les coups sont envoyés par l’appli de chacun.</p></section>`; };
+  enrobe("live"); GROUPES[1][1].push(["live", "🎮", "Parties en direct"]);
+  document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest('[data-x^="lv"]'); if (!b || !/^#\/live/.test(location.hash)) return; const x = b.dataset.x, id = b.dataset.id, me = uidMe(); if (!me) return;
+    try {
+      if (x === "lvback") { ev.preventDefault(); LVE.sel = null; return lvDraw(); } if (x === "lvopen") { LVE.sel = id; return lvDraw(); }
+      if (x === "lvinv") { const u = (document.getElementById("lvami") || {}).value, j = (document.getElementById("lvjeu") || {}).value; if (!u || !LVEJ[j]) return; await Cloud.rest("POST", "rpc/live_inviter", { p_ami: u, p_jeu: j, p_n1: nomDe(me), p_n2: nomDe(u), p_etat: LVEJ[j][2]() }); toastF("📨 Invitation envoyée"); return lvLoad(true); }
+      if (x === "lvok") { await Cloud.rest("POST", "rpc/live_repondre", { p_id: id, p_oui: b.dataset.v === "1" }); if (b.dataset.v === "1") LVE.sel = id; return lvLoad(true); }
+      if (x === "lvab") { if (!confirm("Abandonner la partie ?")) return; await Cloud.rest("POST", "rpc/live_abandon", { p_id: id }); return lvLoad(true); }
+      if (x === "lvc") { const r = LVE.rows.find(q => q.id === LVE.sel); if (!r || r.statut !== "en_cours" || r.tour !== lvMe(r)) return; const p = lvMe(r), i = Number(b.dataset.i), e = JSON.parse(JSON.stringify(r.etat || {}));
+        if (r.jeu === "morpion") { if (e.b[i] !== -1) return; e.b[i] = p; } else { let row = -1; for (let k = 5; k >= 0; k--) if (e.g[k * 7 + i] === -1) { row = k; break; } if (row < 0) return; e.g[row * 7 + i] = p; }
+        const w = lvWin(r.jeu, e, p); r.etat = e; r.tour = 1 - r.tour; if (w !== null) { r.statut = "finie"; r.gagnant = w; } lvDraw();
+        await Cloud.rest("POST", "rpc/live_jouer", { p_id: r.id, p_etat: e, p_gagnant: w }); return lvLoad(true); }
+    } catch (e) { LVE.err = String((e && e.message) || e).slice(0, 120); toastF("⚠️ " + LVE.err); lvLoad(true); } });
   // ---------- v2.133.0 : l'écran « Événement » ne garde que les événements ; tout le reste passe dans « Plus » ----------
   const EVKEEP = ["calendrier", "bonus", "jours", "boss", "anniversaires", "quetes", "evguide"];
   const SECP = [["🪙 Boutique et collection", ["boutique", "collection", "vestiaire", "album", "ambiances", "cartes", "atelier", "carte", "uniques", "encheres"]],
     ["🎯 Défis et progression", ["defis", "niveaux", "graphiques", "missions", "evbilan", "livre", "sondages"]],
-    ["👥 Social", ["amis", "cadeaux", "tournois", "petitsmsg", "defsem", "partage", "messages", "rivalite", "duel", "tournoi"]],
+    ["👥 Social", ["amis", "cadeaux", "tournois", "live", "petitsmsg", "defsem", "partage", "messages", "rivalite", "duel", "tournoi"]],
     ["🎲 Jeux du quotidien", ["roue", "defi", "question", "choisir", "gage", "memoire", "blague", "soiree"]],
     ["🎨 Confort", ["themes", "tuto", "reglages", "carnet", "evsauvegarde"]]];
   const DEJA_PLUS = ["succes"];
@@ -3036,5 +3069,214 @@ grant select on public.coin_credits to authenticated;
   reg({ id: "echecs", name: "Échecs", emoji: "♟️", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : mettre le roi adverse en échec et mat, c'est-à-dire l'attaquer sans qu'il puisse échapper.", "Chaque pièce a son déplacement : le pion avance (et prend en diagonale), la tour va en ligne droite, le fou en diagonale, la dame dans toutes les directions, le cavalier en L et le roi d'une case. Roque, prise en passant et promotion sont gérés.", "Touche une pièce pour voir ses coups possibles, puis la case d'arrivée."], scoring: ["1 point par manche gagnée (échec et mat). Pat ou matériel insuffisant : égalité."], winner: ["Celui qui met l'autre échec et mat gagne la manche."] }, ["echecs", "chess", "jeudechecs"], chess);
 })();
 
+// ---------- v2.141.0 : nouveaux jeux (Yams, Uno, Backgammon, Dames chinoises)
+(function () {
+  "use strict";
+  if (!window.PLAY) return;
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const rand = n => Math.floor(Math.random() * n);
+  const lvl = () => { try { return Math.min(2, Math.max(0, window.SMIA && window.SMIA.level ? window.SMIA.level() : 1)); } catch (e) { return 1; } };
+  const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cats = () => [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])];
+  const css = `.xh-bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.xh-bar span{flex:1;min-width:70px;text-align:center;padding:6px 4px;border-radius:12px;background:#ffffff14;font-weight:700;font-size:13px}.xh-bar .on{outline:3px solid #fde047}
+.xh-dice{display:flex;gap:8px;justify-content:center;margin:12px 0}.xh-dice [role=button]{width:52px;height:52px;border-radius:12px;background:#fff;color:#111;font-size:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;box-shadow:0 3px 6px #0006}.xh-dice [role=button].hd{outline:4px solid #fde047;transform:translateY(-6px)}
+.xh-tab{width:100%;border-collapse:collapse;font-size:14px}.xh-tab td,.xh-tab th{padding:5px 4px;border-bottom:1px solid #ffffff22;text-align:center}.xh-tab td:first-child{text-align:left}.xh-tab [role=button]{display:inline-block;min-width:34px;padding:3px 6px;border-radius:8px;background:#22c55e55;cursor:pointer;font-weight:700}
+.xh-hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}.xh-uc{width:52px;height:76px;border-radius:10px;border:3px solid #fff;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;box-shadow:0 2px 5px #0006;text-shadow:0 1px 2px #0008}.xh-uc.cR{background:#dc2626}.xh-uc.cY{background:#eab308}.xh-uc.cG{background:#16a34a}.xh-uc.cB{background:#2563eb}.xh-uc.cW{background:linear-gradient(135deg,#dc2626 25%,#eab308 25% 50%,#16a34a 50% 75%,#2563eb 75%)}.xh-uc.no{opacity:.45}.xh-uc.ok{outline:3px solid #fde047}.xh-uc.back{background:#111;font-size:15px}
+.xh-bg{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;max-width:440px;margin:6px auto;background:#78350f;padding:4px;border-radius:8px}.xh-bg [role=button]{min-height:92px;background:#fde68a;border-radius:4px;display:flex;flex-direction:column;align-items:center;padding:2px 0;font-size:10px;color:#451a03;cursor:pointer;position:relative;box-sizing:border-box;gap:1px}.xh-bg [role=button].alt{background:#b45309;color:#fff}.xh-bg [role=button].bt{justify-content:flex-end}.xh-bg [role=button].sel{box-shadow:inset 0 0 0 3px #38bdf8}.xh-bg [role=button].dst{box-shadow:inset 0 0 0 3px #22c55e}.xh-ck{width:15px;height:15px;border-radius:50%;flex:none;box-shadow:inset 0 -2px 3px #0005}.xh-ck.a{background:#f8fafc}.xh-ck.b{background:#1f2937}
+.xh-side{display:flex;gap:8px;justify-content:center;margin:6px 0}.xh-side [role=button]{padding:8px 12px;border-radius:10px;background:#ffffff1c;cursor:pointer;font-weight:700;font-size:13px}.xh-side [role=button].sel{outline:3px solid #38bdf8}.xh-side [role=button].dst{outline:3px solid #22c55e}
+.xh-cc{display:block;max-width:420px;margin:8px auto}.xh-cc circle{cursor:pointer}`;
+  const styleOnce = () => { if (!document.getElementById("xgcss2")) { const s = document.createElement("style"); s.id = "xgcss2"; s.textContent = css; document.head.appendChild(s); } };
+  const metaOf = {};
+  const reg = (meta, aliases, run) => {
+    const ex = cats().find(x => aliases.includes(norm(x.name || x.nom)));
+    const id = ex ? ex.id : meta.id;
+    if (window.PLAY[id]) return;           // un jeu déjà jouable est conservé
+    window.PLAY[id] = run;
+    if (ex) Object.assign(ex, { play: id }, ["min", "max", "dp"].reduce((o, k) => (meta[k] !== undefined ? { ...o, [k]: meta[k] } : o), {}));
+    else if (typeof G === "function") G({ ...meta, id }, run);
+    metaOf[id] = meta;
+  };
+  const wrap = (init) => c => { styleOnce(); const timers = []; c.onStop(() => timers.forEach(clearTimeout)); init(c, (f, ms) => timers.push(setTimeout(f, ms))); };
+  // barre de score commune
+  const bar0 = (names, icons, score, turn, over) => `<div class="xg-bar">${[0, 1].map(i => `<span class="${!over && turn === i ? "on" : ""}">${icons[i]} ${esc(names[i])}<br>manches : ${score[i]}</span>`).join("")}</div>`;
+  const endBtns0 = over => over ? `<p style="text-align:center"><button class="btn main" data-n="1">Manche suivante</button> <button class="btn" data-f="1">🏁 Terminer</button></p>` : "";
+  const finishN = (c, names, score, nom) => { const mx = Math.max(...score), w = score.filter(x => x === mx).length === 1; c.end({ text: w ? names[score.indexOf(mx)] + " remporte " + nom : "Égalité", names, scores: score, win: w }); };
+  const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const nextBtns = over => over ? `<p style="text-align:center"><button class="btn main" data-n="1">Manche suivante</button> <button class="btn" data-f="1">🏁 Terminer</button></p>` : "";
+  const bar = (names, score, turn, over, unit) => `<div class="xh-bar">${names.map((n, i) => `<span class="${!over && turn === i ? "on" : ""}">${esc(n)}<br>${unit || "manches"} : ${score[i]}</span>`).join("")}</div>`;
+
+  // ================= YAMS =================
+  const YC = ["As", "Deux", "Trois", "Quatre", "Cinq", "Six", "Brelan", "Carré", "Full", "Petite suite", "Grande suite", "Yams", "Chance"];
+  const YBASE = [3, 6, 9, 12, 15, 18, 17, 12, 15, 22, 22, 10, 22];
+  const FACE = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+  const yCnt = d => { const n = [0, 0, 0, 0, 0, 0, 0]; d.forEach(v => n[v]++); return n; };
+  const yScore = (i, d) => { const n = yCnt(d), s = d.reduce((a, b) => a + b, 0), mx = Math.max(...n), h = v => n[v] > 0;
+    if (i < 6) return (i + 1) * n[i + 1]; if (i === 6) return mx >= 3 ? s : 0; if (i === 7) return mx >= 4 ? s : 0; if (i === 8) return n.includes(3) && n.includes(2) ? 25 : 0;
+    if (i === 9) return [1, 2, 3].some(a => h(a) && h(a + 1) && h(a + 2) && h(a + 3)) ? 30 : 0; if (i === 10) return [1, 2].some(a => [0, 1, 2, 3, 4].every(k => h(a + k))) ? 40 : 0; if (i === 11) return mx === 5 ? 50 : 0; return s; };
+  const yTot = sh => { const up = sh.slice(0, 6).reduce((a, b) => a + (b || 0), 0); return sh.reduce((a, b) => a + (b || 0), 0) + (up >= 63 ? 35 : 0); };
+  const yBest = (d, sh) => { let bi = -1, bv = -1e9; sh.forEach((v, i) => { if (v !== null) return; const adj = yScore(i, d) - YBASE[i]; if (adj > bv) { bv = adj; bi = i; } }); return [bi, bv]; };
+  const yHold = (d, sh) => { const n = yCnt(d), open = i => sh[i] === null;
+    if (yScore(10, d) && open(10)) return [1, 1, 1, 1, 1]; if (yScore(11, d) && open(11)) return [1, 1, 1, 1, 1]; if (yScore(8, d) && open(8) && !open(11) ) return [1, 1, 1, 1, 1];
+    if ((open(9) || open(10)) && !(open(6) && Math.max(...n) >= 3)) { for (const a of [2, 1, 3]) { const need = [a, a + 1, a + 2, a + 3]; if (need.every(v => n[v] > 0) && (open(9) || open(10))) { const used = {}; return d.map(v => (need.includes(v) && !used[v] && (used[v] = 1)) ? 1 : 0); } } }
+    let bv = 6, bc = 0; for (let v = 6; v >= 1; v--) if (n[v] > bc || (n[v] === bc && v > bv && bc > 1)) { bc = n[v]; bv = v; } if (bc === 1) bv = Math.max(...d); return d.map(v => v === bv ? 1 : 0); };
+  const yams = wrap((c, later) => {
+    const P = Math.max(2, c.players.length), names = c.players.concat(Array(Math.max(0, 2 - c.players.length)).fill("🤖 IA")).slice(0, 4), isIA = i => /IA$/.test(names[i]) && i >= c.players.length;
+    let sh, turn, dice, hold, rolls, over, msg;
+    const reset = () => { sh = names.map(() => Array(13).fill(null)); turn = 0; dice = [1, 1, 1, 1, 1]; hold = [0, 0, 0, 0, 0]; rolls = 0; over = false; msg = ""; draw(); if (isIA(turn)) later(iaRoll, 700); };
+    const total = () => sh.map(yTot);
+    const draw = () => { const me = !over && !isIA(turn), tot = total();
+      const rows = YC.map((nm, i) => `<tr><td>${nm}</td>${names.map((_, p) => { const v = sh[p][i]; if (v !== null) return `<td>${v}</td>`; if (p === turn && me && rolls > 0) return `<td><span role="button" tabindex="0" data-cat="${i}">${yScore(i, dice)}</span></td>`; return `<td style="opacity:.35">·</td>`; }).join("")}</tr>`).join("");
+      c.box.innerHTML = `<h3>🎲 Yams</h3>${bar(names, tot, turn, over, "points")}${over ? `<p class="big" style="text-align:center">${msg}</p>` : `<p class="big" style="text-align:center">Tour de ${esc(names[turn])} · lancer ${rolls}/3</p>`}
+        <div class="xh-dice">${dice.map((v, i) => `<div role="button" tabindex="0" data-h="${i}" class="${hold[i] ? "hd" : ""}" ${!me || rolls === 0 ? "disabled" : ""}>${rolls ? FACE[v] : "·"}</div>`).join("")}</div>
+        ${over ? nextBtns(1) : `<p style="text-align:center"><button class="btn main" data-roll="1" ${me && rolls < 3 ? "" : "disabled"}>🎲 ${rolls ? "Relancer" : "Lancer"}</button></p><p class="hint" style="text-align:center">Touche un dé pour le garder, puis un score pour le noter.</p>`}
+        <table class="xh-tab"><tr><th></th>${names.map(n => `<th>${esc(n).slice(0, 8)}</th>`).join("")}</tr>${rows}<tr><td>Bonus (≥63 en haut)</td>${sh.map(s => `<td>${s.slice(0, 6).reduce((a, b) => a + (b || 0), 0) >= 63 ? 35 : "—"}</td>`).join("")}</tr><tr><td><b>Total</b></td>${tot.map(t => `<td><b>${t}</b></td>`).join("")}</tr></table>`; };
+    const roll = () => { if (rolls >= 3) return; dice = dice.map((v, i) => rolls === 0 || !hold[i] ? 1 + rand(6) : v); rolls++; draw(); };
+    const note = i => { if (sh[turn][i] !== null || rolls === 0) return; sh[turn][i] = yScore(i, dice);
+      if (sh.every(s => s.every(v => v !== null))) { over = true; const t = total(), mx = Math.max(...t), w = t.filter(x => x === mx).length === 1; msg = w ? `🏆 ${esc(names[t.indexOf(mx)])} gagne avec ${mx} points !` : "🤝 Égalité."; draw(); return; }
+      turn = (turn + 1) % P; rolls = 0; hold = [0, 0, 0, 0, 0]; draw(); if (isIA(turn)) later(iaRoll, 700); };
+    const iaRoll = () => { if (over) return; roll(); later(iaThink, 650); };
+    const iaThink = () => { if (over) return; const [bi, bv] = yBest(dice, sh[turn]), L = lvl();
+      const stop = rolls >= 3 || (L > 0 && (bv >= 8 || (bi >= 9 && yScore(bi, dice) > 0 && bi !== 12)) ) || (L === 0 && rolls >= 2);
+      if (stop) return note(bi); hold = L === 0 ? dice.map(() => rand(2)) : yHold(dice, sh[turn]); draw(); later(iaRoll, 600); };
+    c.box.onclick = e => { if (e.target.closest && e.target.closest("[disabled]")) return; if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finishN(c, names, total(), "le Yams");
+      if (over || isIA(turn)) return; if (e.target.closest("[data-roll]")) return roll(); const h = e.target.closest("[data-h]"); if (h && rolls > 0 && rolls < 3) { const i = Number(h.dataset.h); hold[i] = hold[i] ? 0 : 1; return draw(); } const k = e.target.closest("[data-cat]"); if (k) note(Number(k.dataset.cat)); };
+    reset();
+  });
+  reg({ id: "yams", name: "Yams", emoji: "🎲", cat: "Dés", min: 1, max: 4, dp: 1, rules: ["But du jeu : faire le plus de points en remplissant les 13 cases de la feuille.", "À ton tour, lance 5 dés jusqu'à 3 fois. Touche les dés à garder entre deux lancers.", "Puis note ton résultat dans une case : suites, full, carré, Yams (50)…", "Bonus de 35 points si la partie haute (As à Six) atteint 63."] }, ["yams", "yahtzee", "yam", "yatzy"], yams);
+
+  // ================= UNO (cartes colorées) =================
+  const UCOL = { R: "Rouge", Y: "Jaune", G: "Vert", B: "Bleu" }, UEM = { R: "🟥", Y: "🟨", G: "🟩", B: "🟦" };
+  const uDeck = () => { const d = []; for (const c of "RYGB") { d.push(c + "0"); for (let k = 0; k < 2; k++) { for (let v = 1; v <= 9; v++) d.push(c + v); d.push(c + "S", c + "R", c + "+2"); } } for (let k = 0; k < 4; k++) d.push("W", "W+4"); return d; };
+  const uCol = k => k[0], uVal = k => k.slice(1) || "W";
+  const uLab = k => { const v = k.slice(1); return v === "S" ? "⛔" : v === "R" ? "🔄" : v === "" ? "🌈" : v === "+4" ? "+4" : v; };
+  const uOk = (k, top, col) => uCol(k) === "W" || uCol(k) === col || (uCol(top) !== "W" && uVal(k) === uVal(top));
+  const uno = wrap((c, later) => {
+    const hum = c.players.length, N = Math.max(2, hum), names = c.players.concat(hum < 2 ? ["🤖 IA"] : []).slice(0, 4), isIA = i => i >= hum, score = names.map(() => 0);
+    let H, deck, disc, col, dir, turn, over, msg, pick, drawn, cover, first = 0;
+    const refill = () => { if (!deck.length && disc.length > 1) { const top = disc.pop(); deck = shuf(disc); disc = [top]; } };
+    const take = (p, n) => { for (let i = 0; i < n; i++) { refill(); if (deck.length) H[p].push(deck.pop()); } };
+    const nxt = (p, k) => ((p + (dir > 0 ? 1 : -1) * (k || 1)) % N + N) % N;
+    const reset = () => { deck = shuf(uDeck()); H = names.map(() => []); for (let p = 0; p < N; p++) take(p, 7); let k; do { k = deck.pop(); if (uCol(k) === "W" || /[SR+]/.test(uVal(k))) { deck.unshift(k); k = null; } } while (!k); disc = [k]; col = uCol(k); dir = 1; turn = first % N; first++; over = false; msg = ""; pick = null; drawn = null; cover = hum > 1; draw(); if (!cover && isIA(turn)) later(iaPlay, 800); };
+    const top = () => disc[disc.length - 1];
+    const card = (k, i, ok, hidden) => hidden ? `<div class="xh-uc back">UNO</div>` : `<div role="button" tabindex="0" ${ok ? `data-k="${i}"` : "disabled"} class="xh-uc c${uCol(k)} ${ok ? "ok" : "no"}">${uLab(k)}</div>`;
+    const draw = () => { const me = !isIA(turn), tp = top(), canAny = H[turn].some(k => uOk(k, tp, col));
+      const head = `<h3>🃏 Uno</h3>${bar(names, score, turn, over)}<p style="text-align:center">Couleur : <b>${UEM[col]} ${UCOL[col]}</b> · Sens ${dir > 0 ? "↻" : "↺"} · Pioche : ${deck.length}</p><p style="text-align:center">${names.map((n, i) => i === turn ? "" : esc(n) + " : " + H[i].length + " 🂠").filter(Boolean).join(" · ")}</p>`;
+      if (cover && !over) { c.box.innerHTML = head + `<p class="big" style="text-align:center">📱 Passe l’appareil à <b>${esc(names[turn])}</b></p><p style="text-align:center"><button class="btn main" data-show="1">Voir ma main</button></p>`; return; }
+      c.box.innerHTML = head + `<p class="big" style="text-align:center">${over ? msg : (isIA(turn) ? "Tour de " + esc(names[turn]) + "…" : msg || "À toi, " + esc(names[turn]))}</p>
+        <div class="xh-hand" style="margin:6px 0"><div class="xh-uc c${uCol(tp)}">${uLab(tp)}</div><div role="button" tabindex="0" ${me && !over && pick === null && drawn === null ? "data-draw=\"1\"" : "disabled"} class="xh-uc back">Pioche</div></div>
+        ${pick !== null ? `<p style="text-align:center" class="big">Choisis une couleur :</p><p style="text-align:center">${"RYGB".split("").map(x => `<button class="btn" style="width:auto;font-size:26px" data-col="${x}">${UEM[x]}</button>`).join(" ")}</p>` : ""}
+        ${over ? nextBtns(1) : me ? `<div class="xh-hand">${H[turn].map((k, i) => card(k, i, pick === null && (drawn === null ? uOk(k, tp, col) : i === drawn && uOk(k, tp, col)))).join("")}</div>${drawn !== null && pick === null ? `<p style="text-align:center"><button class="btn" data-pass="1">Passer</button></p>` : ""}` : `<div class="xh-hand">${H[turn].map(() => `<div class="xh-uc back">UNO</div>`).join("")}</div>`}`; };
+    const endTurn = (p, skip) => { turn = nxt(p, 1 + (skip ? 1 : 0)); pick = null; drawn = null; cover = hum > 1 && !isIA(turn); draw(); if (!cover && isIA(turn)) later(iaPlay, 800); };
+    const play = (p, i, wcol) => { const k = H[p].splice(i, 1)[0]; disc.push(k); col = uCol(k) === "W" ? wcol : uCol(k); const v = uVal(k); msg = "";
+      if (!H[p].length) { over = true; score[p]++; msg = `🏆 ${esc(names[p])} gagne la manche !`; draw(); return; }
+      let skip = false, nn = nxt(p, 1);
+      if (v === "S") skip = true; else if (v === "R") { dir = -dir; if (N === 2) skip = true; } else if (v === "+2") { take(nn, 2); skip = true; } else if (v === "+4") { take(nn, 4); skip = true; }
+      if (H[p].length === 1) msg = `UNO ! ${esc(names[p])} n’a plus qu’une carte.`;
+      endTurn(p, skip); };
+    const iaPlay = () => { if (over || !isIA(turn)) return; const p = turn, tp = top(), pl = H[p].map((k, i) => [k, i]).filter(([k]) => uOk(k, tp, col)), L = lvl();
+      if (!pl.length) { take(p, 1); const k = H[p][H[p].length - 1]; if (uOk(k, tp, col)) { const i = H[p].length - 1, wc = bestCol(p, i); return play(p, i, wc); } return endTurn(p, false); }
+      let ch; if (L === 0) ch = pl[rand(pl.length)]; else { const danger = H[nxt(p, 1)].length <= 2; pl.sort((a, b) => sc(b[0], danger) - sc(a[0], danger)); ch = pl[0]; }
+      play(p, ch[1], bestCol(p, ch[1])); };
+    const sc = (k, danger) => { const v = uVal(k); let s = /\d/.test(v) ? Number(v) / 10 : 1; if (danger && /[SR+]/.test(v)) s += 3; if (uCol(k) === "W") s -= 2; return s + Math.random() * .1; };
+    const bestCol = (p, i) => { const n = { R: 0, Y: 0, G: 0, B: 0 }; H[p].forEach((k, j) => { if (j !== i && uCol(k) !== "W") n[uCol(k)]++; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
+    c.box.onclick = e => { if (e.target.closest && e.target.closest("[disabled]")) return; if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finishN(c, names, score, "le Uno");
+      if (e.target.closest("[data-show]")) { cover = false; return draw(); } if (over || isIA(turn) || cover) return;
+      const cl = e.target.closest("[data-col]"); if (cl && pick !== null) { const i = pick; pick = null; return play(turn, i, cl.dataset.col); }
+      if (pick !== null) return; if (e.target.closest("[data-pass]")) return endTurn(turn, false);
+      if (e.target.closest("[data-draw]")) { take(turn, 1); const i = H[turn].length - 1; if (uOk(H[turn][i], top(), col)) { drawn = i; msg = "Tu peux jouer la carte piochée ou passer."; return draw(); } msg = ""; return endTurn(turn, false); }
+      const k = e.target.closest("[data-k]"); if (k) { const i = Number(k.dataset.k); if (!uOk(H[turn][i], top(), col)) return; if (uCol(H[turn][i]) === "W") { pick = i; return draw(); } play(turn, i, null); } };
+    reset();
+  });
+  reg({ id: "uno", name: "Uno", emoji: "🃏", cat: "Cartes", min: 1, max: 4, dp: 1, rules: ["But du jeu : se débarrasser de toutes ses cartes le premier.", "Pose une carte de la même couleur ou du même chiffre/symbole que la carte du dessus. Sinon, pioche.", "⛔ fait sauter un tour, 🔄 change le sens, +2 et +4 font piocher le suivant.", "🌈 joker : tu choisis la couleur."] }, ["uno", "mauvaisjoueur"], uno);
+  // ================= BACKGAMMON =================
+  const bgStart = () => { const p = Array(24).fill(0); p[23] = 2; p[12] = 5; p[7] = 3; p[5] = 5; p[0] = -2; p[11] = -5; p[16] = -3; p[18] = -5; return { p, bar: [0, 0], off: [0, 0] }; };
+  const bgDir = pl => pl === 0 ? -1 : 1, bgSg = pl => pl === 0 ? 1 : -1;
+  const bgOwn = (s, i, pl) => s.p[i] * bgSg(pl) > 0 ? Math.abs(s.p[i]) : 0, bgOpp = (s, i, pl) => s.p[i] * bgSg(pl) < 0 ? Math.abs(s.p[i]) : 0;
+  const bgAllHome = (s, pl) => { if (s.bar[pl]) return false; for (let i = 0; i < 24; i++) if (bgOwn(s, i, pl) && (pl === 0 ? i > 5 : i < 18)) return false; return true; };
+  const bgMoves1 = (s, pl, d) => { const out = [];
+    if (s.bar[pl]) { const to = pl === 0 ? 24 - d : d - 1; if (bgOpp(s, to, pl) <= 1) out.push({ f: "bar", t: to, d }); return out; }
+    const home = bgAllHome(s, pl);
+    for (let i = 0; i < 24; i++) { if (!bgOwn(s, i, pl)) continue; const to = i + bgDir(pl) * d;
+      if (to >= 0 && to <= 23) { if (bgOpp(s, to, pl) <= 1) out.push({ f: i, t: to, d }); }
+      else if (home) { const exact = pl === 0 ? to === -1 : to === 24; let back = false; for (let j = 0; j < 24; j++) if (bgOwn(s, j, pl) && (pl === 0 ? j > i : j < i)) back = true; if (exact || !back) out.push({ f: i, t: "off", d }); } }
+    return out; };
+  const bgApply = (s, pl, m) => { const n = { p: s.p.slice(), bar: s.bar.slice(), off: s.off.slice() }, sg = bgSg(pl);
+    if (m.f === "bar") n.bar[pl]--; else n.p[m.f] -= sg;
+    if (m.t === "off") n.off[pl]++; else { if (bgOpp(n, m.t, pl) === 1) { n.p[m.t] = 0; n.bar[1 - pl]++; } n.p[m.t] += sg; }
+    return n; };
+  const bgFinal = (s, pl, q) => { let n = s; q.forEach(m => { n = bgApply(n, pl, m); }); return n.p.join() + "|" + n.bar.join() + "|" + n.off.join(); };
+  const bgSeqs = (s, pl, dice) => { const all = [], rec = (st, rem, seq) => { let any = false; const seen = new Set();
+      rem.forEach((d, k) => { if (seen.has(d)) return; seen.add(d); const ms = bgMoves1(st, pl, d); if (!ms.length) return; any = true; const r2 = rem.slice(); r2.splice(k, 1); ms.forEach(m => rec(bgApply(st, pl, m), r2, seq.concat([m]))); });
+      if (!any) all.push(seq); };
+    rec(s, dice, []); let L = 0; all.forEach(q => { if (q.length > L) L = q.length; }); let res = all.filter(q => q.length === L);
+    if (L === 1 && dice.length === 2 && dice[0] !== dice[1]) { const mx = Math.max(...dice); if (res.some(q => q[0].d === mx)) res = res.filter(q => q[0].d === mx); }
+    const uniq = new Map(); res.forEach(q => { const key = bgFinal(s, pl, q); if (!uniq.has(key)) uniq.set(key, q); }); return [...uniq.values()]; };
+  const bgPip = (s, pl) => { let t = s.bar[pl] * 25; for (let i = 0; i < 24; i++) { const c = bgOwn(s, i, pl); if (c) t += c * (pl === 0 ? i + 1 : 24 - i); } return t; };
+  const bgEval = (s, pl) => { const o = 1 - pl; let v = bgPip(s, o) - bgPip(s, pl) + 8 * (s.off[pl] - s.off[o]) + 10 * s.bar[o] - 12 * s.bar[pl];
+    for (let i = 0; i < 24; i++) { const c = bgOwn(s, i, pl); if (c === 1) v -= 5; else if (c >= 2) v += 3; } return v; };
+  const bgWinner = s => s.off[0] === 15 ? 0 : s.off[1] === 15 ? 1 : -1;
+  const bgPoints = (s, w) => { const l = 1 - w; if (s.off[l] > 0) return 1; let bk = s.bar[l] > 0; for (let i = 0; i < 24; i++) if (bgOwn(s, i, l) && (w === 0 ? i <= 5 : i >= 18)) bk = true; return bk ? 3 : 2; };
+  const backgammon = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], score = [0, 0], icon = ["⚪", "⚫"]; let s, turn, dice, seqs, done, over, msg, sel, first = 1, rolled;
+    const reset = () => { s = bgStart(); turn = first; first = 1 - first; dice = null; seqs = []; done = 0; over = false; msg = ""; sel = null; rolled = false; draw(); if (vsIA && turn === 1) later(iaRoll, 700); };
+    const srcs = () => new Set(seqs.map(q => q[0].f)), dsts = () => new Set(seqs.filter(q => sel !== null && String(q[0].f) === String(sel)).map(q => q[0].t));
+    const ck = (n, k) => { const cl = k === 0 ? "a" : "b", sh = Math.min(n, 5); return Array(sh).fill(`<div class="xh-ck ${cl}"></div>`).join("") + (n > 5 ? `<small>+${n - 5}</small>` : ""); };
+    const cell = (i, bt) => { const v = s.p[i], k = v > 0 ? 0 : 1, can = !over && rolled && !(vsIA && turn === 1), cls = [i % 2 ? "alt" : "", bt ? "bt" : "", can && String(sel) === String(i) ? "sel" : "", can && dsts().has(i) ? "dst" : ""].join(" ");
+      return `<div role="button" tabindex="0" data-pt="${i}" class="${cls}">${bt ? "" : `<span>${i + 1}</span>`}${v ? ck(Math.abs(v), k) : ""}${bt ? `<span>${i + 1}</span>` : ""}</div>`; };
+    const draw = () => { const hum = !over && !(vsIA && turn === 1), can = hum && rolled, ds = can ? dsts() : new Set();
+      const top = []; for (let i = 12; i < 24; i++) top.push(cell(i, false)); const bot = []; for (let i = 11; i >= 0; i--) bot.push(cell(i, true));
+      const sd = `<div class="xh-side"><div role="button" tabindex="0" data-pt="bar" class="${can && String(sel) === "bar" ? "sel" : ""}">Barre ⚪${s.bar[0]} ⚫${s.bar[1]}</div><div role="button" tabindex="0" data-pt="off" class="${ds.has("off") ? "dst" : ""}">Sortis ⚪${s.off[0]} ⚫${s.off[1]}</div></div>`;
+      const dl = dice ? dice.map(d => `<span style="font-size:30px">${FACE[d]}</span>`).join(" ") : "";
+      c.box.innerHTML = `<h3>🎲 Backgammon</h3>${bar(names.map((n, i) => icon[i] + " " + n), score, turn, over, "points")}<p class="big" style="text-align:center">${over ? msg : (msg || (rolled ? "Joue tes dés :" : "Tour de " + icon[turn] + " " + esc(names[turn])))}</p><p style="text-align:center">${dl}</p>
+        <div class="xh-bg">${top.join("")}${bot.join("")}</div>${sd}
+        ${over ? nextBtns(1) : `<p style="text-align:center">${hum && !rolled ? `<button class="btn main" data-roll="1">🎲 Lancer les dés</button>` : ""}${hum && rolled && !seqs.length ? `<button class="btn main" data-end="1">Tour suivant</button>` : ""} <button class="btn" data-f="1">🏁 Terminer</button></p>`}`; };
+    const startRoll = () => { dice = [1 + rand(6), 1 + rand(6)]; if (dice[0] === dice[1]) dice = [dice[0], dice[0], dice[0], dice[0]]; seqs = bgSeqs(s, turn, dice); done = 0; rolled = true; sel = null; if (!seqs[0] || !seqs[0].length) { seqs = []; msg = "Aucun coup possible."; } else msg = ""; };
+    const iaRoll = () => { if (over) return; startRoll(); draw(); if (!seqs.length) return later(endTurn, 1200); const L = lvl(); let q; if (L === 0 && Math.random() < .4) q = seqs[rand(seqs.length)]; else { let bv = -1e9; seqs.forEach(x => { let n = s; x.forEach(m => { n = bgApply(n, 1, m); }); const v = bgEval(n, 1) + Math.random() * (L === 2 ? .1 : 3); if (v > bv) { bv = v; q = x; } }); }
+      q.forEach((m, k) => later(() => { if (over) return; s = bgApply(s, 1, m); done++; draw(); if (bgWinner(s) >= 0) return win(); if (k === q.length - 1) later(endTurn, 600); }, 700 * (k + 1))); };
+    const win = () => { const w = bgWinner(s), p = bgPoints(s, w); over = true; score[w] += p; msg = `🏆 ${esc(names[w])} gagne ${p} point${p > 1 ? "s" : ""}${p === 2 ? " (gammon)" : p === 3 ? " (backgammon)" : ""} !`; draw(); };
+    const endTurn = () => { if (over) return; turn = 1 - turn; dice = null; seqs = []; rolled = false; sel = null; msg = ""; draw(); if (vsIA && turn === 1) later(iaRoll, 700); };
+    const play = m => { const rest = seqs.filter(q => q[0].f === m.f && q[0].t === m.t).map(q => q.slice(1)).filter(q => q.length); s = bgApply(s, turn, m); done++; seqs = rest; sel = null; if (bgWinner(s) >= 0) return win(); if (!seqs.length) { msg = "Coups terminés."; draw(); return later(endTurn, 700); } draw(); };
+    c.box.onclick = e => { if (e.target.closest && e.target.closest("[disabled]")) return; if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finishN(c, names, score, "le Backgammon");
+      if (over || (vsIA && turn === 1)) return; if (e.target.closest("[data-roll]")) { if (rolled) return; startRoll(); draw(); if (!seqs.length) later(endTurn, 1200); return; } if (e.target.closest("[data-end]")) return endTurn();
+      const x = e.target.closest("[data-pt]"); if (!x || !rolled || !seqs.length) return; const k = x.dataset.pt === "bar" || x.dataset.pt === "off" ? x.dataset.pt : Number(x.dataset.pt);
+      if (sel !== null && dsts().has(k)) { const m = seqs.map(q => q[0]).find(q => String(q.f) === String(sel) && q.t === k); return play(m); }
+      if (srcs().has(k)) { sel = String(sel) === String(k) ? null : k; return draw(); } };
+    reset();
+  });
+  reg({ id: "backgammon", name: "Backgammon", emoji: "🎲", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : sortir ses 15 pions du plateau avant l'adversaire.", "Lance les dés puis déplace tes pions du nombre de points obtenus (doubles = 4 coups).", "Un point occupé par 2 pions adverses ou plus est bloqué ; un pion seul peut être capturé et doit rentrer par la barre.", "Quand tous tes pions sont dans ta maison (en bas à droite), tu peux les sortir. Gammon = 2 points, backgammon = 3."] }, ["backgammon", "tricktrack", "trictrac"], backgammon);
+  window.__bgx = { bgStart, bgSeqs, bgApply, bgMoves1, bgWinner };
+
+  // ================= DAMES CHINOISES =================
+  const CCD = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  const ccCells = (() => { const a = []; for (let q = -8; q <= 8; q++) for (let r = -8; r <= 8; r++) { const s = -q - r; if ((q >= -4 && r >= -4 && s >= -4) || (q <= 4 && r <= 4 && s <= 4)) a.push([q, r]); } return a; })();
+  const ccKey = (q, r) => q + "," + r;
+  const ccSet = new Set(ccCells.map(x => ccKey(x[0], x[1])));
+  const ccHome = pl => ccCells.filter(([q]) => pl === 0 ? q >= 5 : q <= -5), ccTarget = pl => ccHome(1 - pl);
+  const ccStart = () => { const b = {}; ccHome(0).forEach(([q, r]) => b[ccKey(q, r)] = 0); ccHome(1).forEach(([q, r]) => b[ccKey(q, r)] = 1); return b; };
+  const ccReach = (b, q0, r0) => { const res = new Set(), seen = new Set([ccKey(q0, r0)]), st = [[q0, r0]], st0 = ccKey(q0, r0), occ = k => b[k] !== undefined && k !== st0;
+    for (const [dq, dr] of CCD) { const k = ccKey(q0 + dq, r0 + dr); if (ccSet.has(k) && b[k] === undefined) res.add(k); }
+    while (st.length) { const [q, r] = st.pop(); for (const [dq, dr] of CCD) { const mk2 = ccKey(q + dq, r + dr), lk = ccKey(q + 2 * dq, r + 2 * dr); if (!ccSet.has(lk) || seen.has(lk)) continue; if (occ(mk2) && (b[lk] === undefined || lk === st0)) { seen.add(lk); if (lk !== st0) res.add(lk); st.push([q + 2 * dq, r + 2 * dr]); } } }
+    return res; };
+  const ccWin = (b, pl) => { const t = ccTarget(pl); return t.every(([q, r]) => b[ccKey(q, r)] !== undefined) && t.some(([q, r]) => b[ccKey(q, r)] === pl); };
+  const ccMoves = (b, pl) => { const out = []; for (const k in b) { if (b[k] !== pl) continue; const [q, r] = k.split(",").map(Number); ccReach(b, q, r).forEach(t => out.push([k, t])); } return out; };
+  const ccVal = (pl, k) => { const q = Number(k.split(",")[0]); return pl === 0 ? -q : q; };
+  const ccScore = (pl, m) => { const [f, t] = m, fp = f.split(",").map(Number), tp = t.split(",").map(Number), dev = x => Math.abs(x[1] - (-x[0] - x[1])); return ccVal(pl, t) - ccVal(pl, f) - 0.15 * (dev(tp) - dev(fp)) - 0.03 * ccVal(pl, f); };
+  const cc = wrap((c, later) => {
+    const vsIA = c.players.length < 2, names = [c.players[0], vsIA ? "🤖 IA" : c.players[1]], score = [0, 0], col = ["#ef4444", "#3b82f6"], ic = ["🔴", "🔵"]; let b, turn, over, msg, sel, dst, first = 0, nb;
+    const reset = () => { b = ccStart(); turn = first; first = 1 - first; over = false; msg = ""; sel = null; dst = new Set(); nb = 0; draw(); if (vsIA && turn === 1) later(iaPlay, 700); };
+    const SZ = 22, px = (q, r) => [SZ * Math.sqrt(3) * (q + r / 2), SZ * 1.5 * r];
+    const draw = () => { const pts = ccCells.map(([q, r]) => [q, r, ...px(q, r)]), mnx = Math.min(...pts.map(p => p[2])) - SZ, mxx = Math.max(...pts.map(p => p[2])) + SZ, mny = Math.min(...pts.map(p => p[3])) - SZ, mxy = Math.max(...pts.map(p => p[3])) + SZ;
+      const svg = pts.map(([q, r, x, y]) => { const k = ccKey(q, r), v = b[k], d = dst.has(k), s = sel === k; return `<circle data-c="${k}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${SZ * .42}" fill="${v === undefined ? (d ? "#22c55e" : "#ffffff26") : col[v]}" stroke="${s ? "#fde047" : d ? "#22c55e" : "#0004"}" stroke-width="${s || d ? 3 : 1}"/>`; }).join("");
+      c.box.innerHTML = `<h3>🔴 Dames chinoises</h3>${bar(names.map((n, i) => ic[i] + " " + n), score, turn, over)}<p class="big" style="text-align:center">${over ? msg : (msg || "Tour de " + ic[turn] + " " + esc(names[turn]))}</p><svg class="xh-cc" viewBox="${mnx} ${mny} ${mxx - mnx} ${mxy - mny}">${svg}</svg><p class="hint" style="text-align:center">Pousse tes billes dans le coin opposé. Saute par-dessus une bille pour avancer plus vite (sauts enchaînés autorisés).</p>${over ? nextBtns(1) : `<p style="text-align:center"><button class="btn" data-f="1">🏁 Terminer</button></p>`}`; };
+    const move = (f, t) => { b[t] = b[f]; delete b[f]; nb++; sel = null; dst = new Set(); if (ccWin(b, turn)) { over = true; score[turn]++; msg = `🏆 ${esc(names[turn])} gagne la manche !`; return draw(); } if (nb > 400) { over = true; msg = "🤝 Partie trop longue : égalité."; return draw(); } turn = 1 - turn; msg = ""; draw(); if (vsIA && turn === 1) later(iaPlay, 600); };
+    const iaPlay = () => { if (over) return; const ms = ccMoves(b, 1); if (!ms.length) { turn = 0; msg = "L’IA est bloquée."; return draw(); } const L = lvl(); let m; if (L === 0 && Math.random() < .35) m = ms[rand(ms.length)]; else { let bv = -1e9; ms.forEach(x => { const v = ccScore(1, x) + Math.random() * (L === 2 ? .05 : .6); if (v > bv) { bv = v; m = x; } }); } move(m[0], m[1]); };
+    c.box.onclick = e => { if (e.target.closest && e.target.closest("[disabled]")) return; if (e.target.closest("[data-n]")) return reset(); if (e.target.closest("[data-f]")) return finishN(c, names, score, "les Dames chinoises");
+      if (over || (vsIA && turn === 1)) return; const x = e.target.closest("[data-c]"); if (!x) return; const k = x.dataset.c;
+      if (sel && dst.has(k)) return move(sel, k); if (b[k] === turn) { sel = k; const [q, r] = k.split(",").map(Number); dst = ccReach(b, q, r); return draw(); } sel = null; dst = new Set(); draw(); };
+    reset();
+  });
+  reg({ id: "dames-chinoises", name: "Dames chinoises", emoji: "🔴", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : amener ses 10 billes dans le coin opposé de l'étoile.", "À ton tour, déplace une bille d'un trou voisin, ou fais-la sauter par-dessus une bille (la tienne ou celle de l'adversaire).", "Les sauts peuvent s'enchaîner dans le même tour.", "Le premier qui remplit le coin d'en face gagne."] }, ["chinoises", "damechinoise", "dameschinoises", "chinesecheckers", "etoilechinoise"], cc);
+  window.__ccx = { ccCells, ccStart, ccReach, ccMoves, ccWin, ccHome };
+})();
 // ---------- v2.139.1 : accessibilité clavier des plateaux de jeu
-(function () { document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches("[role=button][tabindex]") && e.target.closest(".c4wrap,.xg-ttt,.xg-chk,.xg-sea,.xg-mm,.xg-pal")) { e.preventDefault(); e.target.click(); } }); })();
+(function () { document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches("[role=button][tabindex]") && e.target.closest(".c4wrap,.xg-ttt,.xg-chk,.xg-sea,.xg-mm,.xg-pal,.xh-dice,.xh-tab,.xh-hand,.xh-bg,.xh-side")) { e.preventDefault(); e.target.click(); } }); })();
