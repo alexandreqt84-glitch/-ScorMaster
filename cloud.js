@@ -73,6 +73,11 @@ const Cloud = {
       } finally { clearTimeout(to); }
     } catch (e) { return true; }
   },
+  // mot interdit (liste gérée par l'administration, fonction SQL mot_interdit) ; en cas de problème on laisse passer
+  async motInterdit(txt) {
+    try { const c = Cloud.cfg(), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 5000);
+      try { const r = await fetch(c.url + "/rest/v1/rpc/mot_interdit", { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key }, body: JSON.stringify({ p_texte: String(txt || "") }) }); if (!r.ok) return false; return (await r.json()) === true; } finally { clearTimeout(to); }
+    } catch (e) { return false; } },
   isMail: x => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(x || "").trim()),
   // pseudo libre ? (fonction SQL pseudo_dispo, sans compte). En cas de problème : on laisse passer, la base garde son index d'unicité.
   async pseudoLibre(pseudo) {
@@ -91,6 +96,7 @@ const Cloud = {
     if ((pw || "").length < 6) throw new Error("Le mot de passe doit faire au moins 6 caractères.");
     if (mail && !Cloud.isMail(mail)) throw new Error("Cet e-mail n'a pas l'air valide.");
     if (!(await Cloud.pseudoOk(pseudo))) throw new Error("Ce pseudo n'est pas autorisé. Choisis-en un autre.");
+    if (await Cloud.motInterdit(pseudo)) throw new Error("Ce pseudo n'est pas autorisé. Choisis-en un autre.");
     if (mail && !(await Cloud.pseudoLibre(pseudo))) throw new Error("Ce pseudo est déjà pris.");
     let d; try { d = await Cloud._auth("signup", { email: mail || Cloud.email(pseudo), password: pw, data: { pseudo } }); }
     catch (e) { throw new Error(/already|registered|exists/i.test(e.message) ? (mail ? "Cet e-mail est déjà utilisé (ou ce pseudo est pris)." : "Ce pseudo est déjà pris.") : e.message); }
