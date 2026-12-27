@@ -2681,11 +2681,126 @@ grant select on public.coin_credits to authenticated;
   PAGES.aide = () => { const L = AIDE0.concat((CF.faq || []).map(f => [f.q, f.a]));
     return `<section class="card"><h1>❓ Aide</h1>${L.map(([q, a]) => `<details style="padding:6px 0;border-bottom:1px solid #ffffff18"><summary><b>${E(q)}</b></summary><p style="margin:6px 0">${E(a).replace(/\n/g, "<br>")}</p></details>`).join("")}<p class="hint">Un souci que tu ne trouves pas ici ? Utilise « Retours » dans Plus pour écrire à l’équipe.</p></section>`; };
   enrobe("nouveautes"); GROUPES[1][1].push(["nouveautes", "🆕", "Nouveautés"]); enrobe("aide"); GROUPES[1][1].push(["aide", "❓", "Aide"]);
+  // ---------- v2.149.0 : défi du jour commun (même partie pour tous les joueurs) ----------
+  const DJG = [["2048", "🔢", "2048", 0, "Fais le plus de points possible."], ["demineur", "💣", "Démineur", 1, "Nettoie le terrain le plus vite possible."], ["sudoku", "🧩", "Sudoku", 1, "Résous la grille le plus vite possible."], ["taquin", "🔲", "Taquin", 1, "Range les tuiles avec le moins de coups."]];
+  const djDays = d => Math.floor(Date.parse(d + "T00:00:00Z") / 864e5), djGame = d => DJG[((djDays(d) % DJG.length) + DJG.length) % DJG.length];
+  const djSeed = d => { let h = 2166136261; for (const ch of "sm-" + d) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const djHier = () => { const h = new Date(NOW().getTime()); h.setDate(h.getDate() - 1); const p = n => String(n).padStart(2, "0"); return h.getFullYear() + "-" + p(h.getMonth() + 1) + "-" + p(h.getDate()); };
+  window.__dchEnd = (d, r) => { if (!d || !r || !r.win || !r.scores) return; const o = Object.assign({}, Core.get("event.dj") || {}), v = Number(r.scores[0]), nouveau = o.d !== d.d;
+    if (nouveau) { o.str = o.last === djHier() ? (o.str || 0) + 1 : 1; o.last = d.d; o.d = d.d; o.s = v; o.nb = (o.nb || 0) + 1; gagner(iDbl(30 + Math.min(20, o.str * 2), "defis")); try { toastF("📅 Défi du jour réussi ! +" + iDbl(30 + Math.min(20, o.str * 2), "defis") + " 🪙"); } catch (e) { } }
+    else if (d.low ? v < o.s : v > o.s) o.s = v; Core.set("event.dj", o); };
+  const djLaunch = () => { const t = isoJ(), g = djGame(t); window.__dchal = { id: g[0], seed: djSeed(t), d: t, low: !!g[3] }; const clic = a => { const b = document.createElement("button"); b.dataset.a = a; if (a === "pick") b.dataset.v = g[0]; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); }; clic("pick"); clic("launch"); };
+  const DZ = {};
+  PAGES.defijour = () => { const t = isoJ(), g = djGame(t), o = Core.get("event.dj") || {}, fait = o.d === t, B = (Cloud.board || []).filter(p => p.stats && p.stats.dj && p.stats.dj.d === t).map(p => ({ n: p.pseudo || "Joueur", s: Number(p.stats.dj.s) })).filter(x => Number.isFinite(x.s));
+    if (!(Cloud.board || []).length && !DZ.l) { DZ.l = 1; try { Cloud.loadBoard().then(() => { if (location.hash === "#/defijour") show("defijour"); }); } catch (e) { } }
+    B.sort((a, b) => g[3] ? a.s - b.s : b.s - a.s); const unit = g[3] ? (g[0] === "taquin" ? " coups" : " s") : " pts", nbd = o.str && (o.last === t || o.last === djHier()) ? o.str : 0;
+    return `<section class="card"><h1>📅 Défi du jour</h1><p class="hint">Tous les joueurs ont la même partie aujourd’hui : même grille, même départ. Compare ton score avec les autres !</p><div style="text-align:center;font-size:54px">${g[1]}</div><h2 style="text-align:center">${E(g[2])}</h2><p style="text-align:center">${E(g[4])}</p>
+    ${fait ? `<p style="text-align:center">✅ Réussi aujourd’hui · meilleur score : <b>${o.s}${unit}</b></p>` : `<p style="text-align:center">Réussis-le pour gagner des pièces et prolonger ta série.</p>`}<p style="text-align:center">🔥 Série : <b>${nbd}</b> jour${nbd > 1 ? "s" : ""}</p>
+    <button class="btn main" data-x="dzgo">${fait ? "🔁 Rejouer le défi" : "▶️ Relever le défi"}</button></section>
+    <section class="card"><h2>🏆 Classement du jour</h2>${B.slice(0, 10).map((x, i) => `<div class="rk"><span>${["🥇", "🥈", "🥉"][i] || i + 1}</span><b>${E(x.n)}</b><em>${x.s}${unit}</em></div>`).join("") || "<p>Personne n’a encore publié son score aujourd’hui. Sois le premier !</p>"}<p class="hint">Seuls les joueurs connectés qui ont synchronisé leur profil apparaissent.</p></section>`; };
+  onClick(ev => { const b = ev.target.closest('[data-x="dzgo"]'); if (b) djLaunch(); });
+  enrobe("defijour"); GROUPES[1][1].push(["defijour", "📅", "Défi du jour"]);
+  { const ep2 = window.EvPub; window.EvPub = () => { const o = ep2(); try { const d = Core.get("event.dj"); if (d && d.d && Number.isFinite(Number(d.s))) o.dj = { d: d.d, s: Number(d.s) }; } catch (e) { } return o; }; }
+  // ---------- v2.150.0 : moteurs Yams et Uno du salon
+  const SE = (function () {
+    const cl = o => JSON.parse(JSON.stringify(o));
+    const shuf = (a, R) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    // ---------- Yams ----------
+    const YN = ["As", "Deux", "Trois", "Quatre", "Cinq", "Six", "Brelan", "Carré", "Full", "Petite suite", "Grande suite", "Yams", "Chance"];
+    const cnt = d => { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach(v => c[v]++); return c; };
+    const ysc = (k, d) => { const c = cnt(d), s = d.reduce((a, b) => a + b, 0), mx = Math.max(...c.slice(1)), has = r => r.every(v => c[v] > 0);
+      if (k < 6) return c[k + 1] * (k + 1); if (k === 6) return mx >= 3 ? s : 0; if (k === 7) return mx >= 4 ? s : 0; if (k === 8) return (c.includes(3) && c.includes(2)) || mx === 5 ? 25 : 0;
+      if (k === 9) return has([1, 2, 3, 4]) || has([2, 3, 4, 5]) || has([3, 4, 5, 6]) ? 30 : 0; if (k === 10) return has([1, 2, 3, 4, 5]) || has([2, 3, 4, 5, 6]) ? 40 : 0; if (k === 11) return mx === 5 ? 50 : 0; return s; };
+    const ytot = f => { const up = f.slice(0, 6).reduce((a, v) => a + (v || 0), 0); return f.reduce((a, v) => a + (v || 0), 0) + (up >= 63 ? 35 : 0); };
+    const yams = {
+      names: YN, score: ysc, total: ytot,
+      init: n => ({ f: Array.from({ length: n }, () => Array(13).fill(null)) }),
+      apply: (s, p, k, d) => { if (!Array.isArray(d) || d.length !== 5 || d.some(v => !(v >= 1 && v <= 6)) || k < 0 || k > 12 || s.f[p][k] !== null) return null; const t = cl(s); t.f[p][k] = ysc(k, d); return t; },
+      done: s => s.f.every(f => f.every(v => v !== null)),
+      winner: s => { const t = s.f.map(ytot), m = Math.max(...t); return t.indexOf(m); }
+    };
+    // ---------- Uno ----------
+    const cc = c => c >= 100 ? -1 : Math.floor(c / 13), cv = c => c >= 100 ? c : c % 13;
+    const drawOne = (s, R) => { if (!s.dk.length) { const top = s.di.pop(); s.dk = shuf(s.di, R); s.di = [top]; } return s.dk.length ? s.dk.pop() : null; };
+    const nxt = (s, p, k) => ((p + s.d * k) % s.n + s.n) % s.n;
+    const playable = (s, c) => c >= 100 || cc(c) === s.c || cv(c) === s.v;
+    const uno = {
+      cc, cv, playable,
+      init: (n, R) => { const dk = []; for (let c = 0; c < 4; c++) { dk.push(c * 13); for (let v = 1; v <= 12; v++) { dk.push(c * 13 + v, c * 13 + v); } } for (let i = 0; i < 4; i++) dk.push(100, 101); shuf(dk, R);
+        const h = Array.from({ length: n }, () => []); for (let k = 0; k < 7; k++) for (let p = 0; p < n; p++) h[p].push(dk.pop());
+        let top; do { top = dk.pop(); if (cv(top) >= 10) dk.unshift(top); } while (cv(top) >= 10); return { n, dk, di: [top], h, c: cc(top), v: cv(top), d: 1, dr: false, w: null }; },
+      play: (s0, p, i, col, R) => { const s = cl(s0), c = s.h[p][i]; if (c === undefined || (s.dr && i !== s.h[p].length - 1) || !playable(s, c)) return null; if (c >= 100 && !(col >= 0 && col <= 3)) return null;
+        s.h[p].splice(i, 1); s.di.push(c); s.c = c >= 100 ? col : cc(c); s.v = cv(c); s.dr = false; const v = cv(c); let next = nxt(s, p, 1);
+        if (s.h[p].length === 0) { s.w = p; return { s, next: p, win: p }; }
+        const give = (q, k) => { for (let j = 0; j < k; j++) { const x = drawOne(s, R); if (x !== null) s.h[q].push(x); } };
+        if (v === 10) next = nxt(s, p, 2); else if (v === 11) { s.d = -s.d; next = s.n === 2 ? p : nxt(s, p, 1); } else if (v === 12) { give(next, 2); next = nxt(s, p, 2); } else if (v === 101) { give(next, 4); next = nxt(s, p, 2); }
+        return { s, next, win: null }; },
+      draw: (s0, p, R) => { const s = cl(s0); if (s.dr) return null; const x = drawOne(s, R); if (x === null) { s.dr = false; return { s, next: nxt(s, p, 1), win: null, got: null }; } s.h[p].push(x); if (playable(s, x)) { s.dr = true; return { s, next: p, win: null, got: x }; } s.dr = false; return { s, next: nxt(s, p, 1), win: null, got: x }; },
+      pass: (s0, p) => { const s = cl(s0); if (!s.dr) return null; s.dr = false; return { s, next: nxt(s, p, 1), win: null }; }
+    };
+    return { yams, uno, cl, shuf };
+  })();
+  
+  // ---------- v2.150.0 : salon — parties en direct à 2-4 amis (Yams, Uno) ----------
+  const SL = { rows: [], sel: null, msg: "", busy: false, sig: "", jeu: "yams", pick: [], err: "", y: null, wild: null };
+  const SLJ = { yams: ["🎲", "Yams"], uno: ["🃏", "Uno"] };
+  const slDraw = () => { if (/^#\/salon\/?$/.test(location.hash) && document.getElementById("root")) document.getElementById("root").innerHTML = PAGES.salon(); };
+  async function slLoad(force) { const me = uidMe(); if (!me || SL.busy) return; SL.busy = true; try { const r = await Cloud.rest("GET", "parties_salon?select=*&order=maj.desc&limit=20"); SL.rows = Array.isArray(r) ? r : []; SL.err = ""; } catch (e) { SL.err = /parties_salon/.test(String((e && e.message) || e)) ? "Le salon n’est pas encore activé (le SQL du salon n’a pas été lancé)." : String((e && e.message) || e).slice(0, 120); } SL.busy = false;
+    const sig = SL.rows.map(x => x.id + x.maj + x.statut).join("|"); if (force || sig !== SL.sig) { SL.sig = sig; slDraw(); } }
+  setInterval(() => { if (/^#\/salon\/?$/.test(location.hash) && !document.hidden) slLoad(); }, 2500);
+  const slMe = r => (r.joueurs || []).indexOf(uidMe());
+  const slCol = ["#dc2626", "#eab308", "#16a34a", "#2563eb"], slFace = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+  const slCard = (c, i, ok, extra) => { const col = SE.uno.cc(c), v = SE.uno.cv(c), t = v === 100 ? "🌈" : v === 101 ? "+4" : v === 10 ? "⛔" : v === 11 ? "🔁" : v === 12 ? "+2" : String(v);
+    return `<div ${ok ? `role="button" tabindex="0" data-x="slplay" data-i="${i}"` : ""} style="width:48px;height:70px;border-radius:9px;border:3px solid #fff;background:${col < 0 ? "linear-gradient(135deg,#dc2626,#eab308,#16a34a,#2563eb)" : slCol[col]};color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;opacity:${ok === false ? 0.45 : 1};${ok ? "cursor:pointer" : ""}">${t}</div>`; };
+  const slTxt = r => { const me = slMe(r), nm = i => r.noms[i] || "?"; if (r.statut === "attente") { const att = (r.ok || []).map((o, i) => o ? null : nm(i)).filter(Boolean); return me === 0 ? "⏳ En attente de : " + att.join(", ") : (r.ok[me] ? "⏳ En attente des autres joueurs" : nm(0) + " t’invite !"); }
+    if (r.statut === "annulee") return "❌ Partie annulée"; if (r.statut === "finie") return r.gagnant === -1 ? "🏳️ Partie abandonnée" : r.gagnant === me ? "🏆 Tu as gagné !" : "🏁 " + nm(r.gagnant) + " a gagné"; return r.tour === me ? "👉 À toi de jouer !" : "⏳ Tour de " + nm(r.tour); };
+  const slYams = r => { const e = r.etat, me = slMe(r), mine = r.statut === "en_cours" && r.tour === me, n = r.joueurs.length;
+    if (!SL.y || SL.y.id !== r.id || SL.y.maj !== r.maj || !mine) SL.y = { id: r.id, maj: r.maj, d: [], k: 0, hold: [false, false, false, false, false] }; const Y = SL.y, has = Y.k > 0;
+    const head = `<tr><th></th>${r.noms.map((x, i) => `<th style="${r.tour === i && r.statut === "en_cours" ? "color:#fde047" : ""}">${E(x.slice(0, 7))}</th>`).join("")}</tr>`;
+    const rows = SE.yams.names.map((nm, k) => `<tr><td style="text-align:left">${E(nm)}</td>${e.f.map((f, p) => f[k] !== null ? `<td>${f[k]}</td>` : p === me && mine && has ? `<td><span role="button" tabindex="0" data-x="slcat" data-k="${k}" style="display:inline-block;min-width:32px;padding:3px 6px;border-radius:8px;background:#22c55e55;cursor:pointer;font-weight:700">${SE.yams.score(k, Y.d)}</span></td>` : "<td>·</td>").join("")}</tr>`).join("");
+    const tot = `<tr><td style="text-align:left"><b>Total (+35 si ≥ 63 en haut)</b></td>${e.f.map(f => `<td><b>${SE.yams.total(f)}</b></td>`).join("")}</tr>`;
+    return `${mine ? `<div class="xh-dice" style="display:flex;gap:8px;justify-content:center;margin:12px 0">${(Y.d.length ? Y.d : [0, 0, 0, 0, 0]).map((v, i) => `<div role="button" tabindex="0" ${Y.d.length ? `data-x="slhold" data-i="${i}"` : ""} style="width:52px;height:52px;border-radius:12px;background:#fff;color:#111;font-size:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;${Y.hold[i] ? "outline:4px solid #22c55e" : ""}">${v ? slFace[v - 1] : "?"}</div>`).join("")}</div>
+      <p style="text-align:center">${Y.k < 3 ? `<button class="btn main" style="width:auto" data-x="slroll">🎲 ${Y.k ? "Relancer" : "Lancer"} (${3 - Y.k} restant${3 - Y.k > 1 ? "s" : ""})</button>` : "Choisis une case ci-dessous."}</p><p class="hint" style="text-align:center">${has ? "Touche un dé pour le garder, puis une case verte pour marquer." : ""}</p>` : ""}
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px">${head}${rows}${tot}</table></div>`; };
+  const slUno = r => { const s = r.etat, me = slMe(r), mine = r.statut === "en_cours" && r.tour === me, top = s.di[s.di.length - 1], H = s.h[me] || [];
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0">${r.noms.map((nm, i) => `<span style="padding:5px 9px;border-radius:12px;background:#ffffff14;${r.tour === i && r.statut === "en_cours" ? "outline:3px solid #fde047" : ""}">${E(nm.slice(0, 8))} · ${s.h[i].length} 🂠</span>`).join("")}</div>
+      <div style="display:flex;gap:14px;justify-content:center;align-items:center;margin:10px 0">${slCard(top, 0, null)}<div style="text-align:center"><div style="width:30px;height:30px;border-radius:15px;background:${slCol[s.c]};margin:0 auto"></div><small>couleur</small><br><small>sens ${s.d === 1 ? "↻" : "↺"}</small></div>${mine && !s.dr ? `<div role="button" tabindex="0" data-x="sldraw" style="width:48px;height:70px;border-radius:9px;background:#1f2937;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer">Piocher</div>` : ""}</div>
+      ${SL.wild !== null && mine ? `<p style="text-align:center"><b>Choisis la couleur :</b></p><p style="display:flex;gap:10px;justify-content:center">${slCol.map((c, i) => `<span role="button" tabindex="0" data-x="slcol" data-c="${i}" style="width:44px;height:44px;border-radius:22px;background:${c};cursor:pointer"></span>`).join("")}</p>` : ""}
+      <div class="xh-hand" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0">${H.map((c, i) => slCard(c, i, mine ? (SE.uno.playable(s, c) && (!s.dr || i === H.length - 1)) : null)).join("")}</div>
+      ${mine && s.dr ? `<p style="text-align:center"><button class="btn" style="width:auto" data-x="slpass">Passer</button></p>` : ""}<p class="hint" style="text-align:center">Les mains sont cachées dans l’appli, mais pas dans les données : ne triche pas ! Pas d’annonce « Uno » à faire.</p>`; };
+  PAGES.salon = () => { const me = uidMe(), h = lbHead("🎲 Salon (2 à 4 joueurs)"); if (!me) return h; if (!SL.rows.length && !SL.busy && !SL.sig) setTimeout(() => slLoad(true));
+    const amis = amisOk(), cur = SL.rows.find(x => x.id === SL.sel);
+    if (cur) return h + `<section class="card"><p><a href="#/salon" data-x="slback">← Mes parties</a></p><h3>${SLJ[cur.jeu][0]} ${SLJ[cur.jeu][1]} : ${cur.noms.map(E).join(", ")}</h3><p class="big" style="text-align:center">${slTxt(cur)}</p>${cur.statut === "en_cours" || cur.statut === "finie" ? (cur.jeu === "yams" ? slYams(cur) : slUno(cur)) : ""}${cur.statut === "en_cours" || cur.statut === "attente" ? `<button class="btn danger" data-x="slab" data-id="${E(cur.id)}">Abandonner</button>` : ""}</section>`;
+    const row = r => `<p style="margin:8px 0"><b>${SLJ[r.jeu][0]} ${SLJ[r.jeu][1]}</b> · ${r.noms.map(E).join(", ")}<br>${slTxt(r)}<br>${r.statut === "attente" && !r.ok[slMe(r)] ? `<button class="btn main" style="width:auto" data-x="slok" data-id="${E(r.id)}" data-v="1">Accepter</button> <button class="btn" style="width:auto" data-x="slok" data-id="${E(r.id)}" data-v="0">Refuser</button>` : ""}${r.statut === "en_cours" || r.statut === "finie" ? `<button class="btn" style="width:auto" data-x="slopen" data-id="${E(r.id)}">${r.statut === "en_cours" ? "Ouvrir" : "Voir"}</button>` : ""}</p>`;
+    return h + `<section class="card"><h3>Lancer une partie</h3>${SL.err ? `<p>⚠️ ${E(SL.err)}</p>` : ""}${amis.length ? `<select id="sljeu">${Object.keys(SLJ).map(k => `<option value="${k}" ${SL.jeu === k ? "selected" : ""}>${SLJ[k][0]} ${SLJ[k][1]}</option>`).join("")}</select><p class="hint">Choisis 1 à 3 amis :</p>${amis.map(u => `<label style="display:block;margin:4px 0"><input type="checkbox" data-x="slpick" data-u="${E(u)}" ${SL.pick.includes(u) ? "checked" : ""}> ${E(nomDe(u))}</label>`).join("")}<button class="btn main" data-x="slnew">▶️ Inviter</button>` : "<p>Ajoute d’abord des amis dans « Amis et duels ».</p>"}</section>
+      <section class="card"><h3>Mes parties</h3>${SL.rows.length ? SL.rows.map(row).join("") : "<p>Aucune partie pour le moment.</p>"}<p class="hint">Les coups sont envoyés par l’appli de chacun : joue fair-play.</p></section>`; };
+  enrobe("salon"); GROUPES[1][1].push(["salon", "🎲", "Salon 2-4 joueurs"]);
+  document.addEventListener("change", ev => { const b = ev.target; if (b && b.dataset && b.dataset.x === "slpick" && /^#\/salon/.test(location.hash)) { const u = b.dataset.u; SL.pick = SL.pick.filter(x => x !== u); if (b.checked) { if (SL.pick.length >= 3) { b.checked = false; toastF("3 amis maximum"); } else SL.pick.push(u); } } if (b && b.id === "sljeu") SL.jeu = b.value; });
+  const slPush = async (r, etat, next, gagnant) => { r.etat = etat; r.tour = next; if (gagnant !== null) { r.statut = "finie"; r.gagnant = gagnant; } SL.wild = null; slDraw(); await Cloud.rest("POST", "rpc/salon_jouer", { p_id: r.id, p_etat: etat, p_prochain: next, p_gagnant: gagnant }); return slLoad(true); };
+  document.addEventListener("click", async ev => { const b = ev.target.closest && ev.target.closest('[data-x^="sl"]'); if (!b || !/^#\/salon/.test(location.hash) || b.dataset.x === "slpick") return; const x = b.dataset.x, id = b.dataset.id, me = uidMe(); if (!me) return;
+    const r = SL.rows.find(q => q.id === SL.sel), mine = r && r.statut === "en_cours" && r.tour === slMe(r), p = r ? slMe(r) : -1;
+    try {
+      if (x === "slback") { ev.preventDefault(); SL.sel = null; SL.wild = null; return slDraw(); } if (x === "slopen") { SL.sel = id; SL.wild = null; return slDraw(); }
+      if (x === "slnew") { const j = (document.getElementById("sljeu") || {}).value || SL.jeu, pk = SL.pick.slice(0, 3); if (!SLJ[j] || !pk.length) { toastF("Choisis au moins un ami."); return; } const n = pk.length + 1, etat = j === "yams" ? SE.yams.init(n) : SE.uno.init(n, Math.random), noms = [nomDe(me)].concat(pk.map(nomDe));
+        await Cloud.rest("POST", "rpc/salon_creer", { p_jeu: j, p_amis: pk, p_noms: noms, p_etat: etat }); SL.pick = []; toastF("Invitations envoyées !"); return slLoad(true); }
+      if (x === "slok") { await Cloud.rest("POST", "rpc/salon_repondre", { p_id: id, p_oui: b.dataset.v === "1" }); if (b.dataset.v === "1") SL.sel = id; return slLoad(true); }
+      if (x === "slab") { if (!confirm("Abandonner la partie ? Elle s’arrête pour tout le monde.")) return; await Cloud.rest("POST", "rpc/salon_abandon", { p_id: id }); SL.sel = null; return slLoad(true); }
+      if (!r || !mine) return;
+      if (r.jeu === "yams") { const Y = SL.y; if (!Y) return;
+        if (x === "slroll" && Y.k < 3) { Y.d = Y.d.length ? Y.d.map((v, i) => Y.hold[i] ? v : 1 + Math.floor(Math.random() * 6)) : [0, 0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)); Y.k++; return slDraw(); }
+        if (x === "slhold" && Y.d.length && Y.k < 3) { const i = Number(b.dataset.i); Y.hold[i] = !Y.hold[i]; return slDraw(); }
+        if (x === "slcat" && Y.k > 0) { const t = SE.yams.apply(r.etat, p, Number(b.dataset.k), Y.d); if (!t) return; const fin = SE.yams.done(t); SL.y = null; return slPush(r, t, fin ? p : (p + 1) % r.joueurs.length, fin ? SE.yams.winner(t) : null); } return; }
+      const s = r.etat;
+      if (x === "slplay") { const i = Number(b.dataset.i), c = s.h[p][i]; if (c === undefined || !SE.uno.playable(s, c) || (s.dr && i !== s.h[p].length - 1)) return; if (c >= 100) { SL.wild = i; return slDraw(); } const o = SE.uno.play(s, p, i, 0, Math.random); if (!o) return; return slPush(r, o.s, o.next, o.win); }
+      if (x === "slcol" && SL.wild !== null) { const o = SE.uno.play(s, p, SL.wild, Number(b.dataset.c), Math.random); if (!o) { SL.wild = null; return slDraw(); } return slPush(r, o.s, o.next, o.win); }
+      if (x === "sldraw" && !s.dr) { const o = SE.uno.draw(s, p, Math.random); if (!o) return; return slPush(r, o.s, o.next, null); }
+      if (x === "slpass" && s.dr) { const o = SE.uno.pass(s, p); if (!o) return; return slPush(r, o.s, o.next, null); }
+    } catch (e) { SL.err = String((e && e.message) || e).slice(0, 120); toastF("⚠️ " + SL.err); slLoad(true); } });
   // ---------- v2.133.0 : l'écran « Événement » ne garde que les événements ; tout le reste passe dans « Plus » ----------
   const EVKEEP = ["calendrier", "bonus", "jours", "boss", "anniversaires", "quetes", "evguide"];
   const SECP = [["🪙 Boutique et collection", ["boutique", "collection", "vestiaire", "album", "ambiances", "cartes", "atelier", "carte", "uniques", "encheres"]],
-    ["🎯 Défis et progression", ["defis", "serie", "ligues", "trophees", "niveaux", "messtats", "graphiques", "missions", "evbilan", "livre", "sondages"]],
-    ["👥 Social", ["amis", "monprofil", "nouveautes", "aide", "cadeaux", "tournois", "live", "petitsmsg", "defsem", "partage", "messages", "rivalite", "duel", "tournoi"]],
+    ["🎯 Défis et progression", ["defis", "defijour", "serie", "ligues", "trophees", "niveaux", "messtats", "graphiques", "missions", "evbilan", "livre", "sondages"]],
+    ["👥 Social", ["amis", "monprofil", "nouveautes", "aide", "cadeaux", "tournois", "live", "salon", "petitsmsg", "defsem", "partage", "messages", "rivalite", "duel", "tournoi"]],
     ["🎲 Jeux du quotidien", ["roue", "defi", "question", "choisir", "gage", "memoire", "blague", "soiree"]],
     ["🎨 Confort", ["themes", "tuto", "reglages", "carnet", "evsauvegarde", "sauvegarde"]]];
   const DEJA_PLUS = ["succes"];
@@ -3731,5 +3846,88 @@ grant select on public.coin_credits to authenticated;
   reg({ id: "dames-chinoises", name: "Dames chinoises", emoji: "🔴", cat: "Duel", min: 1, max: 2, dp: 1, rules: ["But du jeu : amener ses 10 billes dans le coin opposé de l'étoile.", "À ton tour, déplace une bille d'un trou voisin, ou fais-la sauter par-dessus une bille (la tienne ou celle de l'adversaire).", "Les sauts peuvent s'enchaîner dans le même tour.", "Le premier qui remplit le coin d'en face gagne."] }, ["chinoises", "damechinoise", "dameschinoises", "chinesecheckers", "etoilechinoise"], cc);
   window.__ccx = { ccCells, ccStart, ccReach, ccMoves, ccWin, ccHome };
 })();
+// ---------- v2.149.0 : nouveaux jeux solo (2048, Démineur, Sudoku, Taquin) — jouables aussi en « défi du jour »
+(function () {
+  "use strict";
+  if (!window.PLAY) return;
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cats = () => [...(window.CAT_CARTES || []), ...(window.CAT_AUTRES || [])];
+  const css = `.xp-g{display:grid;gap:4px;margin:10px auto;max-width:360px;touch-action:none;user-select:none}.xp-g [role=button],.xp-g>div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;font-weight:800;background:#ffffff18;cursor:pointer}
+.xp-k{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}.xp-k [role=button]{min-width:44px;padding:10px 8px;text-align:center;border-radius:10px;background:#ffffff22;font-weight:700;cursor:pointer;user-select:none}
+.xp-sd{display:grid;grid-template-columns:repeat(9,1fr);max-width:380px;margin:10px auto;border:3px solid #e5e7eb;border-radius:6px;overflow:hidden}.xp-sd [role=button]{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;border:1px solid #ffffff22;cursor:pointer;background:#ffffff0d}
+.xp-sd .fx{color:#93c5fd;background:#ffffff1c}.xp-sd .sl{outline:3px solid #fde047;outline-offset:-3px}.xp-sd .bad{color:#f87171}.xp-sd .r3{border-bottom:3px solid #e5e7eb}.xp-sd .c3{border-right:3px solid #e5e7eb}`;
+  const styleOnce = () => { if (!document.getElementById("xpcss")) { const s = document.createElement("style"); s.id = "xpcss"; s.textContent = css; document.head.appendChild(s); } };
+  const reg = (meta, aliases, run) => { const ex = cats().find(x => aliases.includes(norm(x.name || x.nom))), id = ex ? ex.id : meta.id; if (window.PLAY[id]) return; window.PLAY[id] = run; if (ex) Object.assign(ex, { play: id }); else if (typeof G === "function") G({ ...meta, id }, run); };
+  const mkRng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  const take = id => { const d = window.__dchal; if (d && d.id === id) { window.__dchal = null; return d; } return null; };
+  const wrap = (id, init) => c => { styleOnce(); const timers = [], ds = []; c.onStop(() => { timers.forEach(clearTimeout); ds.forEach(f => f()); });
+    const dch = take(id), R = dch ? mkRng(dch.seed) : Math.random, rnd = n => Math.floor(R() * n), fin = r => { if (dch && window.__dchEnd) { try { window.__dchEnd(dch, r); } catch (e) { } } c.end(r); };
+    const key = f => { if (document.addEventListener) { document.addEventListener("keydown", f); ds.push(() => document.removeEventListener("keydown", f)); } };
+    init(c, { dch, R, rnd, fin, key, later: (f, ms) => timers.push(setTimeout(f, ms)) }); };
+  const sec = t0 => Math.max(1, Math.round((Date.now() - t0) / 1000));
+  // ================= 2048 =================
+  const COL2 = { 0: "#ffffff14", 2: "#eee4da;color:#776e65", 4: "#ede0c8;color:#776e65", 8: "#f2b179", 16: "#f59563", 32: "#f67c5f", 64: "#f65e3b", 128: "#edcf72", 256: "#edcc61", 512: "#edc850", 1024: "#edc53f", 2048: "#edc22e" };
+  const g2048 = wrap("2048", (c, X) => {
+    let B = Array(16).fill(0), sc = 0, over = false;
+    const add = () => { const e = []; B.forEach((v, i) => { if (!v) e.push(i); }); if (e.length) B[e[X.rnd(e.length)]] = X.R() < 0.9 ? 2 : 4; };
+    const line = a => { const t = a.filter(Boolean), o = []; let g = 0; for (let i = 0; i < t.length; i++) { if (t[i] === t[i + 1]) { o.push(t[i] * 2); g += t[i] * 2; i++; } else o.push(t[i]); } while (o.length < 4) o.push(0); return [o, g]; };
+    const move = d => { let ch = false, gain = 0; const nb = B.slice(); for (let k = 0; k < 4; k++) { const idx = [0, 1, 2, 3].map(j => d < 2 ? k * 4 + j : j * 4 + k); if (d % 2) idx.reverse(); const [o, g] = line(idx.map(i => B[i])); gain += g; idx.forEach((i, j) => { if (nb[i] !== o[j]) ch = true; nb[i] = o[j]; }); } if (!ch) return false; B = nb; sc += gain; add(); return true; };
+    const can = () => B.includes(0) || B.some((v, i) => ((i & 3) < 3 && v === B[i + 1]) || (i < 12 && v === B[i + 4]));
+    const draw = () => { c.box.innerHTML = `<p class="big" style="text-align:center">Score : <b>${sc}</b> · Meilleure case : ${Math.max(...B)}</p><div class="xp-g" style="grid-template-columns:repeat(4,1fr)">${B.map(v => `<div style="background:${COL2[v] || "#3c3a32;color:#f9f6f2"};font-size:${v > 999 ? 20 : 26}px">${v || ""}</div>`).join("")}</div>
+      <div class="xp-k">${["⬅️", "➡️", "⬆️", "⬇️"].map((t, i) => `<div role="button" tabindex="0" data-m="${i}">${t}</div>`).join("")}</div><p style="text-align:center"><button class="btn" data-f="1">🏁 Terminer</button></p><p class="hint" style="text-align:center">Glisse sur la grille, utilise les flèches ou les boutons. Fusionne les cases identiques.</p>`; if (c.box.querySelector) { const g = c.box.querySelector(".xp-g"); if (g && g.addEventListener) { let sx, sy; g.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true }); g.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; go(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 1) : (dy < 0 ? 2 : 3)); sx = null; }, { passive: true }); } } };
+    const stop = () => { over = true; draw(); X.fin({ text: `🔢 Partie terminée : ${sc} points`, scores: [sc], win: true }); };
+    const go = d => { if (over) return; if (move(d)) { draw(); if (!can()) stop(); } };
+    c.box.onclick = e => { const m = e.target.closest && e.target.closest("[data-m]"); if (m) return go(Number(m.dataset.m)); if (e.target.closest && e.target.closest("[data-f]")) { if (!over) stop(); } };
+    X.key(e => { const d = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3 }[e.key]; if (d !== undefined && /#\/jouer/.test(location.hash)) { e.preventDefault(); go(d); } });
+    add(); add(); draw(); window.__x2048 = { move, line, can, get B() { return B; }, set B(v) { B = v; }, get sc() { return sc; } };
+  });
+  reg({ id: "2048", name: "2048", emoji: "🔢", cat: "Solo", min: 1, max: 1, dp: 1, solo: true, rules: ["But du jeu : fusionner les cases pour faire le plus de points possible (et atteindre 2048 !).", "Fais glisser toute la grille : les cases avec le même nombre fusionnent et s’additionnent.", "Une nouvelle case 2 ou 4 apparaît après chaque coup. La partie s’arrête quand plus aucun coup n’est possible."], scoring: ["Ton score est la somme de toutes les fusions."], winner: ["Plus ton score est haut, mieux c’est."] }, ["2048"], g2048);
+  // ================= DÉMINEUR =================
+  const demineur = wrap("demineur", (c, X) => {
+    const W = 9, H = 9, M = 10; let mines, rev, flg, started, t0, mode, over;
+    const nbs = i => { const r = (i / W) | 0, q = i % W, o = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const y = r + a, x = q + b; if (y >= 0 && y < H && x >= 0 && x < W) o.push(y * W + x); } return o; };
+    const cnt = i => nbs(i).filter(j => mines.has(j)).length;
+    const init = () => { mines = new Set(); while (mines.size < M) mines.add(X.rnd(W * H)); rev = Array(W * H).fill(false); flg = Array(W * H).fill(false); started = false; mode = false; over = false; draw(); };
+    const COLS = ["", "#60a5fa", "#4ade80", "#f87171", "#a78bfa", "#fb923c", "#22d3ee", "#e5e7eb", "#9ca3af"];
+    const draw = () => { const left = M - flg.filter(Boolean).length; c.box.innerHTML = `<p class="big" style="text-align:center">💣 ${left} · ⏱️ ${started ? sec(t0) : 0} s</p><div class="xp-g" style="grid-template-columns:repeat(${W},1fr);touch-action:manipulation">${Array.from({ length: W * H }, (_, i) => { const m = mines.has(i); if (rev[i]) { const n = m ? 0 : cnt(i); return `<div style="background:${m ? "#ef4444" : "#ffffff30"};font-size:16px;color:${COLS[n] || "#fff"}">${m ? "💥" : n || ""}</div>`; } if (over && m) return `<div style="font-size:16px">💣</div>`; return `<div role="button" tabindex="0" data-i="${i}" style="font-size:16px;background:#6366f155">${flg[i] ? "🚩" : ""}</div>`; }).join("")}</div>
+      <p style="text-align:center"><button class="btn ${mode ? "main" : ""}" data-mode="1">${mode ? "🚩 Mode drapeau : ACTIVÉ" : "👆 Mode drapeau : désactivé"}</button></p><p class="hint" style="text-align:center">Touche une case pour la découvrir. Active le mode drapeau pour marquer une mine.</p>`; };
+    const reveal = i => { if (over || rev[i] || flg[i]) return; if (!started) { started = true; t0 = Date.now(); if (mines.has(i)) { mines.delete(i); for (let j = 0; j < W * H; j++) if (j !== i && !mines.has(j)) { mines.add(j); break; } } }
+      if (mines.has(i)) { over = true; rev[i] = true; draw(); return X.fin({ text: "💥 Boum ! Tu as touché une mine.", scores: [sec(t0)], low: true, win: false }); }
+      const st = [i]; while (st.length) { const k = st.pop(); if (rev[k] || mines.has(k)) continue; rev[k] = true; flg[k] = false; if (cnt(k) === 0) nbs(k).forEach(j => { if (!rev[j]) st.push(j); }); }
+      if (rev.filter(Boolean).length === W * H - M) { over = true; draw(); return X.fin({ text: `🎉 Terrain nettoyé en ${sec(t0)} s !`, scores: [sec(t0)], low: true, win: true }); } draw(); };
+    c.box.onclick = e => { if (e.target.closest && e.target.closest("[data-mode]")) { mode = !mode; return draw(); } const b = e.target.closest && e.target.closest("[data-i]"); if (!b || over) return; const i = Number(b.dataset.i); if (mode) { if (!rev[i]) { flg[i] = !flg[i]; draw(); } } else reveal(i); };
+    window.__xdem = { reveal, get mines() { return mines; }, get rev() { return rev; } }; init();
+  });
+  reg({ id: "demineur", name: "Démineur", emoji: "💣", cat: "Solo", min: 1, max: 1, dp: 1, solo: true, low: true, rules: ["But du jeu : découvrir toutes les cases sans mine, le plus vite possible.", "Un chiffre indique combien de mines touchent la case (y compris en diagonale).", "Marque les mines avec des drapeaux grâce au bouton « mode drapeau ». Ta première case n’est jamais une mine."], scoring: ["Ton score est le temps en secondes."], winner: ["Tu gagnes si tu nettoies le terrain. Moins de secondes = mieux."] }, ["demineur"], demineur);
+  // ================= SUDOKU =================
+  const sudoku = wrap("sudoku", (c, X) => {
+    const opt = { k: 46 }; let G0, cur, sel, t0, over;
+    const gen = () => { const p = a => { const o = a.slice(); for (let i = o.length - 1; i > 0; i--) { const j = X.rnd(i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; }, bands = p([0, 1, 2]), rows = bands.flatMap(b => p([0, 1, 2]).map(r => b * 3 + r)), cols = p([0, 1, 2]).flatMap(b => p([0, 1, 2]).map(r => b * 3 + r)), dg = p([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      const full = []; rows.forEach(r => cols.forEach(q => full.push(dg[(3 * (r % 3) + ((r / 3) | 0) + q) % 9]))); const rm = new Set(); const ord = p(Array.from({ length: 81 }, (_, i) => i)); for (let i = 0; i < opt.k; i++) rm.add(ord[i]); G0 = full.map((v, i) => rm.has(i) ? 0 : v); cur = G0.slice(); sel = -1; over = false; t0 = Date.now(); };
+    const bad = i => { const v = cur[i]; if (!v) return false; const r = (i / 9) | 0, q = i % 9; for (let j = 0; j < 81; j++) { if (j === i || cur[j] !== v) continue; const r2 = (j / 9) | 0, q2 = j % 9; if (r2 === r || q2 === q || (((r2 / 3) | 0) === ((r / 3) | 0) && ((q2 / 3) | 0) === ((q / 3) | 0))) return true; } return false; };
+    const setup = () => { c.box.innerHTML = `<h3>🧩 Sudoku</h3><p class="hint">Remplis la grille : chaque chiffre de 1 à 9 une seule fois par ligne, colonne et bloc.</p><div class="xg-opt"><b>Difficulté</b> ${[[38, "Facile"], [46, "Moyen"], [54, "Difficile"]].map(([v, t]) => `<button class="btn ${opt.k === v ? "on" : ""}" data-k="${v}">${t}</button>`).join("")}</div><button class="btn main" data-go="1">▶️ Jouer</button>`; };
+    const draw = () => { c.box.innerHTML = `<p class="big" style="text-align:center">⏱️ ${sec(t0)} s</p><div class="xp-sd">${cur.map((v, i) => `<div role="button" tabindex="0" data-i="${i}" class="${G0[i] ? "fx" : ""} ${i === sel ? "sl" : ""} ${bad(i) ? "bad" : ""} ${((i / 9) | 0) % 3 === 2 && i < 72 ? "r3" : ""} ${i % 3 === 2 && i % 9 < 8 ? "c3" : ""}">${v || ""}</div>`).join("")}</div>
+      <div class="xp-k">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<div role="button" tabindex="0" data-n="${n}">${n}</div>`).join("")}<div role="button" tabindex="0" data-n="0">⌫</div></div>`; };
+    const check = () => { if (cur.every(Boolean) && cur.every((_, i) => !bad(i))) { over = true; draw(); X.fin({ text: `🧩 Sudoku résolu en ${sec(t0)} s !`, scores: [sec(t0)], low: true, win: true }); } };
+    const put = n => { if (over || sel < 0 || G0[sel]) return; cur[sel] = n; draw(); check(); };
+    c.box.onclick = e => { const t = e.target.closest && e.target.closest.bind(e.target); if (!t) return; const k = t("[data-k]"); if (k) { opt.k = Number(k.dataset.k); return setup(); } if (t("[data-go]")) { gen(); return draw(); } const i = t("[data-i]"); if (i) { sel = Number(i.dataset.i); return draw(); } const n = t("[data-n]"); if (n) put(Number(n.dataset.n)); };
+    X.key(e => { if (/^[1-9]$/.test(e.key) && /#\/jouer/.test(location.hash)) put(Number(e.key)); else if ((e.key === "Backspace" || e.key === "Delete") && /#\/jouer/.test(location.hash)) put(0); });
+    window.__xsud = { put, get cur() { return cur; }, get G0() { return G0; }, bad, sel: i => { sel = i; }, check }; if (X.dch) { opt.k = 46; gen(); draw(); } else setup();
+  });
+  reg({ id: "sudoku", name: "Sudoku", emoji: "🧩", cat: "Solo", min: 1, max: 1, dp: 1, solo: true, low: true, rules: ["But du jeu : remplir la grille 9×9 avec les chiffres de 1 à 9.", "Chaque chiffre doit apparaître une seule fois dans chaque ligne, chaque colonne et chaque bloc de 3×3.", "Touche une case vide puis un chiffre. Les doublons s’affichent en rouge."], scoring: ["Ton score est le temps en secondes."], winner: ["Tu gagnes quand la grille est complète et correcte."] }, ["sudoku"], sudoku);
+  // ================= TAQUIN =================
+  const taquin = wrap("taquin", (c, X) => {
+    const opt = { n: 3 }; let T, moves, over;
+    const solved = () => T.every((v, i) => v === (i + 1) % (opt.n * opt.n));
+    const gen = () => { const n = opt.n; T = Array.from({ length: n * n }, (_, i) => (i + 1) % (n * n)); let e = n * n - 1, last = -1; for (let k = 0; k < 120 * n; k++) { const r = (e / n) | 0, q = e % n, o = []; if (r > 0) o.push(e - n); if (r < n - 1) o.push(e + n); if (q > 0) o.push(e - 1); if (q < n - 1) o.push(e + 1); const ch = o.filter(x => x !== last), t = ch[X.rnd(ch.length)]; T[e] = T[t]; T[t] = 0; last = e; e = t; } if (solved()) return gen(); moves = 0; over = false; };
+    const setup = () => { c.box.innerHTML = `<h3>🔲 Taquin</h3><p class="hint">Remets les tuiles dans l’ordre en les faisant glisser dans la case vide.</p><div class="xg-opt"><b>Taille</b> ${[3, 4].map(v => `<button class="btn ${opt.n === v ? "on" : ""}" data-k="${v}">${v}×${v}</button>`).join("")}</div><button class="btn main" data-go="1">▶️ Jouer</button>`; };
+    const draw = () => { const n = opt.n; c.box.innerHTML = `<p class="big" style="text-align:center">Coups : <b>${moves}</b></p><div class="xp-g" style="grid-template-columns:repeat(${n},1fr)">${T.map((v, i) => v ? `<div role="button" tabindex="0" data-i="${i}" style="font-size:${n === 3 ? 30 : 24}px;background:#6366f1aa">${v}</div>` : `<div style="background:transparent"></div>`).join("")}</div>`; };
+    c.box.onclick = e => { const t = e.target.closest && e.target.closest.bind(e.target); if (!t) return; const k = t("[data-k]"); if (k) { opt.n = Number(k.dataset.k); return setup(); } if (t("[data-go]")) { gen(); return draw(); } const b = t("[data-i]"); if (!b || over) return; const n = opt.n, i = Number(b.dataset.i), z = T.indexOf(0), same = Math.abs(i - z) === n || (Math.abs(i - z) === 1 && ((i / n) | 0) === ((z / n) | 0)); if (!same) return; T[z] = T[i]; T[i] = 0; moves++; draw(); if (solved()) { over = true; X.fin({ text: `🔲 Résolu en ${moves} coups !`, scores: [moves], low: true, win: true }); } };
+    window.__xtaq = { get T() { return T; }, solved }; if (X.dch) { opt.n = 3; gen(); draw(); } else setup();
+  });
+  reg({ id: "taquin", name: "Taquin", emoji: "🔲", cat: "Solo", min: 1, max: 1, dp: 1, solo: true, low: true, rules: ["But du jeu : ranger les tuiles dans l’ordre, de 1 jusqu’à la dernière, la case vide en bas à droite.", "Touche une tuile voisine de la case vide pour la faire glisser.", "Choisis une grille 3×3 (facile) ou 4×4 (difficile)."], scoring: ["Ton score est le nombre de coups."], winner: ["Tu gagnes quand toutes les tuiles sont rangées. Moins de coups = mieux."] }, ["taquin", "puzzle"], taquin);
+})();
+
 // ---------- v2.139.1 : accessibilité clavier des plateaux de jeu
 (function () { document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.matches && e.target.matches("[role=button][tabindex]") && e.target.closest(".c4wrap,.xg-ttt,.xg-chk,.xg-sea,.xg-mm,.xg-pal,.xh-dice,.xh-tab,.xh-hand,.xh-bg,.xh-side")) { e.preventDefault(); e.target.click(); } }); })();
